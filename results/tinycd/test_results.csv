@@ -1,0 +1,2 @@
+result_row,model,pairs,patches,tp,fp,fn,Precision,Recall,F1,IoU
+(c) kendi temiz eğitimimiz,TinyCD,128,2048,6067116,507370,770288,0.9228274271174963,0.8873420380015573,0.9047369162735454,0.8260452942459495

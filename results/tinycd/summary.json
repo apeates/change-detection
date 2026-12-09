@@ -1,0 +1,90 @@
+{
+  "status": "complete",
+  "result_row": "(c) kendi temiz eğitimimiz",
+  "model": "TinyCD",
+  "dataset": "LEVIR-CD",
+  "split": "test",
+  "checkpoint": {
+    "epoch": 40,
+    "file": "epoch_40-cae2a604.pt",
+    "sha256": "dc5eca2b1ed9fa0a37fdf23993f111b9c6b06e71bb33bbcd1e6d5f3bdf64ba2a",
+    "bytes": 3854851,
+    "val_f1": 0.9039290018039601,
+    "training_identity": [
+      "af29f57587ab7b1f297fd7670e64db1cf532938f1b7fb9851a4f95af2a21198a",
+      "f6843e24488b1bb2bb3e8930b6e212421ef659ff856b4b57a8ba2f2338adac4a",
+      "23ab8bcd5bdbef61a7a43b91adcad81f622fd7f36fb4935a569828d77888c44e"
+    ]
+  },
+  "project_commit": "fa124d54b27fee6486614b279fa97a01289b52bb",
+  "tinycd_commit": "1696827ffb7473c448591aaaa4434d4d4934a1ba",
+  "source": "/content/levir_cd_archives/test.zip",
+  "consumed_data_sha256": "ed3b221c6f4a1fb4743c00a3c689758377097914c651b582bca7b2cfd358d7a1",
+  "started_utc": "2026-11-22T13:25:11.708875+00:00",
+  "finished_utc": "2026-11-22T13:25:49.029051+00:00",
+  "protocol": {
+    "tile_size": 256,
+    "stride": 256,
+    "threshold": 0.5,
+    "decision": "p > 0.5",
+    "batch_size": 8,
+    "dtype": "float32",
+    "reference_positive": "8-bit grayscale >= 128",
+    "aggregation": "global pixel TP/FP/FN",
+    "forward_passes_per_patch": 1
+  },
+  "environment": {
+    "python": "3.13.16",
+    "torch": "2.14.1+cu130",
+    "torchvision": "0.29.1+cu130",
+    "numpy": "2.4.6",
+    "pillow": "11.3.0",
+    "cuda": "13.0",
+    "device": "Tesla T4"
+  },
+  "official": {
+    "pairs": 128,
+    "patches": 2048,
+    "pixels": 134217728,
+    "counts": {
+      "tp": 6067116,
+      "fp": 507370,
+      "fn": 770288
+    },
+    "metrics": {
+      "Precision": 0.9228274271174963,
+      "Recall": 0.8873420380015573,
+      "F1": 0.9047369162735454,
+      "IoU": 0.8260452942459495
+    },
+    "f1_image_bootstrap_ci95": [
+      0.8951256101686611,
+      0.9126739082587909
+    ]
+  },
+  "sensitivity": {
+    "pairs": 126,
+    "patches": 2016,
+    "pixels": 132120576,
+    "counts": {
+      "tp": 6013716,
+      "fp": 502105,
+      "fn": 759755
+    },
+    "metrics": {
+      "Precision": 0.9229406394067609,
+      "Recall": 0.8878337266078205,
+      "F1": 0.9050468602842048,
+      "IoU": 0.8265621855919036
+    },
+    "f1_image_bootstrap_ci95": [
+      0.8952766274052231,
+      0.9135440643927099
+    ],
+    "excluded": [
+      "test_19.png",
+      "test_9.png"
+    ]
+  },
+  "uncertainty_note": "Descriptive bootstrap across original image pairs, fixed model and threshold, 5000 draws, seed 42. Nearby scenes may be spatially dependent."
+}
