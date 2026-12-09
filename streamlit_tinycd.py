@@ -1,6 +1,7 @@
 """Run the local Turkish TinyCD demonstration."""
 
 from pathlib import Path
+import random
 from time import perf_counter
 
 import streamlit as st
@@ -88,6 +89,15 @@ def demo_model():
 
 def clear_scene_result():
     st.session_state.pop("scene_result", None)
+
+
+def pick_random_validation_scene(scenes, state_key):
+    current = st.session_state.get(state_key, scenes[0])
+    candidates = [name for name in scenes if name != current]
+    if not candidates:
+        return
+    st.session_state[state_key] = random.choice(candidates)
+    clear_scene_result()
 
 
 def make_scene_result(split, sample, before, after):
@@ -252,16 +262,26 @@ def main():
     st.caption(TEST_RESULT)
 
     splits = available_splits()
-    col_split, col_scene, col_action = st.columns([1.4, 2.2, 1.2], vertical_alignment="bottom")
+    col_split, col_scene, col_random, col_action = st.columns(
+        [1.3, 2.0, 1.0, 1.1], vertical_alignment="bottom"
+    )
     split = col_split.segmented_control(
         "Veri bölümü", splits, default=splits[0], required=True,
         format_func=lambda key: SPLIT_LABELS[key],
         key="split", on_change=clear_scene_result,
     )
     scenes = scenes_for_split(split)
+    scene_key = f"scene_{split}"
     sample = col_scene.selectbox(
         "Örnek seç", scenes, format_func=format_scene_name,
-        key=f"scene_{split}", on_change=clear_scene_result,
+        key=scene_key, on_change=clear_scene_result,
+    )
+    col_random.button(
+        "Rastgele örnek",
+        disabled=(split != "val" or len(scenes) < 2),
+        on_click=pick_random_validation_scene,
+        args=(scenes, scene_key),
+        width="stretch",
     )
     run_clicked = col_action.button("Değişimi göster", type="primary", width="stretch")
 
