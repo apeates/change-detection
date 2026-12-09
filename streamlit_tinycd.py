@@ -18,10 +18,11 @@ from tinycd_demo_images import (
 
 
 TEST_RESULT = (
-    "LEVIR-CD resmî test sonucu · 128 görüntü çifti · "
-    "F1 %90,47 · IoU %82,60 · Precision %92,28 · Recall %88,73"
+    "LEVIR-CD resmi test sonucu · 128 görüntü çifti · "
+    "F1 %90,47 · IoU %82,60 · Precision %92,28 · Recall %88,73 · karar eşiği p > 0,5"
 )
 PIXEL_BASELINE_THRESHOLD = 30
+MIN_REGION_PIXELS = 16
 SENSITIVITY_OVERLAPS = frozenset(("test_9.png", "test_19.png"))
 SPLIT_LABELS = {
     "val": f"Doğrulama ({OFFICIAL_COUNTS['val']})",
@@ -87,13 +88,13 @@ def demo_model():
 
 def clear_scene_result():
     st.session_state.pop("scene_result", None)
-    st.session_state.pop("threshold", None)
 
 
 def make_scene_result(split, sample, before, after):
     started = perf_counter()
     probabilities = predict_probabilities(demo_model(), before, after)
     elapsed = perf_counter() - started
+    prediction = probabilities > THRESHOLD
     scene = Path(sample).stem
     result = {
         "key": f"{split}/{sample}",
@@ -101,6 +102,9 @@ def make_scene_result(split, sample, before, after):
         "scene": scene,
         "sample": sample,
         "probabilities": probabilities,
+        "prediction": prediction,
+        "mask_png": mask_png(prediction),
+        "regions": count_regions(prediction, min_pixels=MIN_REGION_PIXELS),
         "elapsed": elapsed,
         "baseline_prediction": predict_change(before, after, PIXEL_BASELINE_THRESHOLD),
     }
@@ -135,13 +139,15 @@ def render_metrics(prediction, reference, regions, elapsed):
                         f"FP {fmt_int(counts['fp'])} · FN {fmt_int(counts['fn'])} px",
                         delta_color="off", delta_arrow="off", border=True)
     else:
-        col1.metric("Sahne F1", "—", "Referans yok", delta_color="off", delta_arrow="off", border=True)
-        col2.metric("Precision / Recall", "—", "Referans yok", delta_color="off", delta_arrow="off", border=True)
+        col1.metric("Sahne F1", "-", "Referans yok", delta_color="off", delta_arrow="off", border=True)
+        col2.metric("Precision / Recall", "-", "Referans yok", delta_color="off", delta_arrow="off", border=True)
 
-    region_label = f"{fmt_int(regions['count'])} bölge"
-    col3.metric("Tespit Edilen Değişim", region_label,
-                f"{fmt_pct(changed_pct)} alan ({fmt_int(regions['total_pixels'])} px)",
-                delta_color="off", delta_arrow="off", border=True)
+    col3.metric(
+        "En az 16 piksellik değişim bölgeleri",
+        fmt_int(regions["count"]),
+        f"Toplam tahmin alanı: {fmt_pct(changed_pct)} ({fmt_int(regions['total_pixels'])} px)",
+        delta_color="off", delta_arrow="off", border=True,
+    )
     col4.metric("Çıkarım Süresi", f"{fmt_float(elapsed)} sn", "CPU · float32 · 16 parça",
                 delta_color="off", delta_arrow="off", border=True)
 
@@ -154,19 +160,16 @@ def show_centered_image(image_bytes, caption):
 
 def show_result(result, after):
     st.divider()
-    ctrl_mode, ctrl_thresh, ctrl_alpha = st.columns([2.4, 1.3, 1.1], vertical_alignment="bottom")
+    ctrl_mode, ctrl_alpha = st.columns([3.0, 1.4], vertical_alignment="bottom")
     mode = ctrl_mode.segmented_control(
         "Görünüm", VIEW_MODES, default=VIEW_MODES[0], required=True, key="view_mode",
-    )
-    threshold = ctrl_thresh.slider(
-        "Karar eşiği (kilitli: 0,50)", 0.05, 0.95, THRESHOLD, 0.05, key="threshold",
     )
     alpha = ctrl_alpha.slider("Katman opaklığı", 0.20, 0.90, 0.55, 0.05, key="alpha")
 
     probabilities = result["probabilities"]
+    prediction = result["prediction"]
     reference = result.get("reference")
-    prediction = probabilities > threshold
-    regions = count_regions(prediction, min_pixels=16)
+    regions = result["regions"]
 
     render_metrics(prediction, reference, regions, result["elapsed"])
     scene = result["scene"]
@@ -175,7 +178,7 @@ def show_result(result, after):
         overlay = png_bytes(prediction_overlay(after, prediction, alpha=alpha))
         show_centered_image(
             overlay,
-            f"Mavi katman: TinyCD değişim tahmini (p > {fmt_float(threshold)}).",
+            "Mavi katman: TinyCD değişim tahmini (sabit karar eşiği p > 0,5).",
         )
     elif mode == "Hata Analizi":
         if reference is None:
@@ -192,12 +195,12 @@ def show_result(result, after):
                 f"Fazladan (FP): {fmt_int(counts['fp'])} px",
             )
     elif mode == "Olasılık Haritası":
-        heat = png_bytes(probability_heatmap(after, probabilities, threshold=threshold,
+        heat = png_bytes(probability_heatmap(after, probabilities, threshold=THRESHOLD,
                                              alpha=min(0.95, max(alpha, 0.45))))
         show_centered_image(
             heat,
-            "Koyu mor → turuncu → parlak sarı artan değişim olasılığını gösterir. "
-            "Mavi çizgi aktif karar eşiğini işaretler.",
+            "Koyu mor, turuncu ve parlak sarı artan değişim olasılığını gösterir. "
+            "Mavi çizgi sabit karar eşiğini (p > 0,5) işaretler.",
         )
     else:
         baseline_pred = result["baseline_prediction"]
@@ -211,10 +214,10 @@ def show_result(result, after):
             tiny_img = png_bytes(error_overlay(after, prediction, reference, alpha=alpha))
             if reference.any():
                 base_title = f"Klasik Piksel Farkı (eşik 30) · F1 {fmt_pct(base_metrics['F1'])}"
-                tiny_title = f"TinyCD (p > {fmt_float(threshold)}) · F1 {fmt_pct(tiny_metrics['F1'])}"
+                tiny_title = f"TinyCD (p > 0,5) · F1 {fmt_pct(tiny_metrics['F1'])}"
             else:
                 base_title = f"Klasik Piksel Farkı (eşik 30) · FP {fmt_int(base_counts['fp'])} px"
-                tiny_title = f"TinyCD (p > {fmt_float(threshold)}) · FP {fmt_int(tiny_counts['fp'])} px"
+                tiny_title = f"TinyCD (p > 0,5) · FP {fmt_int(tiny_counts['fp'])} px"
             left.subheader(base_title)
             left.image(base_img, width="stretch")
             left.caption(f"TP {fmt_int(base_counts['tp'])} · FN {fmt_int(base_counts['fn'])} · FP {fmt_int(base_counts['fp'])} px")
@@ -225,12 +228,12 @@ def show_result(result, after):
         else:
             left.subheader("Klasik Piksel Farkı (eşik 30)")
             left.image(png_bytes(prediction_overlay(after, baseline_pred, alpha=alpha)), width="stretch")
-            right.subheader(f"TinyCD (p > {fmt_float(threshold)})")
+            right.subheader("TinyCD (p > 0,5)")
             right.image(png_bytes(prediction_overlay(after, prediction, alpha=alpha)), width="stretch")
 
     _, dl_left, dl_right, _ = st.columns([0.55, 1.15, 1.15, 0.55])
     dl_left.download_button(
-        "Değişim maskesini indir (.png)", mask_png(prediction),
+        "Değişim maskesini indir (.png)", result["mask_png"],
         file_name=f"{scene}_mask.png", mime="image/png",
         on_click="ignore", width="stretch",
     )
@@ -283,7 +286,6 @@ def main():
         try:
             with st.spinner("TinyCD değişim haritasını hesaplıyor…"):
                 st.session_state["scene_result"] = make_scene_result(split, sample, before, after)
-                st.session_state.pop("threshold", None)
         except (OSError, ValueError, RuntimeError) as error:
             st.error(f"Tahmin oluşturulamadı. {error}")
 
