@@ -1,0 +1,94 @@
+# Uydu Görüntülerinden Otomatik Bina Değişimi Tespiti
+
+Bu proje, aynı bölgenin iki farklı tarihte çekilmiş yüksek çözünürlüklü RGB görüntüsünü karşılaştırarak yeni yapılan veya yıkılan binaları piksel düzeyinde tespit eder. Çalışma klasik fark yöntemlerinden kendi küçük U-Net modellerimize, ardından TinyCD mimarisinin kendi temiz eğitimine ilerler ve Mac üzerinde çalışan bir Streamlit arayüzü sunar.
+
+## Veri ve Değerlendirme Protokolü
+
+Ana kıyaslama [LEVIR-CD](https://justchenhao.github.io/LEVIR/) veri setinin resmi ayrımında yapıldı: **445 eğitim, 64 doğrulama ve 128 test görüntü çifti**. Her `1024x1024` görüntü kendi bölümü içinde 16 örtüşmesiz `256x256` parçaya bölündü.
+
+TinyCD modeli (EfficientNet-B4 omurgalı yazar mimarisi), ImageNet başlangıcıyla projede **40 epoch** eğitildi ([train_tinycd.py](train_tinycd.py)). Karar eşiği eğitimden önce **`p > 0,5`** olarak sabitlendi. Checkpoint seçimi doğrulama bölümündeki global değişim F1 skoruyla yapıldı ve **epoch 40** (`%90,39` doğrulama F1) seçildi. Final testte 128 çiftteki örtüşmeyen **2.048** adet `256x256` parçadan gelen TP, FP ve FN piksel sayımları toplanarak global metrikler hesaplandı ([notebooks/evaluate_tinycd_final_colab.ipynb](notebooks/evaluate_tinycd_final_colab.ipynb)).
+
+Resmi test ayrımında eğitim alanıyla kısmen örtüşen iki çift (`test_9.png` ve `test_19.png`) bulunduğu için aynı tahminlerden bu iki sahne çıkarılarak **126 çiftlik** duyarlılık sonucu da raporlandı ([docs/levir_split_audit.md](docs/levir_split_audit.md)).
+
+## Doğrulanmış Sonuçlar
+
+Yüzdeler değişim sınıfına aittir. Makale referansı, hazır ağırlığın yerel ölçümü ve kendi eğitimimiz ayrı satırlarda verilmiştir.
+
+| Yöntem | Veri bölümü | Ağırlık kaynağı | F1 | Ek metrikler | Kanıt / kayıt |
+|---|---|---|---:|---|---|
+| Sabit eşikli RGB piksel farkı (`eşik 30`) | LEVIR-CD test (128 çift) | Eğitimsiz klasik referans | %10,22 | | [baseline_diff.py](baseline_diff.py), [research_summary.md](research_summary.md) |
+| RGB farkı + Otsu (`doğrulama eşiği 60`) | LEVIR-CD test (128 çift) | Eğitimsiz klasik referans | %11,49 | | [benchmark_levir.py](benchmark_levir.py), [research_summary.md](research_summary.md) |
+| RGB CVA (`doğrulama eşiği 180`) | LEVIR-CD test (128 çift) | Eğitimsiz klasik referans | %13,13 | | [benchmark_levir.py](benchmark_levir.py), [research_summary.md](research_summary.md) |
+| Early Fusion U-Net (9. epoch, `eşik 0,35`) | LEVIR-CD test (128 çift) | Kendi eğitimimiz (10 epoch, 121.393 param) | %69,78 | | [early_fusion_unet.py](early_fusion_unet.py), [evaluate_test.py](evaluate_test.py), [research_summary.md](research_summary.md) |
+| Siamese U-Net (30. epoch, `eşik 0,50`) | LEVIR-CD test (128 çift) | Kendi eğitimimiz (30 epoch, 121.177 param) | %77,64 | IoU %63,45, P %79,84, R %75,56 (126 çift: %77,86) | [early_fusion_unet.py](early_fusion_unet.py), [evaluate_test.py](evaluate_test.py), [research_summary.md](research_summary.md) |
+| BIT (makale skoru) | LEVIR-CD test | Yayımlanmış makale referansı (Chen et al., 2022) | %89,31 | | [BIT makalesi](https://arxiv.org/abs/2103.00208) |
+| BIT (çapraz kontrol) | LEVIR-CD test (128 çift, 2.048 parça) | Yayımlanmış ağırlık, bizim protokolümüzde, eğitim ve seçim geçmişi doğrulanmamış | %89,94 | IoU %81,72, iki değerlendiricide 0 farklı piksel | [levir_bit_crosscheck.py](levir_bit_crosscheck.py), [docs/bit_oscd_pilot.md](docs/bit_oscd_pilot.md) (yerel koşu: `runs/levir_bit_crosscheck/summary.json`) |
+| **TinyCD (epoch 40, `p > 0,5`)** | **LEVIR-CD test (128 çift, 2.048 parça)** | **Kendi eğitimimiz (yazar mimarisi, ImageNet başlangıcı, 40 epoch)** | **%90,47** | **IoU %82,60, P %92,28, R %88,73** | [results/tinycd/summary.json](results/tinycd/summary.json), [results/tinycd/per_image.csv](results/tinycd/per_image.csv) |
+| TinyCD duyarlılık (`test_9`, `test_19` hariç) | LEVIR-CD test (126 çift, 2.016 parça) | Aynı kilitli epoch 40 ağırlığı (`p > 0,5`) | %90,50 | IoU %82,66, P %92,29, R %88,78 | [results/tinycd/summary.json](results/tinycd/summary.json), [docs/levir_split_audit.md](docs/levir_split_audit.md) |
+
+Kayıtlı `results/tinycd/per_image.csv` dosyasındaki 128 sahnenin piksel toplamları **TP 6.067.116, FP 507.370, FN 770.288** değerlerini verir (`2TP / (2TP + FP + FN) = %90,47`).
+
+## Bilinen Sınırlar (OSCD / Sentinel-2 Pilotu)
+
+Gerçek 10 m çözünürlüklü Sentinel-2 görüntüleri üzerinde bir keşif pilotu da yapıldı ([oscd_pilot.py](oscd_pilot.py), [docs/bit_oscd_pilot.md](docs/bit_oscd_pilot.md)). LEVIR üzerinde eğitilen **Siamese U-Net**, Abu Dabi'deki tek görüntü çiftinde `0,50` eşiğinde boş tahmin üretti ve F1 **%0** oldu (aynı çiftte klasik RGB CVA `%13,96` F1 verdi). Çözünürlük (yaklaşık 0,5 m ile 10 m) ve etiket tanımı (tekil bina ile geniş kentsel değişim) farkları bu davranış için olası açıklamalardır.
+
+## Mac Kurulumu ve Canlı Demo
+
+Demo ilk kurulum tamamlandıktan sonra çevrimdışı çalışır. Doğrulama görüntüleri (`data/levir-cd/val/`) depoda hazırdır.
+
+1. Python 3.11+ ile sanal ortam oluştur ve temel paketleri kur:
+
+   ```sh
+   python3 -m venv .venv
+   .venv/bin/python -m pip install -r requirements-train.txt torchvision
+   ```
+
+2. Streamlit arayüz bağımlılıklarını ayrı demo klasörüne kur:
+
+   ```sh
+   .venv/bin/python -m pip install --target artifacts/tinycd/streamlit-deps \
+     -c requirements.txt -r requirements-demo.txt
+   ```
+
+3. Sabitlenmiş TinyCD kaynak dosyalarını (`1696827ffb7473c448591aaaa4434d4d4934a1ba`) yerel model klasörüne indir:
+
+   ```sh
+   mkdir -p artifacts/tinycd/tinycd-1696827ffb7473c448591aaaa4434d4d4934a1ba/models
+   touch artifacts/tinycd/tinycd-1696827ffb7473c448591aaaa4434d4d4934a1ba/models/__init__.py
+   curl -fsSL https://raw.githubusercontent.com/AndreaCodegoni/Tiny_model_4_CD/1696827ffb7473c448591aaaa4434d4d4934a1ba/models/change_classifier.py \
+     -o artifacts/tinycd/tinycd-1696827ffb7473c448591aaaa4434d4d4934a1ba/models/change_classifier.py
+   curl -fsSL https://raw.githubusercontent.com/AndreaCodegoni/Tiny_model_4_CD/1696827ffb7473c448591aaaa4434d4d4934a1ba/models/layers.py \
+     -o artifacts/tinycd/tinycd-1696827ffb7473c448591aaaa4434d4d4934a1ba/models/layers.py
+   ```
+
+4. Eğitimden alınan `epoch_40-cae2a604.pt` ağırlığını SHA-256 doğrulamasıyla kur (`dc5eca2b1ed9fa0a37fdf23993f111b9c6b06e71bb33bbcd1e6d5f3bdf64ba2a`):
+
+   ```sh
+   .venv/bin/python tinycd_demo.py --install-checkpoint /dosya/yolu/epoch_40-cae2a604.pt
+   ```
+
+5. Demoyu başlat ve tarayıcıda **http://127.0.0.1:8501** adresini aç:
+
+   ```sh
+   ./run_tinycd_demo.sh
+   ```
+
+Ayrıntılı sunum adımları için [docs/tinycd_demo.md](docs/tinycd_demo.md) dosyasına bak.
+
+## Testleri Çalıştırma
+
+```sh
+MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl .venv/bin/python -B -m unittest discover -s tests -v
+```
+
+Yerel checkpoint ve `streamlit-deps` hazır olduğunda TinyCD birim testleri ve gerçek ağırlıkla arayüz kontrolü de bu komutla çalışır; dosyalar eksikse ilgili testler gerekçe vererek atlanır.
+
+## Proje Yapısı
+
+- `streamlit_tinycd.py`, `tinycd_demo.py`, `tinycd_demo_images.py`, `run_tinycd_demo.sh`: Yerel TinyCD çıkarım ve Streamlit demo uygulaması.
+- `train_tinycd.py`, `tinycd_data.py`, `notebooks/train_tinycd_colab.ipynb`, `notebooks/evaluate_tinycd_final_colab.ipynb`: TinyCD Colab eğitimi ve kilitli final test akışı.
+- `results/tinycd/`: Final LEVIR-CD test özeti (`summary.json`), tablo (`test_results.csv`) ve sahne bazlı piksel sayımları (`per_image.csv`).
+- `baseline_diff.py`, `early_fusion_unet.py`, `train_unet.py`, `evaluate_test.py`, `benchmark_levir.py`: Klasik yöntemler, küçük Early Fusion / Siamese U-Net deneyleri ve kaydırma dayanıklılığı ölçümleri.
+- `levir_bit_crosscheck.py`, `oscd_pilot.py`, `docs/bit_oscd_pilot.md`: BIT çapraz kontrolü ve Abu Dabi Sentinel-2 pilotu.
+- `docs/`: Coğrafi ayrım denetimi (`levir_split_audit.md`), demo sunum rehberi (`tinycd_demo.md`) ve BIT/OSCD kılavuzu (`bit_oscd_pilot.md`).
+- `tests/`: Veri yükleme, parçalama, model eğitimi, değerlendirme, OSCD pilotu ve TinyCD demo birim testleri.
