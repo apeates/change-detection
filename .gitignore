@@ -6,3 +6,9 @@ __pycache__/
 .mpl-cache/
 /runs/
 /artifacts/tinycd/
+/data/levir-cd/train/
+/data/levir-cd/test/
+/data/levir-cd/BIT_LEVIR/
+/data/levir-cd/PAM-pretrain/
+/docs/ai_review_prompt_tr.md
+/.agents/
