@@ -25,6 +25,9 @@ from tinycd_demo_images import (
 )
 
 
+APP_PATH = str(Path(__file__).resolve().parent.parent / "streamlit_tinycd.py")
+
+
 def _local_checkpoint_ready():
     checkpoint = ARTIFACTS / CHECKPOINT_NAME
     model_root = ARTIFACTS / f"tinycd-{UPSTREAM_COMMIT}"
@@ -59,6 +62,10 @@ def _streamlit_demo_ready():
         return False
 
 
+def _button_by_label(app, label):
+    return next(button for button in app.button if button.label == label)
+
+
 class _TileSignalModel(torch.nn.Module):
     """Return a deterministic probability map derived directly from unnormalized red channel."""
 
@@ -80,7 +87,9 @@ class _FakeSiameseModel(torch.nn.Module):
     """Map 6-channel [0, 1] tile inputs to signed logits centered at 0.5."""
 
     def forward(self, inputs):
-        return inputs[:, 0:1] - 0.5
+        # Channel 0 is before-R in [0, 1]; shift by -0.5 so 128/255 > 0 and 127/255 < 0.
+        logits = inputs[:, 0:1] - 0.5
+        return logits
 
 
 class TinyCDDemoTests(unittest.TestCase):
@@ -290,41 +299,128 @@ class TinyCDDemoTests(unittest.TestCase):
             f1 = metrics_from_counts(**counts)["F1"]
             self.assertEqual(f"{f1 * 100:.2f}", expected_f1)
 
-    @unittest.skipUnless(_streamlit_demo_ready(),
-                         "Streamlit demo dependencies, local TinyCD checkpoint, or val scenes not found")
-    def test_streamlit_apptest_val56_opacity_and_val39_flow(self):
+    @unittest.skipUnless(_streamlit_demo_ready() and _local_siamese_ready(),
+                         "Streamlit demo dependencies, local checkpoints, or val scenes not found")
+    def test_streamlit_apptest_random_scene_and_three_way_comparison(self):
         from streamlit.testing.v1 import AppTest
 
-        app_path = str(Path(__file__).resolve().parent.parent / "streamlit_tinycd.py")
-        at = AppTest.from_file(app_path, default_timeout=30).run()
-        self.assertEqual(len(at.exception), 0, at.exception)
-        self.assertEqual(len(at.warning), 0, at.warning)
+        with mock.patch.object(
+            tinycd_demo, "predict_siamese_scene", wraps=tinycd_demo.predict_siamese_scene
+        ) as siamese_spy:
+            at = AppTest.from_file(APP_PATH, default_timeout=30).run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            self.assertEqual(len(at.warning), 0, at.warning)
+            self.assertEqual(at.selectbox(key="scene_val").value, "val_56.png")
+            self.assertFalse(_button_by_label(at, "Rastgele örnek").disabled)
 
-        at.button[0].click().run()
-        self.assertEqual(len(at.exception), 0, at.exception)
-        metrics_by_label = {m.label: (m.value, m.delta) for m in at.metric}
-        self.assertEqual(metrics_by_label["Sahne F1"][0], "%91,68")
-        self.assertIn("En az 16 piksellik değişim bölgeleri", metrics_by_label)
-        self.assertIn("Toplam tahmin alanı:", metrics_by_label["En az 16 piksellik değişim bölgeleri"][1])
-        initial_mask_bytes = at.session_state["scene_result"]["mask_png"]
+            # Predict val_56: TinyCD runs, Siamese does NOT run yet.
+            _button_by_label(at, "Değişimi göster").click().run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            self.assertEqual(siamese_spy.call_count, 0)
+            metrics_by_label = {m.label: (m.value, m.delta) for m in at.metric}
+            self.assertEqual(metrics_by_label["Sahne F1"][0], "%91,68")
+            self.assertIn("En az 16 piksellik değişim bölgeleri", metrics_by_label)
+            self.assertIn("Toplam tahmin alanı:", metrics_by_label["En az 16 piksellik değişim bölgeleri"][1])
+            initial_mask_bytes = at.session_state["scene_result"]["mask_png"]
 
-        at.segmented_control(key="view_mode").set_value("Hata Analizi").run()
-        self.assertEqual(len(at.exception), 0, at.exception)
-        self.assertEqual({m.label: m.value for m in at.metric}["Sahne F1"], "%91,68")
+            # Open Yöntem Kıyası: Siamese runs ONCE and shows all 3 panels.
+            at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            self.assertEqual(siamese_spy.call_count, 1)
+            subheaders = [item.value for item in at.subheader]
+            self.assertTrue(any(text.startswith("Piksel Farkı · F1 ") for text in subheaders), subheaders)
+            self.assertIn("Siamese U-Net · F1 %81,62", subheaders)
+            self.assertIn("TinyCD · F1 %91,68", subheaders)
+            captions = [item.value for item in at.caption]
+            self.assertTrue(any("128 çiftlik resmi test F1" in text for text in captions), captions)
 
-        at.slider(key="alpha").set_value(0.80).run()
-        self.assertEqual(len(at.exception), 0, at.exception)
-        self.assertEqual({m.label: m.value for m in at.metric}["Sahne F1"], "%91,68")
-        self.assertEqual(at.session_state["scene_result"]["mask_png"], initial_mask_bytes)
+            # Changing opacity and switching views must keep F1, mask, and Siamese call count fixed.
+            at.slider(key="alpha").set_value(0.80).run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            self.assertEqual(siamese_spy.call_count, 1)
+            self.assertEqual({m.label: m.value for m in at.metric}["Sahne F1"], "%91,68")
+            self.assertEqual(at.session_state["scene_result"]["mask_png"], initial_mask_bytes)
 
-        at.selectbox(key="scene_val").set_value("val_39.png").run()
-        self.assertEqual(len(at.exception), 0, at.exception)
-        self.assertEqual(len(at.metric), 0)
-        self.assertNotIn("scene_result", at.session_state)
+            at.segmented_control(key="view_mode").set_value("Hata Analizi").run()
+            at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
+            self.assertEqual(siamese_spy.call_count, 1)
 
-        at.button[0].click().run()
-        self.assertEqual(len(at.exception), 0, at.exception)
-        self.assertEqual({m.label: m.value for m in at.metric}["Sahne F1"], "%75,59")
+            # Random validation button selects a different scene and clears old results.
+            _button_by_label(at, "Rastgele örnek").click().run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            self.assertNotEqual(at.selectbox(key="scene_val").value, "val_56.png")
+            self.assertEqual(len(at.metric), 0)
+            self.assertNotIn("scene_result", at.session_state)
+
+            # Manual selection of val_39 still works and yields expected TinyCD/Siamese scores.
+            at.selectbox(key="scene_val").set_value("val_39.png").run()
+            _button_by_label(at, "Değişimi göster").click().run()
+            self.assertEqual({m.label: m.value for m in at.metric}["Sahne F1"], "%75,59")
+            at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
+            self.assertEqual(siamese_spy.call_count, 2)
+            subheaders = [item.value for item in at.subheader]
+            self.assertIn("Siamese U-Net · F1 %65,67", subheaders)
+            self.assertIn("TinyCD · F1 %75,59", subheaders)
+
+            # In Test split (if locally present), Rastgele örnek must be disabled.
+            if "test" in at.segmented_control(key="split").options:
+                at.segmented_control(key="split").set_value("test").run()
+                self.assertTrue(_button_by_label(at, "Rastgele örnek").disabled)
+
+    @unittest.skipUnless(_streamlit_demo_ready(),
+                         "Streamlit demo dependencies, local TinyCD checkpoint, or val scenes not found")
+    def test_streamlit_apptest_missing_and_bad_hash_siamese_fallback(self):
+        from streamlit.testing.v1 import AppTest
+
+        with tempfile.TemporaryDirectory() as folder:
+            missing = Path(folder) / "siamese_missing.pt"
+            with mock.patch.object(tinycd_demo, "SIAMESE_CHECKPOINT", missing):
+                at = AppTest.from_file(APP_PATH, default_timeout=30).run()
+                _button_by_label(at, "Değişimi göster").click().run()
+                at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
+                self.assertEqual(len(at.exception), 0, at.exception)
+                self.assertTrue(any(str(missing) in item.value for item in at.info))
+                subheaders = [item.value for item in at.subheader]
+                self.assertTrue(any(text.startswith("Piksel Farkı") for text in subheaders))
+                self.assertIn("TinyCD · F1 %91,68", subheaders)
+                self.assertFalse(any(text.startswith("Siamese U-Net") for text in subheaders))
+
+            corrupt = Path(folder) / "siamese_bad.pt"
+            corrupt.write_bytes(b"corrupted-checkpoint-bytes")
+            with mock.patch.object(tinycd_demo, "SIAMESE_CHECKPOINT", corrupt):
+                with mock.patch("train_unet.load_model") as loader:
+                    at = AppTest.from_file(APP_PATH, default_timeout=30).run()
+                    _button_by_label(at, "Değişimi göster").click().run()
+                    at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
+                    self.assertEqual(len(at.exception), 0, at.exception)
+                    loader.assert_not_called()
+                    self.assertTrue(any("SHA-256" in item.value for item in at.error))
+                    subheaders = [item.value for item in at.subheader]
+                    self.assertTrue(any(text.startswith("Piksel Farkı") for text in subheaders))
+                    self.assertIn("TinyCD · F1 %91,68", subheaders)
+                    self.assertFalse(any(text.startswith("Siamese U-Net") for text in subheaders))
+
+    @unittest.skipUnless(_streamlit_demo_ready() and _local_siamese_ready(),
+                         "Streamlit demo dependencies, local checkpoints, or val scenes not found")
+    def test_streamlit_apptest_empty_reference_shows_false_alarms_for_three_methods(self):
+        from streamlit.testing.v1 import AppTest
+
+        real_loader = tinycd_demo.load_demo_image
+
+        def blank_label_loader(path, mode="RGB"):
+            if mode == "L":
+                return np.zeros((SCENE_SIZE, SCENE_SIZE), dtype=np.uint8)
+            return real_loader(path, mode=mode)
+
+        with mock.patch.object(tinycd_demo, "load_demo_image", side_effect=blank_label_loader):
+            at = AppTest.from_file(APP_PATH, default_timeout=30).run()
+            _button_by_label(at, "Değişimi göster").click().run()
+            at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            subheaders = [item.value for item in at.subheader]
+            self.assertTrue(any(text.startswith("Piksel Farkı · Yanlış alarm ") for text in subheaders), subheaders)
+            self.assertTrue(any(text.startswith("Siamese U-Net · Yanlış alarm ") for text in subheaders), subheaders)
+            self.assertTrue(any(text.startswith("TinyCD · Yanlış alarm ") for text in subheaders), subheaders)
 
 
 if __name__ == "__main__":
