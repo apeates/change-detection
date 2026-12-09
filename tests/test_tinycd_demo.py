@@ -10,6 +10,7 @@ from PIL import Image
 import torch
 
 from baseline_diff import change_counts, metrics_from_counts
+import levir_data
 from levir_data import DEFAULT_DATA_ROOT
 from levir_tiles import TILE_SIZE
 import tinycd_demo
@@ -49,9 +50,7 @@ def _local_siamese_ready():
     return SIAMESE_CHECKPOINT.is_file() and all(path.is_file() for path in scenes)
 
 
-def _streamlit_demo_ready():
-    if not _local_checkpoint_ready():
-        return False
+def _streamlit_available():
     deps = ARTIFACTS / "streamlit-deps"
     if deps.is_dir() and str(deps) not in sys.path:
         sys.path.insert(0, str(deps))
@@ -60,6 +59,14 @@ def _streamlit_demo_ready():
         return True
     except ImportError:
         return False
+
+
+def _streamlit_demo_ready():
+    return _local_checkpoint_ready() and _streamlit_available()
+
+
+def _fmt_int(value):
+    return f"{int(value):,}".replace(",", ".")
 
 
 def _button_by_label(app, label):
@@ -362,9 +369,35 @@ class TinyCDDemoTests(unittest.TestCase):
             self.assertIn("Siamese U-Net · F1 %65,67", subheaders)
             self.assertIn("TinyCD · F1 %75,59", subheaders)
 
-            # In Test split (if locally present), Rastgele örnek must be disabled.
-            if "test" in at.segmented_control(key="split").options:
-                at.segmented_control(key="split").set_value("test").run()
+    @unittest.skipUnless(_streamlit_available(), "Streamlit demo dependencies not found")
+    def test_streamlit_apptest_random_button_disabled_in_test_split(self):
+        from streamlit.testing.v1 import AppTest
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            rgb = Image.fromarray(np.zeros((16, 16, 3), dtype=np.uint8))
+            mask = Image.fromarray(np.zeros((16, 16), dtype=np.uint8))
+            for split in ("val", "test"):
+                for side in ("A", "B", "label"):
+                    (root / split / side).mkdir(parents=True)
+                for index in (1, 2):
+                    name = f"{split}_{index}.png"
+                    rgb.save(root / split / "A" / name)
+                    rgb.save(root / split / "B" / name)
+                    mask.save(root / split / "label" / name)
+
+            with mock.patch.object(levir_data, "DEFAULT_DATA_ROOT", root):
+                at = AppTest.from_file(APP_PATH, default_timeout=30).run()
+                self.assertEqual(len(at.exception), 0, at.exception)
+                split_control = at.segmented_control(key="split")
+                self.assertEqual(split_control.options, ["Doğrulama (64)", "Test (128)"])
+                self.assertEqual(split_control.value, "val")
+                self.assertFalse(_button_by_label(at, "Rastgele örnek").disabled)
+
+                split_control.set_value("test").run()
+                self.assertEqual(len(at.exception), 0, at.exception)
+                self.assertEqual(at.segmented_control(key="split").value, "test")
+                self.assertEqual(at.selectbox(key="scene_test").value, "test_1.png")
                 self.assertTrue(_button_by_label(at, "Rastgele örnek").disabled)
 
     @unittest.skipUnless(_streamlit_demo_ready(),
@@ -417,10 +450,25 @@ class TinyCDDemoTests(unittest.TestCase):
             _button_by_label(at, "Değişimi göster").click().run()
             at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
             self.assertEqual(len(at.exception), 0, at.exception)
+
+            res = at.session_state["scene_result"]
+            expected_base_fp = int(res["baseline_prediction"].sum())
+            expected_siam_fp = int(res["siamese_prediction"].sum())
+            expected_tiny_fp = int(res["prediction"].sum())
+            self.assertGreater(expected_base_fp, 0)
+            self.assertEqual(expected_siam_fp, 13696 + 2059)
+            self.assertEqual(expected_tiny_fp, 16285 + 1433)
+
             subheaders = [item.value for item in at.subheader]
-            self.assertTrue(any(text.startswith("Piksel Farkı · Yanlış alarm ") for text in subheaders), subheaders)
-            self.assertTrue(any(text.startswith("Siamese U-Net · Yanlış alarm ") for text in subheaders), subheaders)
-            self.assertTrue(any(text.startswith("TinyCD · Yanlış alarm ") for text in subheaders), subheaders)
+            captions = [item.value for item in at.caption]
+            for label, expected_fp in (
+                ("Piksel Farkı", expected_base_fp),
+                ("Siamese U-Net", expected_siam_fp),
+                ("TinyCD", expected_tiny_fp),
+            ):
+                formatted_fp = _fmt_int(expected_fp)
+                self.assertIn(f"{label} · Yanlış alarm {formatted_fp} px", subheaders)
+                self.assertIn(f"TP 0 · FP {formatted_fp} · FN 0 px", captions)
 
 
 if __name__ == "__main__":
