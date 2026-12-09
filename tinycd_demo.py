@@ -19,6 +19,8 @@ from levir_tiles import TILE_SIZE, tile_regions
 
 
 ARTIFACTS = Path(__file__).resolve().parent / "artifacts" / "tinycd"
+SIAMESE_CHECKPOINT = Path(__file__).resolve().parent / "runs" / "reference_inputs" / "siamese_best.pt"
+SIAMESE_SHA256 = "9ea5ebb4ac896b708576f5e6fa169d29ac846f5b0420b421995e1a64ef1df5f9"
 CHECKPOINT_NAME = "epoch_40-cae2a604.pt"
 CHECKPOINT_SHA256 = "dc5eca2b1ed9fa0a37fdf23993f111b9c6b06e71bb33bbcd1e6d5f3bdf64ba2a"
 EPOCH = 40
@@ -128,6 +130,36 @@ def predict_probabilities(model, before, after):
 def predict_scene(model, before, after, threshold=THRESHOLD):
     """Predict from two aligned RGB arrays. Return a 1024×1024 boolean mask."""
     return predict_probabilities(model, before, after) > threshold
+
+
+def load_siamese_model(checkpoint=None):
+    """Verify SHA-256 and load the frozen local Siamese U-Net checkpoint on CPU."""
+    from train_unet import load_model as load_unet_model
+
+    path = Path(checkpoint) if checkpoint is not None else SIAMESE_CHECKPOINT
+    with path.open("rb") as stream:
+        digest = verify_sha256(stream, path, SIAMESE_SHA256)
+    model = load_unet_model(path, device="cpu")
+    if getattr(model, "architecture", None) != "siamese_unet":
+        raise ValueError(f"{path}: expected siamese_unet architecture.")
+    model = model.to(device="cpu", dtype=torch.float32).eval()
+    return model, {"architecture": model.architecture, "sha256": digest, "path": str(path)}
+
+
+@torch.inference_mode()
+def predict_siamese_scene(model, before, after):
+    """Predict a 1024×1024 boolean mask with Siamese U-Net using logit > 0."""
+    from evaluate_unet import predict_logits
+
+    shape = (SCENE_SIZE, SCENE_SIZE, 3)
+    if any(image.shape != shape or image.dtype != np.uint8 for image in (before, after)):
+        raise ValueError("Expected two aligned 1024×1024 uint8 RGB images.")
+    model.eval()
+    dummy_mask = np.zeros(shape[:2], dtype=bool)
+    logits = predict_logits(model, before, after, dummy_mask, BATCH_SIZE, "cpu")
+    if logits.shape != shape[:2] or not np.isfinite(logits).all():
+        raise RuntimeError("Siamese U-Net returned invalid logits.")
+    return logits > 0
 
 
 def count_regions(mask, min_pixels=16):
