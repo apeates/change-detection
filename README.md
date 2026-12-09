@@ -67,13 +67,15 @@ Demo ilk kurulum tamamlandıktan sonra çevrimdışı çalışır. Doğrulama g�
    .venv/bin/python tinycd_demo.py --install-checkpoint /dosya/yolu/epoch_40-cae2a604.pt
    ```
 
-5. Demoyu başlat ve tarayıcıda **http://127.0.0.1:8501** adresini aç:
+5. İsteğe bağlı üçlü **Yöntem Kıyası** için kilitli hafif Siamese U-Net ağırlığını `runs/reference_inputs/siamese_best.pt` yolunda tut (SHA-256 `9ea5ebb4ac896b708576f5e6fa169d29ac846f5b0420b421995e1a64ef1df5f9`). Bu dosya yoksa demo yine açılır ve Piksel Farkı ile TinyCD kıyası çalışmaya devam eder.
+
+6. Demoyu başlat ve tarayıcıda **http://127.0.0.1:8501** adresini aç:
 
    ```sh
    ./run_tinycd_demo.sh
    ```
 
-Ayrıntılı sunum adımları için [docs/tinycd_demo.md](docs/tinycd_demo.md) dosyasına bak.
+Doğrulama bölümünde **Rastgele örnek** düğmesiyle açık sahneyi hariç tutarak yeni bir örnek seçebilir, **Yöntem Kıyası** görünümünde Piksel Farkı, Siamese U-Net ve TinyCD sonuçlarını yan yana görebilirsin. Ayrıntılı sunum adımları için [docs/tinycd_demo.md](docs/tinycd_demo.md) dosyasına bak.
 
 ## Testleri Çalıştırma
 

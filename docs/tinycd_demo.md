@@ -50,17 +50,20 @@ Terminali sunum boyunca açık tut. Kapatmak için terminalde **Ctrl+C** kullan.
 
 5. **Görüntüler:** Doğrulama görüntüleri `data/levir-cd/val/A/`, `data/levir-cd/val/B/` ve `data/levir-cd/val/label/` altında hazırdır. Yerelde `data/levir-cd/test/` klasörü de varsa üstteki bölüm seçicide `Test (128)` seçeneği otomatik görünür.
 
+6. **İsteğe bağlı Siamese U-Net ağırlığı (üçlü Yöntem Kıyası için):** Kilitli 30 epoch hafif Siamese U-Net ağırlığı doğrudan `runs/reference_inputs/siamese_best.pt` yolundan okunur (beklenen SHA-256 `9ea5ebb4ac896b708576f5e6fa169d29ac846f5b0420b421995e1a64ef1df5f9`). İkinci kopya veya ek kurulum komutu gerekmez. Model yalnızca **Yöntem Kıyası** ilk kez açıldığında yüklenip çalışır. Dosya yoksa veya hash uyuşmazsa uygulama hata verip kapanmaz; Piksel Farkı ve TinyCD panelleri kullanılabilir kalır.
+
 ## Sunum sırasında
 
-1. Varsayılan **Doğrulama (64)** bölümünde **val_56** sahnesi açık gelir. **Değişimi göster** düğmesine bas. Karar eşiği tüm ekran ve indirilen çıktılar için **`p > 0,5`** olarak sabitlenmiştir.
+1. Varsayılan **Doğrulama (64)** bölümünde **val_56** sahnesi açık gelir. **Değişimi göster** düğmesine bas. TinyCD karar eşiği tüm ekran ve indirilen çıktılar için **`p > 0,5`**, Siamese U-Net kararı **`logit > 0`** olarak sabitlenmiştir.
 2. Üstteki dört kartta **Sahne F1** (`%91,68` ve `IoU %84,65`), **Precision / Recall**, **En az 16 piksellik değişim bölgeleri** (alt satırda küçük bileşenler dahil toplam tahmin alanı) ve **Çıkarım Süresi** görünür.
 3. **Görünüm** seçicisinden dört görünüm arasında geçiş yapabilirsin:
-   - **Tahmin Katmanı:** Sonra (T2) görüntüsü üzerinde mavi değişim tahmini.
+   - **Tahmin Katmanı:** Sonra (T2) görüntüsü üzerinde mavi TinyCD değişim tahmini.
    - **Hata Analizi:** Yeşil doğru yakalanan (TP), mor kaçırılan (FN) ve turuncu fazladan işaretlenen (FP) bölgeler.
    - **Olasılık Haritası:** Modelin piksel bazlı güven haritası ve `p > 0,5` eşik çizgisi.
-   - **Piksel Farkıyla Kıyas:** Aynı sahnede klasik RGB piksel farkı (`eşik 30`) ile TinyCD yan yana.
-4. **Katman opaklığı** kaydırıcısı yalnızca görsel katmanın saydamlığını değiştirir; sahne F1 skoru ve indirilen ikili maske aynı kalır.
-5. **Örnek seç** listesinden **val_39** sahnesine geç. Önceki sonuç temizlenir; **Değişimi göster** düğmesine basınca sahne F1'i **%75,59** olarak hesaplanır. **Hata Analizi** ve **Olasılık Haritası** görünümlerinde kaçırılan mor bölgeleri gösterebilirsin.
-6. Alttaki **Değişim maskesini indir (.png)** ve **Karşılaştırma görselini indir (.png)** düğmelerinden `1024x1024` siyah-beyaz maskeyi veya renk açıklamalı karşılaştırma PNG'sini indirebilirsin. Üst başlıktaki **%90,47** değeri 128 çiftlik resmi LEVIR-CD testine aittir.
+   - **Yöntem Kıyası:** Aynı sahnede **Piksel Farkı** (`eşik 30`), **Siamese U-Net** (`logit > 0`) ve **TinyCD** (`p > 0,5`) yan yana (`val_56` için Siamese `%81,62`, TinyCD `%91,68`; aynı binaya üç yöntemin verdiği tahmin doğrudan gösterilebilir).
+4. **Katman opaklığı** kaydırıcısı yalnızca görsel katmanın saydamlığını değiştirir; sahne F1 skoru, indirilen ikili maske ve oturumdaki Siamese tahmini değişmez.
+5. **Örnek seç** listesinden **val_39** sahnesine geç. Önceki sonuç temizlenir; **Değişimi göster** düğmesine basınca TinyCD sahne F1'i **%75,59** (Siamese U-Net **%65,67**) olarak hesaplanır. **Hata Analizi**, **Olasılık Haritası** ve **Yöntem Kıyası** görünümlerinde kaçırılan mor bölgeleri göster.
+6. Son olarak doğrulama bölümünde **Rastgele örnek** düğmesine basarak açık sahne dışında rastgele bir doğrulama örneği seç ve **Değişimi göster** ile canlı tahmin al.
+7. Alttaki **TinyCD değişim maskesini indir (.png)** ve **TinyCD karşılaştırma görselini indir (.png)** düğmelerinden `1024x1024` siyah-beyaz maskeyi veya renk açıklamalı karşılaştırma PNG'sini indirebilirsin. Üst başlıktaki **%90,47** değeri 128 çiftlik resmi LEVIR-CD testine aittir.
 
 Canlı gösterim kesilirse `artifacts/tinycd/stage4/val_56_karsilastirma.png` ve `artifacts/tinycd/stage4/val_39_karsilastirma.png` dosyalarını doğrudan açabilirsin.
