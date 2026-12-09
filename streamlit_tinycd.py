@@ -8,9 +8,11 @@ import streamlit as st
 
 from baseline_diff import change_counts, metrics_from_counts, predict_change
 from levir_data import DEFAULT_DATA_ROOT, OFFICIAL_COUNTS
+import tinycd_demo
 from tinycd_demo import (
     DEMO_SCENES, TEST_DEMO_SCENES, THRESHOLD, count_regions,
-    load_demo_image, load_model, predict_probabilities,
+    load_demo_image, load_model, load_siamese_model, predict_probabilities,
+    predict_siamese_scene,
 )
 from tinycd_demo_images import (
     comparison_image, error_overlay, mask_png, png_bytes,
@@ -19,8 +21,11 @@ from tinycd_demo_images import (
 
 
 TEST_RESULT = (
-    "LEVIR-CD resmi test sonucu · 128 görüntü çifti · "
-    "F1 %90,47 · IoU %82,60 · Precision %92,28 · Recall %88,73 · karar eşiği p > 0,5"
+    "LEVIR-CD resmi test · TinyCD · F1 %90,47 · IoU %82,60 · "
+    "Precision %92,28 · Recall %88,73 · karar eşiği p > 0,5"
+)
+COMPARISON_TEST_SUMMARY = (
+    "128 çiftlik resmi test F1 · Piksel Farkı %10,22 · Siamese U-Net %77,64 · TinyCD %90,47"
 )
 PIXEL_BASELINE_THRESHOLD = 30
 MIN_REGION_PIXELS = 16
@@ -40,7 +45,7 @@ VIEW_MODES = (
     "Tahmin Katmanı",
     "Hata Analizi",
     "Olasılık Haritası",
-    "Piksel Farkıyla Kıyas",
+    "Yöntem Kıyası",
 )
 
 
@@ -87,6 +92,12 @@ def demo_model():
     return model
 
 
+@st.cache_resource(show_spinner=False)
+def demo_siamese_model(checkpoint_path):
+    model, _ = tinycd_demo.load_siamese_model(Path(checkpoint_path))
+    return model
+
+
 def clear_scene_result():
     st.session_state.pop("scene_result", None)
 
@@ -124,6 +135,30 @@ def make_scene_result(split, sample, before, after):
     except (OSError, ValueError) as error:
         result["reference_error"] = f"Referans açılamadı ({reference_path}). {error}"
     return result
+
+
+def ensure_siamese_prediction(result, before, after):
+    if "siamese_status" in result:
+        return
+    checkpoint = Path(tinycd_demo.SIAMESE_CHECKPOINT)
+    try:
+        with st.spinner("Siamese U-Net tahmini hesaplanıyor…"):
+            model = demo_siamese_model(str(checkpoint))
+            started = perf_counter()
+            prediction = tinycd_demo.predict_siamese_scene(model, before, after)
+            result["siamese_elapsed"] = perf_counter() - started
+            result["siamese_prediction"] = prediction
+            result["siamese_status"] = "ready"
+    except FileNotFoundError:
+        result["siamese_prediction"] = None
+        result["siamese_status"] = "missing"
+        result["siamese_message"] = (
+            f"Siamese U-Net ağırlığı bulunamadı. Beklenen yerel dosya yolu: {checkpoint}"
+        )
+    except (OSError, ValueError, RuntimeError) as error:
+        result["siamese_prediction"] = None
+        result["siamese_status"] = "invalid"
+        result["siamese_message"] = f"Siamese U-Net ağırlığı doğrulanamadı: {error}"
 
 
 def render_metrics(prediction, reference, regions, elapsed):
@@ -168,7 +203,49 @@ def show_centered_image(image_bytes, caption):
     center.caption(caption)
 
 
-def show_result(result, after):
+def render_method_comparison(result, before, after, alpha):
+    ensure_siamese_prediction(result, before, after)
+    status = result.get("siamese_status")
+    if status == "missing":
+        st.info(result["siamese_message"])
+    elif status == "invalid":
+        st.error(result["siamese_message"])
+
+    panels = [("Piksel Farkı", result["baseline_prediction"])]
+    if result.get("siamese_prediction") is not None:
+        panels.append(("Siamese U-Net", result["siamese_prediction"]))
+    panels.append(("TinyCD", result["prediction"]))
+
+    reference = result.get("reference")
+    if reference is None:
+        st.info("Referans etiketi bulunamadı; etiket gerektiren metrikler ve hata katmanı kullanılamıyor.")
+
+    columns = st.columns(len(panels))
+    for column, (name, mask) in zip(columns, panels, strict=True):
+        if reference is None:
+            column.subheader(name)
+            column.image(png_bytes(prediction_overlay(after, mask, alpha=alpha)), width="stretch")
+            column.caption(f"Tahmin alanı: {fmt_int(int(mask.sum()))} px")
+            continue
+
+        counts = change_counts(mask, reference)
+        metrics = metrics_from_counts(**counts)
+        if reference.any():
+            heading = f"{name} · F1 {fmt_pct(metrics['F1'])}"
+        else:
+            heading = f"{name} · Yanlış alarm {fmt_int(counts['fp'])} px"
+        column.subheader(heading)
+        column.image(png_bytes(error_overlay(after, mask, reference, alpha=alpha)), width="stretch")
+        column.caption(
+            f"TP {fmt_int(counts['tp'])} · FP {fmt_int(counts['fp'])} · FN {fmt_int(counts['fn'])} px"
+        )
+
+    if reference is not None:
+        st.caption("Renkler · Yeşil: doğru yakalanan · Mor: kaçırılan · Turuncu: fazladan işaretlenen")
+    st.caption(COMPARISON_TEST_SUMMARY)
+
+
+def show_result(result, before, after):
     st.divider()
     ctrl_mode, ctrl_alpha = st.columns([3.0, 1.4], vertical_alignment="bottom")
     mode = ctrl_mode.segmented_control(
@@ -213,43 +290,17 @@ def show_result(result, after):
             "Mavi çizgi sabit karar eşiğini (p > 0,5) işaretler.",
         )
     else:
-        baseline_pred = result["baseline_prediction"]
-        left, right = st.columns(2)
-        if reference is not None:
-            base_counts = change_counts(baseline_pred, reference)
-            tiny_counts = change_counts(prediction, reference)
-            base_metrics = metrics_from_counts(**base_counts)
-            tiny_metrics = metrics_from_counts(**tiny_counts)
-            base_img = png_bytes(error_overlay(after, baseline_pred, reference, alpha=alpha))
-            tiny_img = png_bytes(error_overlay(after, prediction, reference, alpha=alpha))
-            if reference.any():
-                base_title = f"Klasik Piksel Farkı (eşik 30) · F1 {fmt_pct(base_metrics['F1'])}"
-                tiny_title = f"TinyCD (p > 0,5) · F1 {fmt_pct(tiny_metrics['F1'])}"
-            else:
-                base_title = f"Klasik Piksel Farkı (eşik 30) · FP {fmt_int(base_counts['fp'])} px"
-                tiny_title = f"TinyCD (p > 0,5) · FP {fmt_int(tiny_counts['fp'])} px"
-            left.subheader(base_title)
-            left.image(base_img, width="stretch")
-            left.caption(f"TP {fmt_int(base_counts['tp'])} · FN {fmt_int(base_counts['fn'])} · FP {fmt_int(base_counts['fp'])} px")
-            right.subheader(tiny_title)
-            right.image(tiny_img, width="stretch")
-            right.caption(f"TP {fmt_int(tiny_counts['tp'])} · FN {fmt_int(tiny_counts['fn'])} · FP {fmt_int(tiny_counts['fp'])} px")
-            st.caption("Renkler · Yeşil: doğru yakalanan · Mor: kaçırılan · Turuncu: fazladan işaretlenen")
-        else:
-            left.subheader("Klasik Piksel Farkı (eşik 30)")
-            left.image(png_bytes(prediction_overlay(after, baseline_pred, alpha=alpha)), width="stretch")
-            right.subheader("TinyCD (p > 0,5)")
-            right.image(png_bytes(prediction_overlay(after, prediction, alpha=alpha)), width="stretch")
+        render_method_comparison(result, before, after, alpha)
 
     _, dl_left, dl_right, _ = st.columns([0.55, 1.15, 1.15, 0.55])
     dl_left.download_button(
-        "Değişim maskesini indir (.png)", result["mask_png"],
+        "TinyCD değişim maskesini indir (.png)", result["mask_png"],
         file_name=f"{scene}_mask.png", mime="image/png",
         on_click="ignore", width="stretch",
     )
     if reference is not None:
         dl_right.download_button(
-            "Karşılaştırma görselini indir (.png)",
+            "TinyCD karşılaştırma görselini indir (.png)",
             png_bytes(comparison_image(after, prediction, reference, scene, alpha=alpha)),
             file_name=f"{scene}_karsilastirma.png", mime="image/png",
             on_click="ignore", width="stretch",
@@ -311,7 +362,7 @@ def main():
 
     result = st.session_state.get("scene_result")
     if result and result["key"] == f"{split}/{sample}":
-        show_result(result, after)
+        show_result(result, before, after)
 
 
 if __name__ == "__main__":
