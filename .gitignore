@@ -6,6 +6,7 @@ __pycache__/
 .mpl-cache/
 /runs/
 /artifacts/tinycd/
+/artifacts/custom_scenes/
 /data/levir-cd/train/
 /data/levir-cd/test/
 /data/levir-cd/BIT_LEVIR/
