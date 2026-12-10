@@ -57,8 +57,8 @@ SCENE_NOTES = {
     "test_108.png": "Değişim yok (0 yanlış alarm)",
 }
 VIEW_MODES_WITH_REF = (
-    "Tahmin Katmanı",
     "Hata Analizi",
+    "Tahmin Katmanı",
     "Olasılık Haritası",
     "Yöntem Kıyası",
 )
@@ -128,9 +128,7 @@ def format_scene_name(name):
 
 
 def format_custom_scene_name(scene):
-    name = scene["display_name_tr"]
-    note = scene.get("short_note_tr")
-    return f"{name} · {note}" if note else name
+    return scene["display_name_tr"]
 
 
 @st.cache_resource(show_spinner=False)
@@ -158,7 +156,16 @@ def pick_random_validation_scene(scenes, state_key):
     clear_scene_result()
 
 
-def make_scene_result(split, sample, before, after, *, has_reference=True):
+def make_scene_result(
+    split,
+    sample,
+    before,
+    after,
+    *,
+    has_reference=True,
+    before_title="Önce (T1)",
+    after_title="Sonra (T2)",
+):
     started = perf_counter()
     probabilities = predict_probabilities(demo_model(), before, after)
     elapsed = perf_counter() - started
@@ -169,6 +176,8 @@ def make_scene_result(split, sample, before, after, *, has_reference=True):
         "split": split,
         "scene": scene,
         "sample": sample,
+        "before_title": before_title,
+        "after_title": after_title,
         "probabilities": probabilities,
         "prediction": prediction,
         "mask_png": mask_png(prediction),
@@ -275,6 +284,15 @@ def show_centered_image(image_bytes, caption):
     center.caption(caption)
 
 
+def show_side_by_side_images(before, before_title, right_image, right_title, caption):
+    col_left, col_right = st.columns(2)
+    col_left.subheader(before_title)
+    col_left.image(before, width="stretch")
+    col_right.subheader(right_title)
+    col_right.image(right_image, width="stretch")
+    st.caption(caption)
+
+
 def render_method_comparison(result, before, after, alpha):
     ensure_siamese_prediction(result, before, after)
     status = result.get("siamese_status")
@@ -326,18 +344,21 @@ def show_result(result, before, after):
     st.divider()
     reference = result.get("reference")
     view_modes = VIEW_MODES_WITH_REF if reference is not None else VIEW_MODES_NO_REF
-    if "view_mode" in st.session_state and st.session_state["view_mode"] not in view_modes:
-        st.session_state["view_mode"] = view_modes[0]
+    view_mode_key = "view_mode_ref" if reference is not None else "view_mode_noref"
+    if view_mode_key in st.session_state and st.session_state[view_mode_key] not in view_modes:
+        st.session_state[view_mode_key] = view_modes[0]
 
     ctrl_mode, ctrl_alpha = st.columns([3.0, 1.4], vertical_alignment="bottom")
     mode = ctrl_mode.segmented_control(
-        "Görünüm", view_modes, default=view_modes[0], required=True, key="view_mode",
+        "Görünüm", view_modes, default=view_modes[0], required=True, key=view_mode_key,
     )
     alpha = ctrl_alpha.slider("Katman opaklığı", 0.20, 0.90, 0.55, 0.05, key="alpha")
 
     probabilities = result["probabilities"]
     prediction = result["prediction"]
     regions = result["regions"]
+    before_title = result.get("before_title", "Önce (T1)")
+    after_title = result.get("after_title", "Sonra (T2)")
 
     if reference is None and result.get("reference_error"):
         st.info(result["reference_error"])
@@ -347,10 +368,17 @@ def show_result(result, before, after):
 
     if mode == "Tahmin Katmanı":
         overlay = png_bytes(prediction_overlay(after, prediction, alpha=alpha))
-        show_centered_image(
-            overlay,
-            "Mavi katman: TinyCD değişim tahmini (sabit karar eşiği p > 0,5).",
-        )
+        overlay_caption = "Mavi katman: TinyCD değişim tahmini (sabit karar eşiği p > 0,5)."
+        if reference is None:
+            show_side_by_side_images(
+                before,
+                before_title,
+                overlay,
+                f"{after_title} · TinyCD Tahmini",
+                overlay_caption,
+            )
+        else:
+            show_centered_image(overlay, overlay_caption)
     elif mode == "Hata Analizi":
         counts = change_counts(prediction, reference)
         comp = png_bytes(comparison_image(after, prediction, reference, scene, alpha=alpha))
@@ -363,11 +391,20 @@ def show_result(result, before, after):
     elif mode == "Olasılık Haritası":
         heat = png_bytes(probability_heatmap(after, probabilities, threshold=THRESHOLD,
                                              alpha=min(0.95, max(alpha, 0.45))))
-        show_centered_image(
-            heat,
+        heat_caption = (
             "Koyu mor, turuncu ve parlak sarı artan değişim olasılığını gösterir. "
-            "Mavi çizgi sabit karar eşiğini (p > 0,5) işaretler.",
+            "Mavi çizgi sabit karar eşiğini (p > 0,5) işaretler."
         )
+        if reference is None:
+            show_side_by_side_images(
+                before,
+                before_title,
+                heat,
+                f"{after_title} · Olasılık Haritası",
+                heat_caption,
+            )
+        else:
+            show_centered_image(heat, heat_caption)
     else:
         render_method_comparison(result, before, after, alpha)
 
@@ -492,7 +529,13 @@ def main():
         try:
             with st.spinner("TinyCD değişim haritasını hesaplıyor…"):
                 st.session_state["scene_result"] = make_scene_result(
-                    split, sample, before, after, has_reference=has_reference,
+                    split,
+                    sample,
+                    before,
+                    after,
+                    has_reference=has_reference,
+                    before_title=before_title,
+                    after_title=after_title,
                 )
         except (OSError, ValueError, RuntimeError) as error:
             st.error(f"Tahmin oluşturulamadı. {error}")
