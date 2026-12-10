@@ -79,15 +79,15 @@
       }
     },
     {
-      "id": "mesa_fiesta_mall_demolition",
-      "display_name_tr": "Mesa, Arizona (Eski Fiesta Mall)",
-      "display_name_en": "Mesa, Arizona (Former Fiesta Mall Site)",
-      "short_note_tr": "Bina yıkımı",
-      "change_type": "building_demolition",
-      "t1_date": "2019-06-14",
-      "t2_date": "2025-06-07",
-      "t1_datetime_utc": "2019-06-14T00:00:00Z",
-      "t2_datetime_utc": "2025-06-07T16:00:00.000000Z",
+      "id": "commerce_city_reunion_construction",
+      "display_name_tr": "Commerce City, Colorado (Reunion)",
+      "display_name_en": "Commerce City, Colorado (Reunion Subdivision)",
+      "short_note_tr": "Yeni konut inşaatı",
+      "change_type": "new_building_construction",
+      "t1_date": "2019-08-03",
+      "t2_date": "2021-07-28",
+      "t1_datetime_utc": "2019-08-03T00:00:00Z",
+      "t2_datetime_utc": "2021-07-28T16:00:00Z",
       "provider": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
       "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
       "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
@@ -96,56 +96,198 @@
       "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
       "redistribution_allowed": true,
       "redistribution_note": "Public Domain allows analysis and redistribution with attribution; binary PNG outputs are kept locally under artifacts/custom_scenes/ and reproduced via prepare_custom_scenes.py.",
-      "t1_stac_item_id": "az_m_3311134_sw_12_060_20190614_20191019",
-      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/az_m_3311134_sw_12_060_20190614_20191019",
-      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/az/2019/az_60cm_2019/33111/m_3311134_sw_12_060_20190614.tif",
-      "t2_stac_item_id": "az_m_3311134_SW_12_060_20250607",
-      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/az_m_3311134_SW_12_060_20250607",
-      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/az/2025/az_060cm_2025/33111/m_3311134_SW_12_060_20250607.tif",
-      "crs": "EPSG:26912",
+      "t1_stac_item_id": "co_m_3910402_se_13_060_20190803_20191121",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/co_m_3910402_se_13_060_20190803_20191121",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/co/2019/co_60cm_2019/39104/m_3910402_se_13_060_20190803.tif",
+      "t2_stac_item_id": "co_m_3910402_se_13_060_20210728",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/co_m_3910402_se_13_060_20210728",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/co/2021/co_060cm_2021/39104/02/m_3910402_se_13_060_20210728.tif",
+      "crs": "EPSG:26913",
       "native_resolution_m": 0.6,
       "target_resolution_m": 0.6,
       "width": 768,
       "height": 640,
       "utm_bbox": [
-        419487.0,
-        3694554.0,
-        419947.8,
-        3694938.0
+        518970.0,
+        4414290.0,
+        519430.8,
+        4414674.0
       ],
       "wgs84_bbox": [
-        -111.8657,
-        33.387254,
-        -111.860712,
-        33.390752
+        -104.778157,
+        39.878439,
+        -104.772757,
+        39.881909
       ],
       "ground_extent_m": [
         460.8,
         384.0
       ],
-      "selection_rationale": "Selected before running any change-detection model. Geographically independent of LEVIR-CD (Mesa, Arizona vs. Texas in LEVIR-CD) and distinct state from Scene 1. Native 0.6 m/px RGB orthophoto pair captured in the exact same early-June season (2019-06-14 to 2025-06-07, 7 calendar days apart). In T1, the eastern half holds the former Fiesta Mall buildings and multi-story parking structures; in T2, those structures are completely demolished to cleared earth while the north-south avenue, crosswalks, intersections, and western commercial buildings remain unchanged as stable alignment anchors. Non-square 640x768 dimensions also exercise reflect-padded tiled inference.",
+      "selection_rationale": "Geographically independent of LEVIR-CD (Denver metro, Colorado vs. Texas in LEVIR-CD) and distinct state from the other catalog scenes. Native 0.6 m/px clear-sky midsummer NAIP RGB orthophoto pair captured 6 calendar days apart in season (2019-08-03 to 2021-07-28). Unchanged existing single-family homes on the west and center curves plus a marked four-way arterial intersection provide crisp co-registration anchors, while two central infill rows and the entire eastern residential block transition from bare graded lots to completed single-family homes. Non-square 768x640 dimensions exercise reflect-padded tiled inference.",
       "alignment_check": {
-        "method": "Identical EPSG:26912 0.6 m/px target grid via rasterio WarpedVRT (bilinear), verified visually on unchanged western avenue crosswalks/intersections (checkerboard + red/cyan overlay) and via FFT gradient phase correlation.",
+        "method": "Identical EPSG:26913 0.6 m/px target grid snapped to 3.0 m multiples via rasterio WarpedVRT (bilinear), verified visually on western homes and four-way intersection crosswalks (48 px checkerboard + red/cyan overlay) and via FFT gradient phase correlation.",
         "measured_shift_px": {
-          "region": "unchanged_west_avenue_and_crosswalks",
-          "dy": 0.84,
-          "dx": 0.34,
-          "euclidean_px": 0.91,
+          "region": "unchanged_west_homes_and_intersection",
+          "dy": 0.88,
+          "dx": -0.2,
+          "euclidean_px": 0.9,
           "euclidean_m": 0.54
         },
-        "visual_verification": "Western avenue lane markings, crosswalks, curved street curbs, and unchanged commercial lot boundaries connect cleanly across 32 px checkerboard squares; minor east-side roof shadow offset reflects slightly different flight time-of-day."
+        "visual_verification": "Crosswalks, lane markings, curved curbs, and unchanged western residential lots align continuously across 48 px checkerboard squares with neutral gray ground alignment in red/cyan overlay."
       },
       "files": {
         "t1": {
-          "path": "artifacts/custom_scenes/mesa_fiesta_mall_demolition/t1.png",
-          "sha256": "36590460e4253810c761054d8b773596555e48b52f06ea304c733838f0914af0"
+          "path": "artifacts/custom_scenes/commerce_city_reunion_construction/t1.png",
+          "sha256": "7510e5ea83db0f7dc53b9d1e27cc6eac98ddbfc36e94e89d0758337583d469cc"
         },
         "t2": {
-          "path": "artifacts/custom_scenes/mesa_fiesta_mall_demolition/t2.png",
-          "sha256": "4134dabec50de2102220eaaa67e9fc65c43d217372873d7bcaf96084de1be4cc"
+          "path": "artifacts/custom_scenes/commerce_city_reunion_construction/t2.png",
+          "sha256": "59fbe5cad143a998f2d2d4b93b9b9ec7123a5c08890a90c141feb1079c5cc095"
         },
         "metadata": {
-          "path": "artifacts/custom_scenes/mesa_fiesta_mall_demolition/metadata.json"
+          "path": "artifacts/custom_scenes/commerce_city_reunion_construction/metadata.json"
+        }
+      }
+    },
+    {
+      "id": "meridian_subdivision_construction",
+      "display_name_tr": "Meridian, Idaho (Boise Çevresi)",
+      "display_name_en": "Meridian, Idaho (South Meridian Subdivision)",
+      "short_note_tr": "Yeni konut inşaatı",
+      "change_type": "new_building_construction",
+      "t1_date": "2019-07-14",
+      "t2_date": "2023-07-11",
+      "t1_datetime_utc": "2019-07-14T00:00:00Z",
+      "t2_datetime_utc": "2023-07-11T16:00:00Z",
+      "provider": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+      "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
+      "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+      "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+      "redistribution_allowed": true,
+      "redistribution_note": "Public Domain allows analysis and redistribution with attribution; binary PNG outputs are kept locally under artifacts/custom_scenes/ and reproduced via prepare_custom_scenes.py.",
+      "t1_stac_item_id": "id_m_4311629_ne_11_060_20190714_20191016",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/id_m_4311629_ne_11_060_20190714_20191016",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/id/2019/id_60cm_2019/43116/m_4311629_ne_11_060_20190714.tif",
+      "t2_stac_item_id": "id_m_4311629_ne_11_060_20230711_20231127",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/id_m_4311629_ne_11_060_20230711_20231127",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/id/2023/id_060cm_2023/43116/m_4311629_ne_11_060_20230711_20231127.tif",
+      "crs": "EPSG:26911",
+      "native_resolution_m": 0.6,
+      "target_resolution_m": 0.6,
+      "width": 720,
+      "height": 720,
+      "utm_bbox": [
+        547350.0,
+        4824588.0,
+        547782.0,
+        4825020.0
+      ],
+      "wgs84_bbox": [
+        -116.413602,
+        43.572723,
+        -116.408215,
+        43.57664
+      ],
+      "ground_extent_m": [
+        432.0,
+        432.0
+      ],
+      "selection_rationale": "Geographically independent of LEVIR-CD (Boise metro, Idaho vs. Texas in LEVIR-CD) and distinct state and greener climate from the other catalog scenes. Native 0.6 m/px clear-sky mid-July NAIP RGB pair captured just 3 calendar days apart in season (2019-07-14 to 2023-07-11). An unchanged tree-lined neighborhood and east-west arterial road along the north edge plus a diagonal irrigation canal provide stable alignment anchors, while a cleared parcel and grassy field south of the road develop into a full curvilinear cul-de-sac single-family subdivision in T2.",
+      "alignment_check": {
+        "method": "Identical EPSG:26911 0.6 m/px target grid snapped to 3.0 m multiples via rasterio WarpedVRT (bilinear), verified visually on the northern arterial road, driveways, and diagonal irrigation canal (48 px checkerboard + red/cyan overlay) and via FFT gradient phase correlation.",
+        "measured_shift_px": {
+          "region": "canal_and_nw_unchanged_homes",
+          "dy": -1.02,
+          "dx": -0.13,
+          "euclidean_px": 1.03,
+          "euclidean_m": 0.62
+        },
+        "visual_verification": "Northern arterial road lane markings, north-south residential driveways, and diagonal irrigation canal embankments align seamlessly across 48 px checkerboard squares; minor tree-canopy shadow flips reflect solar azimuth difference."
+      },
+      "files": {
+        "t1": {
+          "path": "artifacts/custom_scenes/meridian_subdivision_construction/t1.png",
+          "sha256": "51264f287e90d377aa57a56bccc90f51aa549fb8b1f45f8c737bcb29d7b4024a"
+        },
+        "t2": {
+          "path": "artifacts/custom_scenes/meridian_subdivision_construction/t2.png",
+          "sha256": "f9a7bda6403351ad746f4733679af4d92d98a84ecafd1353a8857cb328b53bd2"
+        },
+        "metadata": {
+          "path": "artifacts/custom_scenes/meridian_subdivision_construction/metadata.json"
+        }
+      }
+    },
+    {
+      "id": "south_jordan_daybreak_construction",
+      "display_name_tr": "South Jordan, Utah (Daybreak)",
+      "display_name_en": "South Jordan, Utah (Daybreak Master-Planned Community)",
+      "short_note_tr": "Yeni konut inşaatı",
+      "change_type": "new_building_construction",
+      "t1_date": "2018-09-09",
+      "t2_date": "2024-07-08",
+      "t1_datetime_utc": "2018-09-09T00:00:00Z",
+      "t2_datetime_utc": "2024-07-08T16:00:00.000000Z",
+      "provider": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+      "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
+      "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+      "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+      "redistribution_allowed": true,
+      "redistribution_note": "Public Domain allows analysis and redistribution with attribution; binary PNG outputs are kept locally under artifacts/custom_scenes/ and reproduced via prepare_custom_scenes.py.",
+      "t1_stac_item_id": "ut_m_4011232_se_12_060_20180909_20181209",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ut_m_4011232_se_12_060_20180909_20181209",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/ut/2018/ut_060cm_2018/40112/m_4011232_se_12_060_20180909.tif",
+      "t2_stac_item_id": "ut_m_4011232_se_12_060_20240708",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ut_m_4011232_se_12_060_20240708",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/ut/2024/ut_060cm_2024/40112/m_4011232_se_12_060_20240708.tif",
+      "crs": "EPSG:26912",
+      "native_resolution_m": 0.6,
+      "target_resolution_m": 0.6,
+      "width": 720,
+      "height": 720,
+      "utm_bbox": [
+        413880.0,
+        4489470.0,
+        414312.0,
+        4489902.0
+      ],
+      "wgs84_bbox": [
+        -112.017188,
+        40.551516,
+        -112.012027,
+        40.555452
+      ],
+      "ground_extent_m": [
+        432.0,
+        432.0
+      ],
+      "selection_rationale": "Geographically independent of LEVIR-CD (Salt Lake metro, Utah vs. Texas in LEVIR-CD) and distinct state and 45-degree diagonal urban geometry from the other catalog scenes. Native 0.6 m/px clear-sky summer NAIP RGB orthophoto pair (2018-09-09 to 2024-07-08). Diagonal arterial roads, intersections, and existing southeastern residential blocks remain stable for sub-pixel co-registration verification, while extensive graded parcels across the northwest, center, and southwest blocks fill with completed single-family homes by T2.",
+      "alignment_check": {
+        "method": "Identical EPSG:26912 0.6 m/px target grid snapped to 3.0 m multiples via rasterio WarpedVRT (bilinear), verified visually across diagonal arterial intersections and existing homes (48 px checkerboard + red/cyan overlay) and via FFT gradient phase correlation.",
+        "measured_shift_px": {
+          "region": "full_scene_diagonal_street_grid",
+          "dy": 0.26,
+          "dx": -0.08,
+          "euclidean_px": 0.27,
+          "euclidean_m": 0.16
+        },
+        "visual_verification": "Diagonal arterial roads, crosswalks, curbs, and existing residential roofs show near-zero seam across 48 px checkerboard squares and crisp neutral gray registration in red/cyan overlay."
+      },
+      "files": {
+        "t1": {
+          "path": "artifacts/custom_scenes/south_jordan_daybreak_construction/t1.png",
+          "sha256": "da9e93e82d1b91aace166d30b73bb140b945219bb777cd0257f99c03186fc811"
+        },
+        "t2": {
+          "path": "artifacts/custom_scenes/south_jordan_daybreak_construction/t2.png",
+          "sha256": "323c78401c4d2aefe589c3d0e19ea252d3a61f0383e70751193193f370949638"
+        },
+        "metadata": {
+          "path": "artifacts/custom_scenes/south_jordan_daybreak_construction/metadata.json"
         }
       }
     }
