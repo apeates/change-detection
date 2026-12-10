@@ -36,14 +36,16 @@ Gerçek 10 m çözünürlüklü Sentinel-2 görüntüleri üzerinde bir keşif p
 
 ### LEVIR Dışı Yüksek Çözünürlüklü NAIP Örnekleri
 
-Modeli LEVIR-CD dışındaki gerçek dünya yüksek çözünürlüklü RGB hava fotoğraflarında sınamak için, herhangi bir model çıkarımı yapılmadan önce Teksas dışından iki **USDA Farm Service Agency (NAIP)** ortofoto çifti seçildi ([prepare_custom_scenes.py](prepare_custom_scenes.py), [custom_scenes.json](custom_scenes.json)). Görüntüler **Microsoft Planetary Computer** üzerinden `0,6 m/piksel` çözünürlükte pencere okumasıyla (COG) hizalanır; kaynak **ABD Kamu Malı (U.S. Public Domain)** kapsamındadır (`USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer`).
+Modeli LEVIR-CD dışındaki gerçek dünya yüksek çözünürlüklü RGB hava fotoğraflarında sınamak için Teksas dışındaki dört farklı ABD eyaletinden (Kaliforniya, Colorado, Idaho, Utah) aynı yaz/ilkbahar mevsiminde çekilmiş dört **USDA Farm Service Agency (NAIP)** yeni konut inşaatı ortofoto çifti hazırlandı ([prepare_custom_scenes.py](prepare_custom_scenes.py), [custom_scenes.json](custom_scenes.json)). Görüntüler **Microsoft Planetary Computer** üzerinden `0,6 m/piksel` çözünürlükte pencere okumasıyla (COG) hizalanır; kaynak **ABD Kamu Malı (U.S. Public Domain)** kapsamındadır (`USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer`).
 
-| Yer adı | Tarihler | Boyut (`0,6 m/piksel`) | Değişim türü | Dürüst görsel gözlem (TinyCD, `p > 0,5`) |
+| Yer adı | Tarihler | Boyut (`0,6 m/piksel`) | Değişim türü | Görsel gözlem (TinyCD `p > 0,5` / Siamese `logit > 0`) |
 |---|---|---|---|---|
-| **Irvine, Kaliforniya (Great Park)** | `2016-06-02` -> `2020-04-24` | `720x720` (`432,0 m x 432,0 m`) | Yeni konut inşaatı | Güçlü genelleme: yeni konut çatılarını temiz ayırır, park/yol ve değişmeyen evlerde yanlış alarmı düşük tutar (`140.293 px`, `95` bölge). |
-| **Mesa, Arizona (Eski Fiesta Mall)** | `2019-06-14` -> `2025-06-07` | `768x640` (`460,8 m x 384,0 m`) | Eski alışveriş merkezi yıkımı | Değişmeyen batı şeridinde yanlış alarm üretmez, ancak büyük alışveriş merkezi ve otopark yıkımının neredeyse tamamını kaçırır (`129 px`, `1` bölge); bu durum LEVIR-CD'deki inşaat yönü ağırlığını ve büyük ticari çatı ölçeği farkını gösterir. |
+| **Irvine, Kaliforniya (Great Park)** | `2016-06-02` -> `2020-04-24` | `720x720` (`432,0 m x 432,0 m`) | Yeni konut inşaatı | TinyCD yeni konut çatılarını temiz ayırır, park/yol ve değişmeyen evlerde yanlış alarmı düşük tutar (`140.293 px`, `95` bölge; Siamese `83.910 px`, `119` bölge). |
+| **Commerce City, Colorado (Reunion)** | `2019-08-03` -> `2021-07-28` | `768x640` (`460,8 m x 384,0 m`) | Yeni konut inşaatı | Kare olmayan `768x640` sahnede batıdaki mevcut evler ve kavşaklarda yanlış alarm üretmeden orta ve doğu bloklardaki yeni evleri net yakalar (TinyCD `47.837 px`, `87` bölge; Siamese `50.520 px`, `71` bölge). |
+| **Meridian, Idaho (Boise Çevresi)** | `2019-07-14` -> `2023-07-11` | `720x720` (`432,0 m x 432,0 m`) | Yeni konut inşaatı | Kuzeydeki ağaçlı mevcut mahallede, yolda ve çapraz sulama kanalında yanlış alarm olmadan yeni çıkmaz sokak konutlarını net ayırır (TinyCD `76.413 px`, `88` bölge; Siamese `72.988 px`, `63` bölge). |
+| **South Jordan, Utah (Daybreak)** | `2018-09-09` -> `2024-07-08` | `720x720` (`432,0 m x 432,0 m`) | Yeni konut inşaatı | 45 derecelik çapraz sokak ızgarasında piksel altı hizalama (`0,27 px`); güneydoğudaki mevcut evler ve parkta yanlış alarm olmadan yeni konutları keskin ayırır (TinyCD `87.339 px`, `93` bölge; Siamese `54.489 px`, `86` bölge). |
 
-Bu iki sahnede yer gerçeği maskesi olmadığı için demoda sahne F1 veya Precision/Recall hesaplanmaz; `%90,47` yalnızca **LEVIR-CD resmi test F1'i** olarak gösterilir.
+Bu dört sahnede yer gerçeği maskesi olmadığı için demoda sahne F1 veya Precision/Recall hesaplanmaz; `%90,47` yalnızca **LEVIR-CD resmi test F1'i** olarak gösterilir.
 
 ## Mac Kurulumu ve Canlı Demo
 
@@ -82,7 +84,7 @@ Demo ilk kurulum tamamlandıktan sonra çevrimdışı çalışır. Doğrulama g�
 
 5. İsteğe bağlı üçlü **Yöntem Kıyası** için kilitli hafif Siamese U-Net ağırlığını `runs/reference_inputs/siamese_best.pt` yolunda tut (SHA-256 `9ea5ebb4ac896b708576f5e6fa169d29ac846f5b0420b421995e1a64ef1df5f9`). Bu dosya yoksa demo yine açılır ve Piksel Farkı ile TinyCD kıyası çalışmaya devam eder.
 
-6. **LEVIR dışı örnekler** için iki NAIP çiftini `artifacts/custom_scenes/` altına indir ve SHA-256 ile doğrula (mevcut doğrulanmış dosyalar tekrar indirilmez):
+6. **LEVIR dışı örnekler** için dört NAIP çiftini `artifacts/custom_scenes/` altına indir ve SHA-256 ile doğrula (mevcut doğrulanmış dosyalar tekrar indirilmez):
 
    ```sh
    MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl .venv/bin/python prepare_custom_scenes.py
