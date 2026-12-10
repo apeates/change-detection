@@ -15,10 +15,12 @@ from levir_data import DEFAULT_DATA_ROOT
 from levir_tiles import TILE_SIZE
 import tinycd_demo
 from tinycd_demo import (
-    ARTIFACTS, CHECKPOINT_NAME, CHECKPOINT_SHA256, MODEL_SOURCE_HASHES,
-    SCENE_SIZE, SIAMESE_CHECKPOINT, SIAMESE_SHA256, THRESHOLD, UPSTREAM_COMMIT,
-    count_regions, load_demo_image, load_model, load_siamese_model,
+    ARTIFACTS, CHECKPOINT_NAME, CHECKPOINT_SHA256, MAX_SCENE_SIZE,
+    MIN_SCENE_SIZE, MODEL_SOURCE_HASHES, SCENE_SIZE, SIAMESE_CHECKPOINT,
+    SIAMESE_SHA256, THRESHOLD, UPSTREAM_COMMIT, count_regions,
+    load_demo_image, load_model, load_siamese_model, pad_for_tiling,
     predict_probabilities, predict_scene, predict_siamese_scene,
+    tile_count_for_shape,
 )
 from tinycd_demo_images import (
     comparison_image, error_overlay, mask_png, prediction_overlay,
@@ -196,6 +198,197 @@ class TinyCDDemoTests(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "invalid logits"):
             predict_siamese_scene(_BadLogitModel(), before, after)
+
+    def test_tile_count_and_reflect_padding_helpers(self):
+        self.assertEqual(tile_count_for_shape(1024, 1024), 16)
+        self.assertEqual(tile_count_for_shape(300, 410), 4)
+        self.assertEqual(tile_count_for_shape(256, 512), 2)
+        self.assertEqual(tile_count_for_shape(100, 120), 1)
+        self.assertEqual(tile_count_for_shape(MIN_SCENE_SIZE, MIN_SCENE_SIZE), 1)
+        self.assertEqual(tile_count_for_shape(MAX_SCENE_SIZE, MAX_SCENE_SIZE), 64)
+
+        with self.assertRaises(ValueError):
+            tile_count_for_shape(0, 256)
+        with self.assertRaises(ValueError):
+            tile_count_for_shape(256, -1)
+        with self.assertRaises(ValueError):
+            tile_count_for_shape(256, 256, tile_size=0)
+
+        exact = np.zeros((256, 512, 3), dtype=np.uint8)
+        self.assertIs(pad_for_tiling(exact), exact)
+
+        for height, width, expected_h, expected_w in (
+            (300, 410, 512, 512),
+            (100, 120, 256, 256),
+            (MIN_SCENE_SIZE, MIN_SCENE_SIZE, 256, 256),
+        ):
+            rng = np.random.default_rng(height * 1000 + width)
+            image = rng.integers(0, 256, size=(height, width, 3), dtype=np.uint8)
+            padded = pad_for_tiling(image)
+            expected = np.pad(
+                image,
+                ((0, expected_h - height), (0, expected_w - width), (0, 0)),
+                mode="reflect",
+            )
+            self.assertEqual(padded.shape, (expected_h, expected_w, 3))
+            self.assertEqual(padded.dtype, np.uint8)
+            np.testing.assert_array_equal(padded, expected)
+
+    def test_arbitrary_size_reflect_padded_inference_for_tinycd_and_siamese(self):
+        class _RecordingTinyCD(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.before_tiles = []
+                self.after_tiles = []
+
+            def forward(self, before, after):
+                unnorm_b = (before * torch.from_numpy(tinycd_demo.STD) + torch.from_numpy(tinycd_demo.MEAN)) * 255.0
+                unnorm_a = (after * torch.from_numpy(tinycd_demo.STD) + torch.from_numpy(tinycd_demo.MEAN)) * 255.0
+                self.before_tiles.append(torch.round(unnorm_b).to(torch.uint8).permute(0, 2, 3, 1).numpy())
+                self.after_tiles.append(torch.round(unnorm_a).to(torch.uint8).permute(0, 2, 3, 1).numpy())
+                red = before[:, 0:1] * float(tinycd_demo.STD[0, 0, 0, 0]) + float(tinycd_demo.MEAN[0, 0, 0, 0])
+                return red.clamp(0.0, 1.0)
+
+        class _RecordingSiamese(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.before_tiles = []
+                self.after_tiles = []
+
+            def forward(self, inputs):
+                self.before_tiles.append(torch.round(inputs[:, :3] * 255.0).to(torch.uint8).permute(0, 2, 3, 1).numpy())
+                self.after_tiles.append(torch.round(inputs[:, 3:] * 255.0).to(torch.uint8).permute(0, 2, 3, 1).numpy())
+                return inputs[:, 0:1] - 0.5
+
+        def stitch_tiles(tile_batches, height, width):
+            tiles = np.concatenate(tile_batches, axis=0)
+            rows = (height + (-height) % TILE_SIZE) // TILE_SIZE
+            cols = (width + (-width) % TILE_SIZE) // TILE_SIZE
+            self.assertEqual(len(tiles), rows * cols)
+            canvas = np.empty((rows * TILE_SIZE, cols * TILE_SIZE, 3), dtype=np.uint8)
+            for idx, tile in enumerate(tiles):
+                r, c = divmod(idx, cols)
+                canvas[r * TILE_SIZE:(r + 1) * TILE_SIZE, c * TILE_SIZE:(c + 1) * TILE_SIZE] = tile
+            return canvas
+
+        for height, width, expected_tiles in (
+            (300, 410, 4),
+            (256, 512, 2),
+            (100, 120, 1),
+            (MIN_SCENE_SIZE, MIN_SCENE_SIZE, 1),
+        ):
+            with self.subTest(shape=(height, width)):
+                self.assertEqual(tile_count_for_shape(height, width), expected_tiles)
+
+                before = np.full((height, width, 3), 20, dtype=np.uint8)
+                after = np.full((height, width, 3), 40, dtype=np.uint8)
+                # Distinctive non-uniform pattern in green/blue channels to verify reflect padding.
+                yy = (np.arange(height, dtype=np.uint8) * 3 % 251)[:, None]
+                xx = (np.arange(width, dtype=np.uint8) * 5 % 251)[None, :]
+                before[:, :, 1] = yy
+                before[:, :, 2] = xx
+                after[:, :, 1] = (yy + 17) % 251
+                after[:, :, 2] = (xx + 31) % 251
+
+                # Corner signals (in red channel) plus a 5x5 region touching bottom-right edge
+                # and a 2x2 sub-threshold region near top-left.
+                before[0, 0, 0] = 200  # top-left > 0.5
+                before[0, width - 1, 0] = 60  # top-right < 0.5
+                before[height - 1, 0, 0] = 90  # bottom-left < 0.5
+                before[height - 5:height, width - 5:width, 0] = 220  # 25 px >= 16 px, includes bottom-right corner
+                before[10:12, 10:12, 0] = 180  # 4 px < 16 px
+
+                expected_padded_before = np.pad(
+                    before,
+                    ((0, (-height) % TILE_SIZE), (0, (-width) % TILE_SIZE), (0, 0)),
+                    mode="reflect",
+                )
+                expected_padded_after = np.pad(
+                    after,
+                    ((0, (-height) % TILE_SIZE), (0, (-width) % TILE_SIZE), (0, 0)),
+                    mode="reflect",
+                )
+                expected_probs = before[:, :, 0].astype(np.float32) / 255.0
+                expected_mask = before[:, :, 0] >= 128
+
+                tiny_model = _RecordingTinyCD()
+                probs = predict_probabilities(tiny_model, before, after)
+                self.assertEqual(probs.shape, (height, width))
+                self.assertEqual(probs.dtype, np.float32)
+                np.testing.assert_allclose(probs, expected_probs, atol=1e-5)
+                self.assertAlmostEqual(float(probs[0, 0]), 200 / 255.0, places=5)
+                self.assertAlmostEqual(float(probs[0, width - 1]), 60 / 255.0, places=5)
+                self.assertAlmostEqual(float(probs[height - 1, 0]), 90 / 255.0, places=5)
+                self.assertAlmostEqual(float(probs[height - 1, width - 1]), 220 / 255.0, places=5)
+                np.testing.assert_array_equal(
+                    stitch_tiles(tiny_model.before_tiles, height, width),
+                    expected_padded_before,
+                )
+                np.testing.assert_array_equal(
+                    stitch_tiles(tiny_model.after_tiles, height, width),
+                    expected_padded_after,
+                )
+
+                tiny_mask = predict_scene(tiny_model, before, after)
+                self.assertEqual(tiny_mask.shape, (height, width))
+                self.assertEqual(tiny_mask.dtype, np.bool_)
+                np.testing.assert_array_equal(tiny_mask, expected_mask)
+                self.assertTrue(bool(tiny_mask[0, 0]))
+                self.assertFalse(bool(tiny_mask[0, width - 1]))
+                self.assertFalse(bool(tiny_mask[height - 1, 0]))
+                self.assertTrue(bool(tiny_mask[height - 1, width - 1]))
+
+                siam_model = _RecordingSiamese()
+                siam_mask = predict_siamese_scene(siam_model, before, after)
+                self.assertEqual(siam_mask.shape, (height, width))
+                self.assertEqual(siam_mask.dtype, np.bool_)
+                np.testing.assert_array_equal(siam_mask, expected_mask)
+                np.testing.assert_array_equal(
+                    stitch_tiles(siam_model.before_tiles, height, width),
+                    expected_padded_before,
+                )
+                np.testing.assert_array_equal(
+                    stitch_tiles(siam_model.after_tiles, height, width),
+                    expected_padded_after,
+                )
+
+                expected_regions = {"count": 1, "total_pixels": 30, "filtered_pixels": 25}
+                self.assertEqual(count_regions(tiny_mask, min_pixels=16), expected_regions)
+                self.assertEqual(count_regions(siam_mask, min_pixels=16), expected_regions)
+
+                # Verify PNG / overlay / heatmap dimensions on cropped arbitrary-size outputs.
+                for mask in (tiny_mask, siam_mask):
+                    with Image.open(BytesIO(mask_png(mask))) as decoded:
+                        self.assertEqual(decoded.size, (width, height))
+                        self.assertEqual(decoded.mode, "L")
+                        np.testing.assert_array_equal(np.asarray(decoded) == 255, mask)
+                    overlay = prediction_overlay(after, mask, alpha=0.55)
+                    self.assertEqual((overlay.size, overlay.mode), ((width, height), "RGB"))
+
+                heatmap = probability_heatmap(after, probs, threshold=THRESHOLD, alpha=0.75)
+                self.assertEqual((heatmap.size, heatmap.mode), ((width, height + 104), "RGB"))
+
+    def test_predict_rejects_mismatched_out_of_bounds_non_rgb_and_non_uint8_inputs(self):
+        tiny_model = _TileSignalModel()
+        siam_model = _FakeSiameseModel()
+        cases = (
+            ("matching", np.zeros((300, 410, 3), dtype=np.uint8), np.zeros((300, 412, 3), dtype=np.uint8)),
+            ("64", np.zeros((63, 128, 3), dtype=np.uint8), np.zeros((63, 128, 3), dtype=np.uint8)),
+            ("64", np.zeros((128, 63, 3), dtype=np.uint8), np.zeros((128, 63, 3), dtype=np.uint8)),
+            ("2048", np.zeros((2049, 256, 3), dtype=np.uint8), np.zeros((2049, 256, 3), dtype=np.uint8)),
+            ("2048", np.zeros((256, 2049, 3), dtype=np.uint8), np.zeros((256, 2049, 3), dtype=np.uint8)),
+            ("uint8", np.zeros((128, 128, 3), dtype=np.float32), np.zeros((128, 128, 3), dtype=np.float32)),
+            ("uint8", np.zeros((128, 128, 3), dtype=np.uint8), np.zeros((128, 128, 3), dtype=np.uint16)),
+            ("RGB", np.zeros((128, 128), dtype=np.uint8), np.zeros((128, 128), dtype=np.uint8)),
+            ("RGB", np.zeros((128, 128, 4), dtype=np.uint8), np.zeros((128, 128, 4), dtype=np.uint8)),
+        )
+        for pattern, before, after in cases:
+            with self.subTest(pattern=pattern, before_shape=before.shape, after_shape=after.shape,
+                              dtypes=(str(before.dtype), str(after.dtype))):
+                with self.assertRaisesRegex(ValueError, pattern):
+                    predict_probabilities(tiny_model, before, after)
+                with self.assertRaisesRegex(ValueError, pattern):
+                    predict_siamese_scene(siam_model, before, after)
 
     def test_load_siamese_model_missing_and_hash_mismatch_without_loading(self):
         with tempfile.TemporaryDirectory() as folder:
