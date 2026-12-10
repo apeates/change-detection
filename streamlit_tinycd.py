@@ -1,5 +1,7 @@
 """Run the local Turkish TinyCD demonstration."""
 
+import json
+import os
 from pathlib import Path
 import random
 from time import perf_counter
@@ -12,7 +14,7 @@ import tinycd_demo
 from tinycd_demo import (
     DEMO_SCENES, TEST_DEMO_SCENES, THRESHOLD, count_regions,
     load_demo_image, load_model, load_siamese_model, predict_probabilities,
-    predict_siamese_scene,
+    predict_siamese_scene, tile_count_for_shape,
 )
 from tinycd_demo_images import (
     comparison_image, error_overlay, mask_png, png_bytes,
@@ -21,18 +23,31 @@ from tinycd_demo_images import (
 
 
 TEST_RESULT = (
-    "LEVIR-CD resmi test · TinyCD · F1 %90,47 · IoU %82,60 · "
+    "LEVIR-CD resmi test F1'i · TinyCD %90,47 · IoU %82,60 · "
     "Precision %92,28 · Recall %88,73 · karar eşiği p > 0,5"
 )
 COMPARISON_TEST_SUMMARY = (
-    "128 çiftlik resmi test F1 · Piksel Farkı %10,22 · Siamese U-Net %77,64 · TinyCD %90,47"
+    "LEVIR-CD resmi test F1'i (128 çift) · Piksel Farkı %10,22 · "
+    "Siamese U-Net %77,64 · TinyCD %90,47"
 )
 PIXEL_BASELINE_THRESHOLD = 30
 MIN_REGION_PIXELS = 16
 SENSITIVITY_OVERLAPS = frozenset(("test_9.png", "test_19.png"))
+CUSTOM_MANIFEST = Path(__file__).resolve().parent / "custom_scenes.json"
+CUSTOM_SCENES_ROOT = Path(
+    os.environ.get(
+        "CUSTOM_SCENES_ROOT",
+        Path(__file__).resolve().parent / "artifacts" / "custom_scenes",
+    )
+)
+PREPARE_CUSTOM_CMD = (
+    "MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl "
+    ".venv/bin/python prepare_custom_scenes.py"
+)
 SPLIT_LABELS = {
     "val": f"Doğrulama ({OFFICIAL_COUNTS['val']})",
     "test": f"Test ({OFFICIAL_COUNTS['test']})",
+    "custom": "LEVIR dışı örnekler",
 }
 SCENE_NOTES = {
     "val_56.png": "Temiz örnek",
@@ -41,9 +56,14 @@ SCENE_NOTES = {
     "test_18.png": "Hata analizi",
     "test_108.png": "Değişim yok (0 yanlış alarm)",
 }
-VIEW_MODES = (
+VIEW_MODES_WITH_REF = (
     "Tahmin Katmanı",
     "Hata Analizi",
+    "Olasılık Haritası",
+    "Yöntem Kıyası",
+)
+VIEW_MODES_NO_REF = (
+    "Tahmin Katmanı",
     "Olasılık Haritası",
     "Yöntem Kıyası",
 )
@@ -61,12 +81,33 @@ def fmt_float(value):
     return f"{value:.2f}".replace(".", ",")
 
 
-def available_splits():
+def fmt_extent(ground_extent_m):
+    parts = []
+    for value in ground_extent_m:
+        numeric = float(value)
+        text = f"{numeric:.0f}" if numeric.is_integer() else f"{numeric:.1f}".replace(".", ",")
+        parts.append(text)
+    return " x ".join(parts) + " m"
+
+
+def load_custom_scenes():
+    if not CUSTOM_MANIFEST.is_file():
+        return ()
+    try:
+        data = json.loads(CUSTOM_MANIFEST.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ()
+    return tuple(data.get("scenes", ()))
+
+
+def available_splits(custom_scenes=()):
     splits = []
     for split in ("val", "test"):
         directory = DEFAULT_DATA_ROOT / split
         if (directory / "A").is_dir() and (directory / "B").is_dir():
             splits.append(split)
+    if custom_scenes:
+        splits.append("custom")
     return tuple(splits) or ("val",)
 
 
@@ -84,6 +125,12 @@ def format_scene_name(name):
     stem = Path(name).stem
     note = SCENE_NOTES.get(name)
     return f"{stem} · {note}" if note else stem
+
+
+def format_custom_scene_name(scene):
+    name = scene["display_name_tr"]
+    note = scene.get("short_note_tr")
+    return f"{name} · {note}" if note else name
 
 
 @st.cache_resource(show_spinner=False)
@@ -111,7 +158,7 @@ def pick_random_validation_scene(scenes, state_key):
     clear_scene_result()
 
 
-def make_scene_result(split, sample, before, after):
+def make_scene_result(split, sample, before, after, *, has_reference=True):
     started = perf_counter()
     probabilities = predict_probabilities(demo_model(), before, after)
     elapsed = perf_counter() - started
@@ -129,11 +176,14 @@ def make_scene_result(split, sample, before, after):
         "elapsed": elapsed,
         "baseline_prediction": predict_change(before, after, PIXEL_BASELINE_THRESHOLD),
     }
-    reference_path = DEFAULT_DATA_ROOT / split / "label" / sample
-    try:
-        result["reference"] = load_demo_image(reference_path, "L") >= 128
-    except (OSError, ValueError) as error:
-        result["reference_error"] = f"Referans açılamadı ({reference_path}). {error}"
+    if has_reference:
+        reference_path = DEFAULT_DATA_ROOT / split / "label" / sample
+        try:
+            result["reference"] = load_demo_image(reference_path, "L") >= 128
+        except (OSError, ValueError) as error:
+            result["reference_error"] = f"Referans açılamadı ({reference_path}). {error}"
+    else:
+        result["reference"] = None
     return result
 
 
@@ -162,10 +212,12 @@ def ensure_siamese_prediction(result, before, after):
 
 
 def render_metrics(prediction, reference, regions, elapsed):
+    height, width = prediction.shape
+    tile_count = tile_count_for_shape(height, width)
     changed_pct = float(prediction.mean())
-    col1, col2, col3, col4 = st.columns(4)
 
     if reference is not None:
+        col1, col2, col3, col4 = st.columns(4)
         counts = change_counts(prediction, reference)
         metrics = metrics_from_counts(**counts)
         if not reference.any():
@@ -183,18 +235,38 @@ def render_metrics(prediction, reference, regions, elapsed):
                         f"{fmt_pct(metrics['Precision'])} / {fmt_pct(metrics['Recall'])}",
                         f"FP {fmt_int(counts['fp'])} · FN {fmt_int(counts['fn'])} px",
                         delta_color="off", delta_arrow="off", border=True)
+        col3.metric(
+            "En az 16 piksellik değişim bölgeleri",
+            fmt_int(regions["count"]),
+            f"Toplam tahmin alanı: {fmt_pct(changed_pct)} ({fmt_int(regions['total_pixels'])} px)",
+            delta_color="off", delta_arrow="off", border=True,
+        )
+        col4.metric(
+            "Çıkarım Süresi",
+            f"{fmt_float(elapsed)} sn",
+            f"CPU · float32 · {fmt_int(tile_count)} parça",
+            delta_color="off", delta_arrow="off", border=True,
+        )
     else:
-        col1.metric("Sahne F1", "-", "Referans yok", delta_color="off", delta_arrow="off", border=True)
-        col2.metric("Precision / Recall", "-", "Referans yok", delta_color="off", delta_arrow="off", border=True)
-
-    col3.metric(
-        "En az 16 piksellik değişim bölgeleri",
-        fmt_int(regions["count"]),
-        f"Toplam tahmin alanı: {fmt_pct(changed_pct)} ({fmt_int(regions['total_pixels'])} px)",
-        delta_color="off", delta_arrow="off", border=True,
-    )
-    col4.metric("Çıkarım Süresi", f"{fmt_float(elapsed)} sn", "CPU · float32 · 16 parça",
-                delta_color="off", delta_arrow="off", border=True)
+        col1, col2, col3 = st.columns(3)
+        col1.metric(
+            "Görüntü Boyutu",
+            f"{fmt_int(width)} x {fmt_int(height)} px",
+            f"{fmt_int(tile_count)} parça (256 x 256)",
+            delta_color="off", delta_arrow="off", border=True,
+        )
+        col2.metric(
+            "En az 16 piksellik değişim bölgeleri",
+            fmt_int(regions["count"]),
+            f"Toplam tahmin alanı: {fmt_pct(changed_pct)} ({fmt_int(regions['total_pixels'])} px)",
+            delta_color="off", delta_arrow="off", border=True,
+        )
+        col3.metric(
+            "Çıkarım Süresi",
+            f"{fmt_float(elapsed)} sn",
+            f"CPU · float32 · {fmt_int(tile_count)} parça",
+            delta_color="off", delta_arrow="off", border=True,
+        )
 
 
 def show_centered_image(image_bytes, caption):
@@ -218,14 +290,19 @@ def render_method_comparison(result, before, after, alpha):
 
     reference = result.get("reference")
     if reference is None:
-        st.info("Referans etiketi bulunamadı; etiket gerektiren metrikler ve hata katmanı kullanılamıyor.")
+        st.info(
+            "Bu sahnede referans etiketi yok; F1, Precision/Recall ve hata analizi yerine "
+            "tahmin katmanları gösteriliyor."
+        )
 
     columns = st.columns(len(panels))
     for column, (name, mask) in zip(columns, panels, strict=True):
         if reference is None:
             column.subheader(name)
             column.image(png_bytes(prediction_overlay(after, mask, alpha=alpha)), width="stretch")
-            column.caption(f"Tahmin alanı: {fmt_int(int(mask.sum()))} px")
+            column.caption(
+                f"Tahmin alanı: {fmt_pct(float(mask.mean()))} ({fmt_int(int(mask.sum()))} px)"
+            )
             continue
 
         counts = change_counts(mask, reference)
@@ -247,16 +324,23 @@ def render_method_comparison(result, before, after, alpha):
 
 def show_result(result, before, after):
     st.divider()
+    reference = result.get("reference")
+    view_modes = VIEW_MODES_WITH_REF if reference is not None else VIEW_MODES_NO_REF
+    if "view_mode" in st.session_state and st.session_state["view_mode"] not in view_modes:
+        st.session_state["view_mode"] = view_modes[0]
+
     ctrl_mode, ctrl_alpha = st.columns([3.0, 1.4], vertical_alignment="bottom")
     mode = ctrl_mode.segmented_control(
-        "Görünüm", VIEW_MODES, default=VIEW_MODES[0], required=True, key="view_mode",
+        "Görünüm", view_modes, default=view_modes[0], required=True, key="view_mode",
     )
     alpha = ctrl_alpha.slider("Katman opaklığı", 0.20, 0.90, 0.55, 0.05, key="alpha")
 
     probabilities = result["probabilities"]
     prediction = result["prediction"]
-    reference = result.get("reference")
     regions = result["regions"]
+
+    if reference is None and result.get("reference_error"):
+        st.info(result["reference_error"])
 
     render_metrics(prediction, reference, regions, result["elapsed"])
     scene = result["scene"]
@@ -268,19 +352,14 @@ def show_result(result, before, after):
             "Mavi katman: TinyCD değişim tahmini (sabit karar eşiği p > 0,5).",
         )
     elif mode == "Hata Analizi":
-        if reference is None:
-            st.error(result.get("reference_error", "Referans maske bulunamadı."))
-            overlay = png_bytes(prediction_overlay(after, prediction, alpha=alpha))
-            show_centered_image(overlay, "Referans olmadan tahmin katmanı gösteriliyor.")
-        else:
-            counts = change_counts(prediction, reference)
-            comp = png_bytes(comparison_image(after, prediction, reference, scene, alpha=alpha))
-            show_centered_image(
-                comp,
-                f"Doğru (TP): {fmt_int(counts['tp'])} px · "
-                f"Kaçırılan (FN): {fmt_int(counts['fn'])} px · "
-                f"Fazladan (FP): {fmt_int(counts['fp'])} px",
-            )
+        counts = change_counts(prediction, reference)
+        comp = png_bytes(comparison_image(after, prediction, reference, scene, alpha=alpha))
+        show_centered_image(
+            comp,
+            f"Doğru (TP): {fmt_int(counts['tp'])} px · "
+            f"Kaçırılan (FN): {fmt_int(counts['fn'])} px · "
+            f"Fazladan (FP): {fmt_int(counts['fp'])} px",
+        )
     elif mode == "Olasılık Haritası":
         heat = png_bytes(probability_heatmap(after, probabilities, threshold=THRESHOLD,
                                              alpha=min(0.95, max(alpha, 0.45))))
@@ -292,17 +371,24 @@ def show_result(result, before, after):
     else:
         render_method_comparison(result, before, after, alpha)
 
-    _, dl_left, dl_right, _ = st.columns([0.55, 1.15, 1.15, 0.55])
-    dl_left.download_button(
-        "TinyCD değişim maskesini indir (.png)", result["mask_png"],
-        file_name=f"{scene}_mask.png", mime="image/png",
-        on_click="ignore", width="stretch",
-    )
     if reference is not None:
+        _, dl_left, dl_right, _ = st.columns([0.55, 1.15, 1.15, 0.55])
+        dl_left.download_button(
+            "TinyCD değişim maskesini indir (.png)", result["mask_png"],
+            file_name=f"{scene}_mask.png", mime="image/png",
+            on_click="ignore", width="stretch",
+        )
         dl_right.download_button(
             "TinyCD karşılaştırma görselini indir (.png)",
             png_bytes(comparison_image(after, prediction, reference, scene, alpha=alpha)),
             file_name=f"{scene}_karsilastirma.png", mime="image/png",
+            on_click="ignore", width="stretch",
+        )
+    else:
+        _, dl_center, _ = st.columns([0.55, 2.3, 0.55])
+        dl_center.download_button(
+            "TinyCD değişim maskesini indir (.png)", result["mask_png"],
+            file_name=f"{scene}_mask.png", mime="image/png",
             on_click="ignore", width="stretch",
         )
 
@@ -312,21 +398,33 @@ def main():
     st.title("Bina Değişimi · TinyCD")
     st.caption(TEST_RESULT)
 
-    splits = available_splits()
+    custom_scenes = load_custom_scenes()
+    custom_by_id = {scene["id"]: scene for scene in custom_scenes}
+    splits = available_splits(custom_scenes)
     col_split, col_scene, col_random, col_action = st.columns(
-        [1.3, 2.0, 1.0, 1.1], vertical_alignment="bottom"
+        [2.1, 1.9, 0.9, 1.0], vertical_alignment="bottom"
     )
     split = col_split.segmented_control(
         "Veri bölümü", splits, default=splits[0], required=True,
         format_func=lambda key: SPLIT_LABELS[key],
         key="split", on_change=clear_scene_result,
     )
-    scenes = scenes_for_split(split)
-    scene_key = f"scene_{split}"
-    sample = col_scene.selectbox(
-        "Örnek seç", scenes, format_func=format_scene_name,
-        key=scene_key, on_change=clear_scene_result,
-    )
+    if split == "custom":
+        scenes = tuple(custom_by_id.keys())
+        scene_key = "scene_custom"
+        sample = col_scene.selectbox(
+            "Yer seç", scenes,
+            format_func=lambda sid: format_custom_scene_name(custom_by_id[sid]),
+            key=scene_key, on_change=clear_scene_result,
+        )
+    else:
+        scenes = scenes_for_split(split)
+        scene_key = f"scene_{split}"
+        sample = col_scene.selectbox(
+            "Örnek seç", scenes, format_func=format_scene_name,
+            key=scene_key, on_change=clear_scene_result,
+        )
+
     col_random.button(
         "Rastgele örnek",
         disabled=(split != "val" or len(scenes) < 2),
@@ -336,27 +434,66 @@ def main():
     )
     run_clicked = col_action.button("Değişimi göster", type="primary", width="stretch")
 
-    if sample in SENSITIVITY_OVERLAPS:
+    if split == "custom":
+        scene_meta = custom_by_id[sample]
+        resolution = f"{float(scene_meta['target_resolution_m']):g}".replace(".", ",")
         st.caption(
-            "Not: Bu test çifti eğitim alanıyla kısmen örtüşür "
-            "(126 çiftlik duyarlılık analizinde dışarıda tutulur: F1 %90,50)."
+            f"Yer: {scene_meta['display_name_tr']} · "
+            f"Tarihler: {scene_meta['t1_date']} -> {scene_meta['t2_date']} · "
+            f"Çözünürlük: {resolution} m/piksel · "
+            f"Alan: {fmt_extent(scene_meta['ground_extent_m'])} "
+            f"({scene_meta['width']} x {scene_meta['height']} px, {scene_meta['crs']})"
         )
+        st.caption(
+            f"Kaynak: {scene_meta['provider']} · "
+            f"Lisans: {scene_meta['license']} ({scene_meta['license_url']})"
+        )
+        t1_path = CUSTOM_SCENES_ROOT / sample / "t1.png"
+        t2_path = CUSTOM_SCENES_ROOT / sample / "t2.png"
+        if not (t1_path.is_file() and t2_path.is_file()):
+            st.warning(
+                f"{scene_meta['display_name_tr']} için yerel görüntü dosyaları bulunamadı. "
+                "Hazırlamak için aşağıdaki komutu çalıştırın:"
+            )
+            st.code(PREPARE_CUSTOM_CMD, language="bash")
+            return
+        try:
+            before = load_demo_image(t1_path)
+            after = load_demo_image(t2_path)
+        except OSError as error:
+            st.error(f"Örnek görüntü açılamadı. {error}")
+            return
+        before_title = f"Önce ({scene_meta['t1_date']})"
+        after_title = f"Sonra ({scene_meta['t2_date']})"
+        has_reference = False
+    else:
+        if sample in SENSITIVITY_OVERLAPS:
+            st.caption(
+                "Not: Bu test çifti eğitim alanıyla kısmen örtüşür "
+                "(126 çiftlik duyarlılık analizinde dışarıda tutulur: F1 %90,50)."
+            )
+        split_dir = DEFAULT_DATA_ROOT / split
+        try:
+            before, after = (load_demo_image(split_dir / side / sample) for side in ("A", "B"))
+        except OSError as error:
+            st.error(f"Örnek görüntü açılamadı. {error}")
+            return
+        before_title = "Önce (T1)"
+        after_title = "Sonra (T2)"
+        has_reference = True
 
-    split_dir = DEFAULT_DATA_ROOT / split
-    try:
-        before, after = (load_demo_image(split_dir / side / sample) for side in ("A", "B"))
-    except OSError as error:
-        st.error(f"Örnek görüntü açılamadı. {error}")
-        return
-
-    for column, title, image in zip(st.columns(2), ("Önce (T1)", "Sonra (T2)"), (before, after), strict=True):
+    for column, title, image in zip(
+        st.columns(2), (before_title, after_title), (before, after), strict=True
+    ):
         column.subheader(title)
         column.image(image, width="stretch")
 
     if run_clicked:
         try:
             with st.spinner("TinyCD değişim haritasını hesaplıyor…"):
-                st.session_state["scene_result"] = make_scene_result(split, sample, before, after)
+                st.session_state["scene_result"] = make_scene_result(
+                    split, sample, before, after, has_reference=has_reference,
+                )
         except (OSError, ValueError, RuntimeError) as error:
             st.error(f"Tahmin oluşturulamadı. {error}")
 
