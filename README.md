@@ -26,11 +26,24 @@ Yüzdeler değişim sınıfına aittir. Makale referansı, hazır ağırlığın
 | **TinyCD (epoch 40, `p > 0,5`)** | **LEVIR-CD test (128 çift, 2.048 parça)** | **Kendi eğitimimiz (yazar mimarisi, ImageNet başlangıcı, 40 epoch)** | **%90,47** | **IoU %82,60, P %92,28, R %88,73** | [results/tinycd/summary.json](results/tinycd/summary.json), [results/tinycd/per_image.csv](results/tinycd/per_image.csv) |
 | TinyCD duyarlılık (`test_9`, `test_19` hariç) | LEVIR-CD test (126 çift, 2.016 parça) | Aynı kilitli epoch 40 ağırlığı (`p > 0,5`) | %90,50 | IoU %82,66, P %92,29, R %88,78 | [results/tinycd/summary.json](results/tinycd/summary.json), [docs/levir_split_audit.md](docs/levir_split_audit.md) |
 
-Kayıtlı `results/tinycd/per_image.csv` dosyasındaki 128 sahnenin piksel toplamları **TP 6.067.116, FP 507.370, FN 770.288** değerlerini verir (`2TP / (2TP + FP + FN) = %90,47`).
+Kayıtlı `results/tinycd/per_image.csv` dosyasındaki 128 sahnenin piksel toplamları **TP 6.067.116, FP 507.370, FN 770.288** değerlerini verir (`2TP / (2TP + FP + FN) = %90,47`, LEVIR-CD resmi test F1'i).
 
-## Bilinen Sınırlar (OSCD / Sentinel-2 Pilotu)
+## Bilinen Sınırlar ve LEVIR Dışı Gerçek Örnekler
 
-Gerçek 10 m çözünürlüklü Sentinel-2 görüntüleri üzerinde bir keşif pilotu da yapıldı ([oscd_pilot.py](oscd_pilot.py), [docs/bit_oscd_pilot.md](docs/bit_oscd_pilot.md)). LEVIR üzerinde eğitilen **Siamese U-Net**, Abu Dabi'deki tek görüntü çiftinde `0,50` eşiğinde boş tahmin üretti ve F1 **%0** oldu (aynı çiftte klasik RGB CVA `%13,96` F1 verdi). Çözünürlük (yaklaşık 0,5 m ile 10 m) ve etiket tanımı (tekil bina ile geniş kentsel değişim) farkları bu davranış için olası açıklamalardır.
+### OSCD / Sentinel-2 Pilotu
+
+Gerçek 10 m çözünürlüklü Sentinel-2 görüntüleri üzerinde bir keşif pilotu yapıldı ([oscd_pilot.py](oscd_pilot.py), [docs/bit_oscd_pilot.md](docs/bit_oscd_pilot.md)). LEVIR üzerinde eğitilen **Siamese U-Net**, Abu Dabi'deki tek görüntü çiftinde `0,50` eşiğinde boş tahmin üretti ve F1 **%0** oldu (aynı çiftte klasik RGB CVA `%13,96` F1 verdi). Çözünürlük (yaklaşık 0,5 m ile 10 m) ve etiket tanımı (tekil bina ile geniş kentsel değişim) farkları bu davranış için olası açıklamalardır.
+
+### LEVIR Dışı Yüksek Çözünürlüklü NAIP Örnekleri
+
+Modeli LEVIR-CD dışındaki gerçek dünya yüksek çözünürlüklü RGB hava fotoğraflarında sınamak için, herhangi bir model çıkarımı yapılmadan önce Teksas dışından iki **USDA Farm Service Agency (NAIP)** ortofoto çifti seçildi ([prepare_custom_scenes.py](prepare_custom_scenes.py), [custom_scenes.json](custom_scenes.json)). Görüntüler **Microsoft Planetary Computer** üzerinden `0,6 m/piksel` çözünürlükte pencere okumasıyla (COG) hizalanır; kaynak **ABD Kamu Malı (U.S. Public Domain)** kapsamındadır (`USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer`).
+
+| Yer adı | Tarihler | Boyut (`0,6 m/piksel`) | Değişim türü | Dürüst görsel gözlem (TinyCD, `p > 0,5`) |
+|---|---|---|---|---|
+| **Irvine, Kaliforniya (Great Park)** | `2016-06-02` -> `2020-04-24` | `720x720` (`432,0 m x 432,0 m`) | Yeni konut inşaatı | Güçlü genelleme: yeni konut çatılarını temiz ayırır, park/yol ve değişmeyen evlerde yanlış alarmı düşük tutar (`140.293 px`, `95` bölge). |
+| **Mesa, Arizona (Eski Fiesta Mall)** | `2019-06-14` -> `2025-06-07` | `768x640` (`460,8 m x 384,0 m`) | Eski alışveriş merkezi yıkımı | Değişmeyen batı şeridinde yanlış alarm üretmez, ancak büyük alışveriş merkezi ve otopark yıkımının neredeyse tamamını kaçırır (`129 px`, `1` bölge); bu durum LEVIR-CD'deki inşaat yönü ağırlığını ve büyük ticari çatı ölçeği farkını gösterir. |
+
+Bu iki sahnede yer gerçeği maskesi olmadığı için demoda sahne F1 veya Precision/Recall hesaplanmaz; `%90,47` yalnızca **LEVIR-CD resmi test F1'i** olarak gösterilir.
 
 ## Mac Kurulumu ve Canlı Demo
 
@@ -69,13 +82,21 @@ Demo ilk kurulum tamamlandıktan sonra çevrimdışı çalışır. Doğrulama g�
 
 5. İsteğe bağlı üçlü **Yöntem Kıyası** için kilitli hafif Siamese U-Net ağırlığını `runs/reference_inputs/siamese_best.pt` yolunda tut (SHA-256 `9ea5ebb4ac896b708576f5e6fa169d29ac846f5b0420b421995e1a64ef1df5f9`). Bu dosya yoksa demo yine açılır ve Piksel Farkı ile TinyCD kıyası çalışmaya devam eder.
 
-6. Demoyu başlat ve tarayıcıda **http://127.0.0.1:8501** adresini aç:
+6. **LEVIR dışı örnekler** için iki NAIP çiftini `artifacts/custom_scenes/` altına indir ve SHA-256 ile doğrula (mevcut doğrulanmış dosyalar tekrar indirilmez):
+
+   ```sh
+   MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl .venv/bin/python prepare_custom_scenes.py
+   ```
+
+   İlk kurulum tamamlandıktan sonra **LEVIR dışı örnekler** dahil tüm demo çevrimdışı çalışır ve dış ağ isteği yapmaz.
+
+7. Demoyu başlat ve tarayıcıda **http://127.0.0.1:8501** adresini aç:
 
    ```sh
    ./run_tinycd_demo.sh
    ```
 
-Doğrulama bölümünde **Rastgele örnek** düğmesiyle açık sahneyi hariç tutarak yeni bir örnek seçebilir, **Yöntem Kıyası** görünümünde Piksel Farkı, Siamese U-Net ve TinyCD sonuçlarını yan yana görebilirsin. Ayrıntılı sunum adımları için [docs/tinycd_demo.md](docs/tinycd_demo.md) dosyasına bak.
+**Veri bölümü** seçicisinde `Doğrulama (64)`, yerel test klasörü varsa `Test (128)` ve harici NAIP çiftleri için `LEVIR dışı örnekler` yer alır. Doğrulama bölümünde **Rastgele örnek** düğmesiyle açık sahneyi hariç tutarak yeni bir örnek seçebilir, **LEVIR dışı örnekler** bölümünde **Yer seç** listesinden sahne seçerek **Önce (`<tarih>`)** / **Sonra (`<tarih>`)** görüntüleri üzerinde **Değişimi göster** ile tahmin alabilir ve **Yöntem Kıyası** görünümünde Piksel Farkı, Siamese U-Net ve TinyCD sonuçlarını yan yana görebilirsin. Etiketsiz dış sahnelerde **Görüntü Boyutu**, **En az 16 piksellik değişim bölgeleri** ve çıkarım süresi kartları gösterilir; orijinal boyuttaki maske **TinyCD değişim maskesini indir (.png)** düğmesiyle indirilebilir. Ayrıntılı sunum adımları için [docs/tinycd_demo.md](docs/tinycd_demo.md) dosyasına bak.
 
 ## Testleri Çalıştırma
 
@@ -87,7 +108,8 @@ Yerel checkpoint ve `streamlit-deps` hazır olduğunda TinyCD birim testleri ve 
 
 ## Proje Yapısı
 
-- `streamlit_tinycd.py`, `tinycd_demo.py`, `tinycd_demo_images.py`, `run_tinycd_demo.sh`: Yerel TinyCD çıkarım ve Streamlit demo uygulaması.
+- `streamlit_tinycd.py`, `tinycd_demo.py`, `tinycd_demo_images.py`, `run_tinycd_demo.sh`: Yerel TinyCD çıkarım (64-2048 px yansıtmalı parçalama dahil) ve Streamlit demo uygulaması.
+- `prepare_custom_scenes.py`, `custom_scenes.json`: LEVIR dışı NAIP ortofoto çiftlerini pencere okumasıyla indirip hizalayan ve SHA-256 ile doğrulayan hazırlık betiği ve katalog.
 - `train_tinycd.py`, `tinycd_data.py`, `notebooks/train_tinycd_colab.ipynb`, `notebooks/evaluate_tinycd_final_colab.ipynb`: TinyCD Colab eğitimi ve kilitli final test akışı.
 - `results/tinycd/`: Final LEVIR-CD test özeti (`summary.json`), tablo (`test_results.csv`) ve sahne bazlı piksel sayımları (`per_image.csv`).
 - `baseline_diff.py`, `early_fusion_unet.py`, `train_unet.py`, `evaluate_test.py`, `benchmark_levir.py`: Klasik yöntemler, küçük Early Fusion / Siamese U-Net deneyleri ve kaydırma dayanıklılığı ölçümleri.
