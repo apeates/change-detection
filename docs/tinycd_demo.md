@@ -48,9 +48,21 @@ Terminali sunum boyunca açık tut. Kapatmak için terminalde **Ctrl+C** kullan.
 
    Beklenen hedef yol `artifacts/tinycd/epoch_40-cae2a604.pt`, beklenen SHA-256 değeri `dc5eca2b1ed9fa0a37fdf23993f111b9c6b06e71bb33bbcd1e6d5f3bdf64ba2a`.
 
-5. **Görüntüler:** Doğrulama görüntüleri `data/levir-cd/val/A/`, `data/levir-cd/val/B/` ve `data/levir-cd/val/label/` altında hazırdır. Yerelde `data/levir-cd/test/` klasörü de varsa üstteki bölüm seçicide `Test (128)` seçeneği otomatik görünür.
+5. **Görüntüler:** Doğrulama görüntüleri `data/levir-cd/val/A/`, `data/levir-cd/val/B/` ve `data/levir-cd/val/label/` altında hazırdır. Yerelde `data/levir-cd/test/` klasörü de varsa üstteki **Veri bölümü** seçicisinde `Test (128)` seçeneği otomatik görünür.
 
-6. **İsteğe bağlı Siamese U-Net ağırlığı (üçlü Yöntem Kıyası için):** Kilitli 30 epoch hafif Siamese U-Net ağırlığı doğrudan `runs/reference_inputs/siamese_best.pt` yolundan okunur (beklenen SHA-256 `9ea5ebb4ac896b708576f5e6fa169d29ac846f5b0420b421995e1a64ef1df5f9`). İkinci kopya veya ek kurulum komutu gerekmez. Model yalnızca **Yöntem Kıyası** ilk kez açıldığında yüklenip çalışır. Dosya yoksa veya hash uyuşmazsa uygulama hata verip kapanmaz; Piksel Farkı ve TinyCD panelleri kullanılabilir kalır.
+6. **LEVIR dışı NAIP örnekleri (isteğe bağlı, ilk kurulumda tek seferlik):** **Veri bölümü** seçicisindeki `LEVIR dışı örnekler` sekmesi için iki gerçek dünya yüksek çözünürlüklü NAIP çiftini indirip `artifacts/custom_scenes/` altına hazırla:
+
+   ```sh
+   MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl .venv/bin/python prepare_custom_scenes.py
+   ```
+
+   Betik yalnızca gereken COG pencerelerini okur, iki tarihi aynı CRS ve `0,6 m/piksel` ızgaraya hizalar ve SHA-256 doğrulaması yapar; dosyalar zaten doğrulanmışsa tekrar indirme yapmaz. İlk kurulum tamamlandıktan sonra **LEVIR dışı örnekler** dahil tüm demo tamamen çevrimdışı çalışır ve dış ağ isteği yapmaz.
+
+   - **Kaynak ve lisans:** **USDA Farm Service Agency (NAIP)**, **Microsoft Planetary Computer** üzerinden (`https://planetarycomputer.microsoft.com/dataset/naip`), **ABD Kamu Malı (U.S. Public Domain)**, atıf: `USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer`. Ayrıntılı metadata ve SHA-256 kayıtları [custom_scenes.json](../custom_scenes.json) ve [prepare_custom_scenes.py](../prepare_custom_scenes.py) dosyalarındadır.
+   - **Irvine, Kaliforniya (Great Park):** `2016-06-02` -> `2020-04-24`, `720x720` (`432,0 m x 432,0 m`, `0,6 m/piksel`), yeni konut inşaatı.
+   - **Mesa, Arizona (Eski Fiesta Mall):** `2019-06-14` -> `2025-06-07`, `768x640` (`460,8 m x 384,0 m`, `0,6 m/piksel`), eski alışveriş merkezi yıkımı.
+
+7. **İsteğe bağlı Siamese U-Net ağırlığı (üçlü Yöntem Kıyası için):** Kilitli 30 epoch hafif Siamese U-Net ağırlığı doğrudan `runs/reference_inputs/siamese_best.pt` yolundan okunur (beklenen SHA-256 `9ea5ebb4ac896b708576f5e6fa169d29ac846f5b0420b421995e1a64ef1df5f9`). İkinci kopya veya ek kurulum komutu gerekmez. Model yalnızca **Yöntem Kıyası** ilk kez açıldığında yüklenip çalışır. Dosya yoksa veya hash uyuşmazsa uygulama hata verip kapanmaz; Piksel Farkı ve TinyCD panelleri kullanılabilir kalır.
 
 ## Sunum sırasında
 
@@ -63,7 +75,12 @@ Terminali sunum boyunca açık tut. Kapatmak için terminalde **Ctrl+C** kullan.
    - **Yöntem Kıyası:** Aynı sahnede **Piksel Farkı** (`eşik 30`), **Siamese U-Net** (`logit > 0`) ve **TinyCD** (`p > 0,5`) yan yana (`val_56` için Siamese `%81,62`, TinyCD `%91,68`; aynı binaya üç yöntemin verdiği tahmin doğrudan gösterilebilir).
 4. **Katman opaklığı** kaydırıcısı yalnızca görsel katmanın saydamlığını değiştirir; sahne F1 skoru, indirilen ikili maske ve oturumdaki Siamese tahmini değişmez.
 5. **Örnek seç** listesinden **val_39** sahnesine geç. Önceki sonuç temizlenir; **Değişimi göster** düğmesine basınca TinyCD sahne F1'i **%75,59** (Siamese U-Net **%65,67**) olarak hesaplanır. Kaçırılan mor bölgeleri göstermek için **Hata Analizi** veya **Yöntem Kıyası** görünümüne geç; modelin piksel bazındaki değişim skorunu (örneğin kaçırılan bir yapıda `0,5` eşiğinin altında kalan olasılığı) incelemek için **Olasılık Haritası** görünümünü kullan.
-6. Son olarak doğrulama bölümünde **Rastgele örnek** düğmesine basarak açık sahne dışında rastgele bir doğrulama örneği seç ve **Değişimi göster** ile canlı tahmin al.
-7. Alttaki **TinyCD değişim maskesini indir (.png)** ve **TinyCD karşılaştırma görselini indir (.png)** düğmelerinden `1024x1024` siyah-beyaz maskeyi veya renk açıklamalı karşılaştırma PNG'sini indirebilirsin. Üst başlıktaki **%90,47** değeri 128 çiftlik resmi LEVIR-CD testine aittir.
+6. Doğrulama bölümünde **Rastgele örnek** düğmesine basarak açık sahne dışında rastgele bir doğrulama örneği seç ve **Değişimi göster** ile canlı tahmin al.
+7. **Veri bölümü** seçicisinden **LEVIR dışı örnekler** sekmesine geç (**Rastgele örnek** düğmesi yalnızca `Doğrulama (64)` bölümünde aktiftir):
+   - **Yer seç** listesinden önce **Irvine, Kaliforniya (Great Park)**, ardından **Mesa, Arizona (Eski Fiesta Mall)** örneğini seç. Her iki görüntü **Önce (`<tarih>`)** ve **Sonra (`<tarih>`)** başlıklarıyla, altında yer, tarih, çözünürlük (`0,6 m/piksel`), alan, kaynak ve lisans bilgisiyle görünür.
+   - Yerel `artifacts/custom_scenes/` dosyaları eksikse uygulama hata vermez; hazırlama komutunu (`MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl .venv/bin/python prepare_custom_scenes.py`) ekranda gösterir.
+   - **Değişimi göster** düğmesine bas. Yer gerçeği etiketi olmadığı için **Hata Analizi** görünümü, **Sahne F1** ve **Precision / Recall** kartları gizlenir; üstte **Görüntü Boyutu** (`9 parça (256 x 256)` yansıtmalı parçalama ile), **En az 16 piksellik değişim bölgeleri** ve **Çıkarım Süresi** gösterilir. **Yöntem Kıyası** görünümünde Piksel Farkı, Siamese U-Net ve TinyCD yan yana incelenebilir.
+   - **Dürüst görsel gözlem:** Irvine yeni konut inşaatında TinyCD yeni çatıları güçlü biçimde yakalarken park, yol ve değişmeyen yapılarda yanlış alarmı düşük tutar (`140.293 px`, `95` bölge). Mesa eski alışveriş merkezi yıkımında ise TinyCD değişmeyen batı şeridinde yanlış alarm üretmez, ancak büyük alışveriş merkezi yıkımının neredeyse tamamını kaçırır (`129 px`, `1` bölge); bu da LEVIR-CD'deki inşaat yönü ağırlığını ve büyük ticari yapı ölçeği farkını gösterir.
+8. Alttaki **TinyCD değişim maskesini indir (.png)** düğmesinden sahnenin tam orijinal boyutunda (`1024x1024`, `720x720` veya `768x640`) siyah-beyaz ikili maskeyi indirebilirsin; etiketli LEVIR sahnelerinde **TinyCD karşılaştırma görselini indir (.png)** düğmesi de görünür. Üst başlıktaki ve karşılaştırma alt yazısındaki **%90,47** değeri yalnızca **LEVIR-CD resmi test F1'i** (128 çift) içindir.
 
 Canlı gösterim kesilirse `artifacts/tinycd/stage4/val_56_karsilastirma.png` ve `artifacts/tinycd/stage4/val_39_karsilastirma.png` dosyalarını doğrudan açabilirsin.
