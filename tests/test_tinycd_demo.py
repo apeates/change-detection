@@ -42,7 +42,7 @@ def _custom_scenes_ready():
         return False
     data = json.loads(CUSTOM_MANIFEST.read_text(encoding="utf-8"))
     scenes = data.get("scenes", [])
-    if len(scenes) < 2:
+    if len(scenes) < 4:
         return False
     return all(
         (CUSTOM_SCENES_ROOT / scene["id"] / name).is_file()
@@ -711,6 +711,15 @@ class TinyCDDemoTests(unittest.TestCase):
             self.assertEqual(len(at.exception), 0, at.exception)
             self.assertEqual(len(at.warning), 0, at.warning)
             self.assertTrue(_button_by_label(at, "Rastgele örnek").disabled)
+            self.assertEqual(
+                at.selectbox(key="scene_custom").options,
+                [
+                    "Irvine, Kaliforniya (Great Park) · Yeni konut inşaatı",
+                    "Commerce City, Colorado (Reunion) · Yeni konut inşaatı",
+                    "Meridian, Idaho (Boise Çevresi) · Yeni konut inşaatı",
+                    "South Jordan, Utah (Daybreak) · Yeni konut inşaatı",
+                ],
+            )
             self.assertEqual(at.selectbox(key="scene_custom").value, "irvine_great_park_construction")
 
             subheaders = [item.value for item in at.subheader]
@@ -767,16 +776,16 @@ class TinyCDDemoTests(unittest.TestCase):
             self.assertEqual(len(at.exception), 0, at.exception)
             self.assertEqual(siamese_spy.call_count, 1)
 
-            # Switching to the second external scene clears old results and updates dates/metadata.
-            at.selectbox(key="scene_custom").set_value("mesa_fiesta_mall_demolition").run()
+            # Switching to the non-square second external scene clears old results and updates dates/metadata.
+            at.selectbox(key="scene_custom").set_value("commerce_city_reunion_construction").run()
             self.assertEqual(len(at.exception), 0, at.exception)
             self.assertNotIn("scene_result", at.session_state)
             self.assertEqual(len(at.metric), 0)
-            mesa_subheaders = [item.value for item in at.subheader]
-            self.assertIn("Önce (2019-06-14)", mesa_subheaders)
-            self.assertIn("Sonra (2025-06-07)", mesa_subheaders)
-            mesa_captions = [item.value for item in at.caption]
-            self.assertTrue(any("Mesa, Arizona (Eski Fiesta Mall)" in text and "460,8 x 384 m" in text for text in mesa_captions), mesa_captions)
+            co_subheaders = [item.value for item in at.subheader]
+            self.assertIn("Önce (2019-08-03)", co_subheaders)
+            self.assertIn("Sonra (2021-07-28)", co_subheaders)
+            co_captions = [item.value for item in at.caption]
+            self.assertTrue(any("Commerce City, Colorado (Reunion)" in text and "460,8 x 384 m" in text for text in co_captions), co_captions)
 
     @unittest.skipUnless(
         _streamlit_demo_ready() and _local_siamese_ready() and _custom_scenes_ready(),
