@@ -533,10 +533,26 @@ class TinyCDDemoTests(unittest.TestCase):
             self.assertEqual(at.selectbox(key="scene_val").value, "val_56.png")
             self.assertFalse(_button_by_label(at, "Rastgele örnek").disabled)
 
-            # Predict val_56: TinyCD runs, Siamese does NOT run yet.
+            # Predict val_56: TinyCD runs, Siamese does NOT run yet, and Hata Analizi opens immediately.
             _button_by_label(at, "Değişimi göster").click().run()
             self.assertEqual(len(at.exception), 0, at.exception)
             self.assertEqual(siamese_spy.call_count, 0)
+            view_control = at.segmented_control(key="view_mode_ref")
+            self.assertEqual(
+                view_control.options,
+                ["Hata Analizi", "Tahmin Katmanı", "Olasılık Haritası", "Yöntem Kıyası"],
+            )
+            self.assertEqual(view_control.value, "Hata Analizi")
+            initial_captions = [item.value for item in at.caption]
+            self.assertTrue(
+                any(
+                    "Doğru (TP): 16.285 px" in text
+                    and "Kaçırılan (FN): 1.521 px" in text
+                    and "Fazladan (FP): 1.433 px" in text
+                    for text in initial_captions
+                ),
+                initial_captions,
+            )
             metrics_by_label = {m.label: (m.value, m.delta) for m in at.metric}
             self.assertEqual(metrics_by_label["Sahne F1"][0], "%91,68")
             self.assertIn("En az 16 piksellik değişim bölgeleri", metrics_by_label)
@@ -544,7 +560,7 @@ class TinyCDDemoTests(unittest.TestCase):
             initial_mask_bytes = at.session_state["scene_result"]["mask_png"]
 
             # Open Yöntem Kıyası: Siamese runs ONCE and shows all 3 panels.
-            at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
+            at.segmented_control(key="view_mode_ref").set_value("Yöntem Kıyası").run()
             self.assertEqual(len(at.exception), 0, at.exception)
             self.assertEqual(siamese_spy.call_count, 1)
             subheaders = [item.value for item in at.subheader]
@@ -561,8 +577,8 @@ class TinyCDDemoTests(unittest.TestCase):
             self.assertEqual({m.label: m.value for m in at.metric}["Sahne F1"], "%91,68")
             self.assertEqual(at.session_state["scene_result"]["mask_png"], initial_mask_bytes)
 
-            at.segmented_control(key="view_mode").set_value("Hata Analizi").run()
-            at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
+            at.segmented_control(key="view_mode_ref").set_value("Hata Analizi").run()
+            at.segmented_control(key="view_mode_ref").set_value("Yöntem Kıyası").run()
             self.assertEqual(siamese_spy.call_count, 1)
 
             # Random validation button selects a different scene and clears old results.
@@ -576,7 +592,7 @@ class TinyCDDemoTests(unittest.TestCase):
             at.selectbox(key="scene_val").set_value("val_39.png").run()
             _button_by_label(at, "Değişimi göster").click().run()
             self.assertEqual({m.label: m.value for m in at.metric}["Sahne F1"], "%75,59")
-            at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
+            at.segmented_control(key="view_mode_ref").set_value("Yöntem Kıyası").run()
             self.assertEqual(siamese_spy.call_count, 2)
             subheaders = [item.value for item in at.subheader]
             self.assertIn("Siamese U-Net · F1 %65,67", subheaders)
@@ -628,7 +644,7 @@ class TinyCDDemoTests(unittest.TestCase):
             with mock.patch.object(tinycd_demo, "SIAMESE_CHECKPOINT", missing):
                 at = AppTest.from_file(APP_PATH, default_timeout=30).run()
                 _button_by_label(at, "Değişimi göster").click().run()
-                at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
+                at.segmented_control(key="view_mode_ref").set_value("Yöntem Kıyası").run()
                 self.assertEqual(len(at.exception), 0, at.exception)
                 self.assertTrue(any(str(missing) in item.value for item in at.info))
                 subheaders = [item.value for item in at.subheader]
@@ -642,7 +658,7 @@ class TinyCDDemoTests(unittest.TestCase):
                 with mock.patch("train_unet.load_model") as loader:
                     at = AppTest.from_file(APP_PATH, default_timeout=30).run()
                     _button_by_label(at, "Değişimi göster").click().run()
-                    at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
+                    at.segmented_control(key="view_mode_ref").set_value("Yöntem Kıyası").run()
                     self.assertEqual(len(at.exception), 0, at.exception)
                     loader.assert_not_called()
                     self.assertTrue(any("SHA-256" in item.value for item in at.error))
@@ -666,7 +682,7 @@ class TinyCDDemoTests(unittest.TestCase):
         with mock.patch.object(tinycd_demo, "load_demo_image", side_effect=blank_label_loader):
             at = AppTest.from_file(APP_PATH, default_timeout=30).run()
             _button_by_label(at, "Değişimi göster").click().run()
-            at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
+            at.segmented_control(key="view_mode_ref").set_value("Yöntem Kıyası").run()
             self.assertEqual(len(at.exception), 0, at.exception)
 
             res = at.session_state["scene_result"]
@@ -714,11 +730,14 @@ class TinyCDDemoTests(unittest.TestCase):
             self.assertEqual(
                 at.selectbox(key="scene_custom").options,
                 [
-                    "Irvine, Kaliforniya (Great Park) · Yeni konut inşaatı",
-                    "Commerce City, Colorado (Reunion) · Yeni konut inşaatı",
-                    "Meridian, Idaho (Boise Çevresi) · Yeni konut inşaatı",
-                    "South Jordan, Utah (Daybreak) · Yeni konut inşaatı",
+                    "Irvine, Kaliforniya (Great Park)",
+                    "Commerce City, Colorado (Reunion)",
+                    "Meridian, Idaho (Boise Çevresi)",
+                    "South Jordan, Utah (Daybreak)",
                 ],
+            )
+            self.assertFalse(
+                any("Yeni konut inşaatı" in option for option in at.selectbox(key="scene_custom").options)
             )
             self.assertEqual(at.selectbox(key="scene_custom").value, "irvine_great_park_construction")
 
@@ -729,15 +748,17 @@ class TinyCDDemoTests(unittest.TestCase):
             self.assertTrue(any("Irvine, Kaliforniya (Great Park)" in text and "0,6 m/piksel" in text for text in captions), captions)
             self.assertTrue(any("USDA Farm Service Agency (NAIP)" in text and "Public Domain" in text for text in captions), captions)
 
-            # Simulate previously active Hata Analizi view before running label-free inference.
-            at.session_state["view_mode"] = "Hata Analizi"
+            # Run label-free inference: Tahmin Katmanı shows Önce vs masked Sonra side by side.
             _button_by_label(at, "Değişimi göster").click().run()
             self.assertEqual(len(at.exception), 0, at.exception)
             self.assertEqual(siamese_spy.call_count, 0)
 
-            view_control = at.segmented_control(key="view_mode")
+            view_control = at.segmented_control(key="view_mode_noref")
             self.assertEqual(view_control.options, ["Tahmin Katmanı", "Olasılık Haritası", "Yöntem Kıyası"])
             self.assertEqual(view_control.value, "Tahmin Katmanı")
+            overlay_subheaders = [item.value for item in at.subheader]
+            self.assertEqual(overlay_subheaders.count("Önce (2016-06-02)"), 2, overlay_subheaders)
+            self.assertIn("Sonra (2020-04-24) · TinyCD Tahmini", overlay_subheaders)
 
             metrics_by_label = {m.label: (m.value, m.delta) for m in at.metric}
             self.assertNotIn("Sahne F1", metrics_by_label)
@@ -757,8 +778,16 @@ class TinyCDDemoTests(unittest.TestCase):
                 self.assertTrue(set(np.unique(arr)).issubset({0, 255}))
                 np.testing.assert_array_equal(arr == 255, result["prediction"])
 
+            # Open Olasılık Haritası: Önce vs heatmap Sonra side by side, still no Siamese run.
+            at.segmented_control(key="view_mode_noref").set_value("Olasılık Haritası").run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            self.assertEqual(siamese_spy.call_count, 0)
+            heat_subheaders = [item.value for item in at.subheader]
+            self.assertEqual(heat_subheaders.count("Önce (2016-06-02)"), 2, heat_subheaders)
+            self.assertIn("Sonra (2020-04-24) · Olasılık Haritası", heat_subheaders)
+
             # Open Yöntem Kıyası: lazy Siamese runs once and stays cached on alpha change.
-            at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
+            at.segmented_control(key="view_mode_noref").set_value("Yöntem Kıyası").run()
             self.assertEqual(len(at.exception), 0, at.exception)
             self.assertEqual(siamese_spy.call_count, 1)
             comp_subheaders = [item.value for item in at.subheader]
@@ -787,6 +816,28 @@ class TinyCDDemoTests(unittest.TestCase):
             co_captions = [item.value for item in at.caption]
             self.assertTrue(any("Commerce City, Colorado (Reunion)" in text and "460,8 x 384 m" in text for text in co_captions), co_captions)
 
+            # Switching from custom back to val must still show all 4 view modes with Hata Analizi default.
+            at.segmented_control(key="split").set_value("val").run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            _button_by_label(at, "Değişimi göster").click().run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            ref_view = at.segmented_control(key="view_mode_ref")
+            self.assertEqual(
+                ref_view.options,
+                ["Hata Analizi", "Tahmin Katmanı", "Olasılık Haritası", "Yöntem Kıyası"],
+            )
+            self.assertEqual(ref_view.value, "Hata Analizi")
+            ref_captions = [item.value for item in at.caption]
+            self.assertTrue(
+                any(
+                    "Doğru (TP): 16.285 px" in text
+                    and "Kaçırılan (FN): 1.521 px" in text
+                    and "Fazladan (FP): 1.433 px" in text
+                    for text in ref_captions
+                ),
+                ref_captions,
+            )
+
     @unittest.skipUnless(
         _streamlit_demo_ready() and _local_siamese_ready() and _custom_scenes_ready(),
         "Streamlit demo dependencies, local checkpoints, or prepared external scenes not found",
@@ -807,7 +858,7 @@ class TinyCDDemoTests(unittest.TestCase):
             at = AppTest.from_file(APP_PATH, default_timeout=30).run()
             at.segmented_control(key="split").set_value("custom").run()
             _button_by_label(at, "Değişimi göster").click().run()
-            at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
+            at.segmented_control(key="view_mode_noref").set_value("Yöntem Kıyası").run()
             self.assertEqual(len(at.exception), 0, at.exception)
             res = at.session_state["scene_result"]
             self.assertEqual(res["prediction"].shape, (720, 720))
