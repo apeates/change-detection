@@ -25,6 +25,8 @@ CHECKPOINT_NAME = "epoch_40-cae2a604.pt"
 CHECKPOINT_SHA256 = "dc5eca2b1ed9fa0a37fdf23993f111b9c6b06e71bb33bbcd1e6d5f3bdf64ba2a"
 EPOCH = 40
 SCENE_SIZE = 1024
+MIN_SCENE_SIZE = 64
+MAX_SCENE_SIZE = 2048
 BATCH_SIZE = 8
 THRESHOLD = 0.5
 MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32).reshape(1, 3, 1, 1)
@@ -106,29 +108,80 @@ def normalized_batch(image, regions):
     return torch.from_numpy(np.ascontiguousarray((batch - MEAN) / STD))
 
 
+def validate_image_pair(before, after):
+    """Validate two aligned uint8 RGB images within supported scene bounds."""
+    for name, image in (("before", before), ("after", after)):
+        if not isinstance(image, np.ndarray) or image.ndim != 3 or image.shape[2] != 3:
+            raise ValueError(f"Expected {name} image to be a uint8 RGB array with shape (H, W, 3).")
+        if image.dtype != np.uint8:
+            raise ValueError(f"Expected {name} image to have uint8 dtype, got {image.dtype}.")
+    if before.shape != after.shape:
+        raise ValueError(
+            f"Expected two aligned RGB images with matching shapes, got {before.shape} and {after.shape}."
+        )
+    height, width = before.shape[:2]
+    if not (MIN_SCENE_SIZE <= height <= MAX_SCENE_SIZE and MIN_SCENE_SIZE <= width <= MAX_SCENE_SIZE):
+        raise ValueError(
+            f"Image dimensions ({height}x{width}) must be within "
+            f"[{MIN_SCENE_SIZE}, {MAX_SCENE_SIZE}] pixels."
+        )
+    return height, width
+
+
+def padded_dimensions(height, width, tile_size=TILE_SIZE):
+    """Return (padded_height, padded_width) rounded up to multiples of tile_size."""
+    if tile_size <= 0:
+        raise ValueError("Tile size must be positive.")
+    if height <= 0 or width <= 0:
+        raise ValueError(f"Image dimensions ({height}x{width}) must be positive.")
+    pad_h = (-height) % tile_size
+    pad_w = (-width) % tile_size
+    return int(height + pad_h), int(width + pad_w)
+
+
+def tile_count_for_shape(height, width, tile_size=TILE_SIZE):
+    """Return the number of non-overlapping tiles required to cover (height, width)."""
+    padded_h, padded_w = padded_dimensions(height, width, tile_size=tile_size)
+    return (padded_h // tile_size) * (padded_w // tile_size)
+
+
+def pad_for_tiling(image, tile_size=TILE_SIZE):
+    """Reflect-pad an (H, W, C) array on right and bottom to multiples of tile_size."""
+    height, width = image.shape[:2]
+    padded_h, padded_w = padded_dimensions(height, width, tile_size=tile_size)
+    pad_h = padded_h - height
+    pad_w = padded_w - width
+    if pad_h == 0 and pad_w == 0:
+        return image
+    return np.pad(image, ((0, pad_h), (0, pad_w), (0, 0)), mode="reflect")
+
+
 @torch.inference_mode()
 def predict_probabilities(model, before, after):
-    """Predict from two aligned RGB arrays. Return a 1024×1024 float32 probability map."""
-    shape = (SCENE_SIZE, SCENE_SIZE, 3)
-    if any(image.shape != shape or image.dtype != np.uint8 for image in (before, after)):
-        raise ValueError("Expected two aligned 1024×1024 uint8 RGB images.")
+    """Predict from two aligned RGB arrays. Return an (H, W) float32 probability map."""
+    height, width = validate_image_pair(before, after)
+    padded_before = pad_for_tiling(before)
+    padded_after = pad_for_tiling(after)
+    padded_h, padded_w = padded_before.shape[:2]
     model.eval()
-    regions = [region for _, _, region in tile_regions(SCENE_SIZE, SCENE_SIZE)]
-    probabilities_map = np.empty(shape[:2], dtype=np.float32)
+    regions = [region for _, _, region in tile_regions(padded_h, padded_w)]
+    probabilities_map = np.empty((padded_h, padded_w), dtype=np.float32)
     for start in range(0, len(regions), BATCH_SIZE):
         batch = regions[start:start + BATCH_SIZE]
-        probabilities = model(normalized_batch(before, batch), normalized_batch(after, batch))
+        probabilities = model(normalized_batch(padded_before, batch), normalized_batch(padded_after, batch))
         if (probabilities.shape != (len(batch), 1, TILE_SIZE, TILE_SIZE)
                 or not torch.isfinite(probabilities).all()):
             raise RuntimeError("TinyCD returned invalid probabilities.")
         for region, tile in zip(batch, probabilities[:, 0].numpy(), strict=True):
             probabilities_map[region] = tile
-    return probabilities_map
+    if padded_h == height and padded_w == width:
+        return probabilities_map
+    return np.ascontiguousarray(probabilities_map[:height, :width])
 
 
 @torch.inference_mode()
 def predict_scene(model, before, after, threshold=THRESHOLD):
-    """Predict from two aligned RGB arrays. Return a 1024×1024 boolean mask."""
+    """Predict from two aligned RGB arrays. Return an (H, W) boolean mask."""
     return predict_probabilities(model, before, after) > threshold
 
 
@@ -148,18 +201,20 @@ def load_siamese_model(checkpoint=None):
 
 @torch.inference_mode()
 def predict_siamese_scene(model, before, after):
-    """Predict a 1024×1024 boolean mask with Siamese U-Net using logit > 0."""
+    """Predict an (H, W) boolean mask with Siamese U-Net using logit > 0."""
     from evaluate_unet import predict_logits
 
-    shape = (SCENE_SIZE, SCENE_SIZE, 3)
-    if any(image.shape != shape or image.dtype != np.uint8 for image in (before, after)):
-        raise ValueError("Expected two aligned 1024×1024 uint8 RGB images.")
+    height, width = validate_image_pair(before, after)
+    padded_before = pad_for_tiling(before)
+    padded_after = pad_for_tiling(after)
+    padded_shape = padded_before.shape[:2]
     model.eval()
-    dummy_mask = np.zeros(shape[:2], dtype=bool)
-    logits = predict_logits(model, before, after, dummy_mask, BATCH_SIZE, "cpu")
-    if logits.shape != shape[:2] or not np.isfinite(logits).all():
+    dummy_mask = np.zeros(padded_shape, dtype=bool)
+    logits = predict_logits(model, padded_before, padded_after, dummy_mask, BATCH_SIZE, "cpu")
+    if logits.shape != padded_shape or not np.isfinite(logits).all():
         raise RuntimeError("Siamese U-Net returned invalid logits.")
-    return logits > 0
+    cropped_logits = logits if padded_shape == (height, width) else np.ascontiguousarray(logits[:height, :width])
+    return cropped_logits > 0
 
 
 def count_regions(mask, min_pixels=16):
