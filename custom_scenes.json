@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "output_root": "artifacts/custom_scenes",
+  "redistribution_policy": {
+    "source_license_summary": "USDA Farm Service Agency NAIP imagery is a U.S. Federal Government work in the Public Domain (no copyright restrictions; attribution requested).",
+    "small_cropped_pngs_legally_redistributable": true,
+    "recommended_git_tracking": "Track prepare_custom_scenes.py and custom_scenes.json in git; keep generated binary PNGs under local artifacts/custom_scenes/ (gitignored) and recreate/verify them on demand with prepare_custom_scenes.py so the repository stays compact while remaining fully reproducible."
+  },
+  "scenes": [
+    {
+      "id": "irvine_great_park_construction",
+      "display_name_tr": "Irvine, Kaliforniya (Great Park)",
+      "display_name_en": "Irvine, California (Great Park Neighborhoods)",
+      "short_note_tr": "Yeni konut inşaatı",
+      "change_type": "new_building_construction",
+      "t1_date": "2016-06-02",
+      "t2_date": "2020-04-24",
+      "t1_datetime_utc": "2016-06-02T00:00:00Z",
+      "t2_datetime_utc": "2020-04-24T00:00:00Z",
+      "provider": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+      "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
+      "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+      "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+      "redistribution_allowed": true,
+      "redistribution_note": "Public Domain allows analysis and redistribution with attribution; binary PNG outputs are kept locally under artifacts/custom_scenes/ and reproduced via prepare_custom_scenes.py.",
+      "t1_stac_item_id": "ca_m_3311719_sw_11_.6_20160602_20161004",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ca_m_3311719_sw_11_.6_20160602_20161004",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/ca/2016/ca_060cm_2016/33117/m_3311719_sw_11_h_20160602.tif",
+      "t2_stac_item_id": "ca_m_3311719_sw_11_060_20200424",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ca_m_3311719_sw_11_060_20200424",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/ca/2020/ca_060cm_2020/33117/m_3311719_sw_11_060_20200424.tif",
+      "crs": "EPSG:26911",
+      "native_resolution_m": 0.6,
+      "target_resolution_m": 0.6,
+      "width": 720,
+      "height": 720,
+      "utm_bbox": [
+        431562.0,
+        3726870.0,
+        431994.0,
+        3727302.0
+      ],
+      "wgs84_bbox": [
+        -117.738354,
+        33.679545,
+        -117.73366,
+        33.683469
+      ],
+      "ground_extent_m": [
+        432.0,
+        432.0
+      ],
+      "selection_rationale": "Selected before running any change-detection model. Geographically independent of LEVIR-CD (Irvine, California vs. Texas in LEVIR-CD), native 0.6 m/px RGB orthophoto close to LEVIR-CD's 0.5 m/px, clear-sky spring/early-summer pair (2016-06-02 to 2020-04-24). In T1, the paved street grid and graded residential parcels are empty; in T2, dense new residential buildings fill the parcels while road intersections, curbs, and existing corner homes remain stable for co-registration verification. Non-256-multiple 720x720 dimensions also exercise reflect-padded tiled inference.",
+      "alignment_check": {
+        "method": "Identical EPSG:26911 0.6 m/px target grid snapped to 3.0 m multiples matching native T1/T2 COG grids, verified visually on road intersections (checkerboard + red/cyan overlay) and via FFT gradient phase correlation.",
+        "measured_shift_px": {
+          "region": "street_grid_and_intersections",
+          "dy": 1.0,
+          "dx": -0.01,
+          "euclidean_px": 1.0,
+          "euclidean_m": 0.6
+        },
+        "visual_verification": "Road curbs, street intersections, and lone landmark tree align continuously across 32 px checkerboard boundaries."
+      },
+      "files": {
+        "t1": {
+          "path": "artifacts/custom_scenes/irvine_great_park_construction/t1.png",
+          "sha256": "7722c993daad2415220cda5563c50848aed6db04e0020af37667d69cb2c4864c"
+        },
+        "t2": {
+          "path": "artifacts/custom_scenes/irvine_great_park_construction/t2.png",
+          "sha256": "822b698f69cbb0c71ce0a0a21d86efb12a70193805bd2a85ded115a1fee34d2c"
+        },
+        "metadata": {
+          "path": "artifacts/custom_scenes/irvine_great_park_construction/metadata.json"
+        }
+      }
+    },
+    {
+      "id": "mesa_fiesta_mall_demolition",
+      "display_name_tr": "Mesa, Arizona (Eski Fiesta Mall)",
+      "display_name_en": "Mesa, Arizona (Former Fiesta Mall Site)",
+      "short_note_tr": "Bina yıkımı",
+      "change_type": "building_demolition",
+      "t1_date": "2019-06-14",
+      "t2_date": "2025-06-07",
+      "t1_datetime_utc": "2019-06-14T00:00:00Z",
+      "t2_datetime_utc": "2025-06-07T16:00:00.000000Z",
+      "provider": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+      "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
+      "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+      "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+      "redistribution_allowed": true,
+      "redistribution_note": "Public Domain allows analysis and redistribution with attribution; binary PNG outputs are kept locally under artifacts/custom_scenes/ and reproduced via prepare_custom_scenes.py.",
+      "t1_stac_item_id": "az_m_3311134_sw_12_060_20190614_20191019",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/az_m_3311134_sw_12_060_20190614_20191019",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/az/2019/az_60cm_2019/33111/m_3311134_sw_12_060_20190614.tif",
+      "t2_stac_item_id": "az_m_3311134_SW_12_060_20250607",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/az_m_3311134_SW_12_060_20250607",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/az/2025/az_060cm_2025/33111/m_3311134_SW_12_060_20250607.tif",
+      "crs": "EPSG:26912",
+      "native_resolution_m": 0.6,
+      "target_resolution_m": 0.6,
+      "width": 768,
+      "height": 640,
+      "utm_bbox": [
+        419487.0,
+        3694554.0,
+        419947.8,
+        3694938.0
+      ],
+      "wgs84_bbox": [
+        -111.8657,
+        33.387254,
+        -111.860712,
+        33.390752
+      ],
+      "ground_extent_m": [
+        460.8,
+        384.0
+      ],
+      "selection_rationale": "Selected before running any change-detection model. Geographically independent of LEVIR-CD (Mesa, Arizona vs. Texas in LEVIR-CD) and distinct state from Scene 1. Native 0.6 m/px RGB orthophoto pair captured in the exact same early-June season (2019-06-14 to 2025-06-07, 7 calendar days apart). In T1, the eastern half holds the former Fiesta Mall buildings and multi-story parking structures; in T2, those structures are completely demolished to cleared earth while the north-south avenue, crosswalks, intersections, and western commercial buildings remain unchanged as stable alignment anchors. Non-square 640x768 dimensions also exercise reflect-padded tiled inference.",
+      "alignment_check": {
+        "method": "Identical EPSG:26912 0.6 m/px target grid via rasterio WarpedVRT (bilinear), verified visually on unchanged western avenue crosswalks/intersections (checkerboard + red/cyan overlay) and via FFT gradient phase correlation.",
+        "measured_shift_px": {
+          "region": "unchanged_west_avenue_and_crosswalks",
+          "dy": 0.84,
+          "dx": 0.34,
+          "euclidean_px": 0.91,
+          "euclidean_m": 0.54
+        },
+        "visual_verification": "Western avenue lane markings, crosswalks, curved street curbs, and unchanged commercial lot boundaries connect cleanly across 32 px checkerboard squares; minor east-side roof shadow offset reflects slightly different flight time-of-day."
+      },
+      "files": {
+        "t1": {
+          "path": "artifacts/custom_scenes/mesa_fiesta_mall_demolition/t1.png",
+          "sha256": "36590460e4253810c761054d8b773596555e48b52f06ea304c733838f0914af0"
+        },
+        "t2": {
+          "path": "artifacts/custom_scenes/mesa_fiesta_mall_demolition/t2.png",
+          "sha256": "4134dabec50de2102220eaaa67e9fc65c43d217372873d7bcaf96084de1be4cc"
+        },
+        "metadata": {
+          "path": "artifacts/custom_scenes/mesa_fiesta_mall_demolition/metadata.json"
+        }
+      }
+    }
+  ]
+}
