@@ -78,7 +78,13 @@ class CustomScenesCatalogTests(unittest.TestCase):
         self.assertTrue(catalog["redistribution_policy"]["recommended_git_tracking"])
 
         scenes = catalog["scenes"]
-        self.assertGreaterEqual(len(scenes), 2)
+        expected_ids = [
+            "irvine_great_park_construction",
+            "commerce_city_reunion_construction",
+            "meridian_subdivision_construction",
+            "south_jordan_daybreak_construction",
+        ]
+        self.assertEqual([scene["id"] for scene in scenes], expected_ids)
         seen_ids = set()
         for scene in scenes:
             for field in REQUIRED_SCENE_FIELDS:
@@ -86,6 +92,7 @@ class CustomScenesCatalogTests(unittest.TestCase):
             sid = scene["id"]
             self.assertNotIn(sid, seen_ids)
             seen_ids.add(sid)
+            self.assertEqual(scene["change_type"], "new_building_construction")
 
             self.assertRegex(scene["t1_date"], DATE_RE)
             self.assertRegex(scene["t2_date"], DATE_RE)
@@ -293,6 +300,7 @@ class CustomScenesCatalogTests(unittest.TestCase):
         if not pcs.DEFAULT_OUTPUT_ROOT.is_dir():
             self.skipTest("Local artifacts/custom_scenes not prepared")
         with mock.patch.object(urllib.request, "urlopen", side_effect=AssertionError("network forbidden")):
+            self.assertFalse((pcs.DEFAULT_OUTPUT_ROOT / "mesa_fiesta_mall_demolition").exists())
             for scene in catalog["scenes"]:
                 ready, reason = pcs.is_scene_ready(scene)
                 self.assertTrue(ready, f"{scene['id']} failed local check: {reason}")
