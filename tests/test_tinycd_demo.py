@@ -1,9 +1,13 @@
 from io import BytesIO
+import json
+import os
 from pathlib import Path
+import socket
 import sys
 import tempfile
 import unittest
 from unittest import mock
+import urllib.request
 
 import numpy as np
 from PIL import Image
@@ -29,6 +33,22 @@ from tinycd_demo_images import (
 
 
 APP_PATH = str(Path(__file__).resolve().parent.parent / "streamlit_tinycd.py")
+CUSTOM_MANIFEST = Path(__file__).resolve().parent.parent / "custom_scenes.json"
+CUSTOM_SCENES_ROOT = Path(__file__).resolve().parent.parent / "artifacts" / "custom_scenes"
+
+
+def _custom_scenes_ready():
+    if not CUSTOM_MANIFEST.is_file():
+        return False
+    data = json.loads(CUSTOM_MANIFEST.read_text(encoding="utf-8"))
+    scenes = data.get("scenes", [])
+    if len(scenes) < 2:
+        return False
+    return all(
+        (CUSTOM_SCENES_ROOT / scene["id"] / name).is_file()
+        for scene in scenes
+        for name in ("t1.png", "t2.png")
+    )
 
 
 def _local_checkpoint_ready():
@@ -532,7 +552,7 @@ class TinyCDDemoTests(unittest.TestCase):
             self.assertIn("Siamese U-Net · F1 %81,62", subheaders)
             self.assertIn("TinyCD · F1 %91,68", subheaders)
             captions = [item.value for item in at.caption]
-            self.assertTrue(any("128 çiftlik resmi test F1" in text for text in captions), captions)
+            self.assertTrue(any("LEVIR-CD resmi test F1'i" in text and "%90,47" in text for text in captions), captions)
 
             # Changing opacity and switching views must keep F1, mask, and Siamese call count fixed.
             at.slider(key="alpha").set_value(0.80).run()
@@ -583,7 +603,7 @@ class TinyCDDemoTests(unittest.TestCase):
                 at = AppTest.from_file(APP_PATH, default_timeout=30).run()
                 self.assertEqual(len(at.exception), 0, at.exception)
                 split_control = at.segmented_control(key="split")
-                self.assertEqual(split_control.options, ["Doğrulama (64)", "Test (128)"])
+                self.assertEqual(split_control.options, ["Doğrulama (64)", "Test (128)", "LEVIR dışı örnekler"])
                 self.assertEqual(split_control.value, "val")
                 self.assertFalse(_button_by_label(at, "Rastgele örnek").disabled)
 
@@ -591,6 +611,11 @@ class TinyCDDemoTests(unittest.TestCase):
                 self.assertEqual(len(at.exception), 0, at.exception)
                 self.assertEqual(at.segmented_control(key="split").value, "test")
                 self.assertEqual(at.selectbox(key="scene_test").value, "test_1.png")
+                self.assertTrue(_button_by_label(at, "Rastgele örnek").disabled)
+
+                at.segmented_control(key="split").set_value("custom").run()
+                self.assertEqual(len(at.exception), 0, at.exception)
+                self.assertEqual(at.segmented_control(key="split").value, "custom")
                 self.assertTrue(_button_by_label(at, "Rastgele örnek").disabled)
 
     @unittest.skipUnless(_streamlit_demo_ready(),
@@ -662,6 +687,147 @@ class TinyCDDemoTests(unittest.TestCase):
                 formatted_fp = _fmt_int(expected_fp)
                 self.assertIn(f"{label} · Yanlış alarm {formatted_fp} px", subheaders)
                 self.assertIn(f"TP 0 · FP {formatted_fp} · FN 0 px", captions)
+
+    @unittest.skipUnless(
+        _streamlit_demo_ready() and _local_siamese_ready() and _custom_scenes_ready(),
+        "Streamlit demo dependencies, local checkpoints, or prepared external scenes not found",
+    )
+    def test_streamlit_apptest_external_scenes_label_free_and_mask_download(self):
+        from streamlit.testing.v1 import AppTest
+
+        with mock.patch.object(
+            tinycd_demo, "predict_siamese_scene", wraps=tinycd_demo.predict_siamese_scene
+        ) as siamese_spy:
+            at = AppTest.from_file(APP_PATH, default_timeout=30).run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            top_captions = [item.value for item in at.caption]
+            self.assertTrue(
+                any("LEVIR-CD resmi test F1'i" in text and "%90,47" in text for text in top_captions),
+                top_captions,
+            )
+
+            # Switch to external scenes split.
+            at.segmented_control(key="split").set_value("custom").run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            self.assertEqual(len(at.warning), 0, at.warning)
+            self.assertTrue(_button_by_label(at, "Rastgele örnek").disabled)
+            self.assertEqual(at.selectbox(key="scene_custom").value, "irvine_great_park_construction")
+
+            subheaders = [item.value for item in at.subheader]
+            self.assertIn("Önce (2016-06-02)", subheaders)
+            self.assertIn("Sonra (2020-04-24)", subheaders)
+            captions = [item.value for item in at.caption]
+            self.assertTrue(any("Irvine, Kaliforniya (Great Park)" in text and "0,6 m/piksel" in text for text in captions), captions)
+            self.assertTrue(any("USDA Farm Service Agency (NAIP)" in text and "Public Domain" in text for text in captions), captions)
+
+            # Simulate previously active Hata Analizi view before running label-free inference.
+            at.session_state["view_mode"] = "Hata Analizi"
+            _button_by_label(at, "Değişimi göster").click().run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            self.assertEqual(siamese_spy.call_count, 0)
+
+            view_control = at.segmented_control(key="view_mode")
+            self.assertEqual(view_control.options, ["Tahmin Katmanı", "Olasılık Haritası", "Yöntem Kıyası"])
+            self.assertEqual(view_control.value, "Tahmin Katmanı")
+
+            metrics_by_label = {m.label: (m.value, m.delta) for m in at.metric}
+            self.assertNotIn("Sahne F1", metrics_by_label)
+            self.assertNotIn("Precision / Recall", metrics_by_label)
+            self.assertEqual(metrics_by_label["Görüntü Boyutu"][0], "720 x 720 px")
+            self.assertIn("9 parça", metrics_by_label["Görüntü Boyutu"][1])
+            self.assertIn("En az 16 piksellik değişim bölgeleri", metrics_by_label)
+            self.assertIn("Toplam tahmin alanı:", metrics_by_label["En az 16 piksellik değişim bölgeleri"][1])
+            self.assertIn("9 parça", metrics_by_label["Çıkarım Süresi"][1])
+
+            # Verify downloaded mask PNG matches exact original (720, 720) dimensions and binary format.
+            result = at.session_state["scene_result"]
+            with Image.open(BytesIO(result["mask_png"])) as decoded:
+                self.assertEqual(decoded.size, (720, 720))
+                self.assertEqual(decoded.mode, "L")
+                arr = np.asarray(decoded)
+                self.assertTrue(set(np.unique(arr)).issubset({0, 255}))
+                np.testing.assert_array_equal(arr == 255, result["prediction"])
+
+            # Open Yöntem Kıyası: lazy Siamese runs once and stays cached on alpha change.
+            at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            self.assertEqual(siamese_spy.call_count, 1)
+            comp_subheaders = [item.value for item in at.subheader]
+            self.assertIn("Piksel Farkı", comp_subheaders)
+            self.assertIn("Siamese U-Net", comp_subheaders)
+            self.assertIn("TinyCD", comp_subheaders)
+            self.assertFalse(any("F1" in text for text in comp_subheaders), comp_subheaders)
+            comp_captions = [item.value for item in at.caption]
+            self.assertTrue(
+                any("LEVIR-CD resmi test F1'i" in text and "%90,47" in text for text in comp_captions),
+                comp_captions,
+            )
+
+            at.slider(key="alpha").set_value(0.75).run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            self.assertEqual(siamese_spy.call_count, 1)
+
+            # Switching to the second external scene clears old results and updates dates/metadata.
+            at.selectbox(key="scene_custom").set_value("mesa_fiesta_mall_demolition").run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            self.assertNotIn("scene_result", at.session_state)
+            self.assertEqual(len(at.metric), 0)
+            mesa_subheaders = [item.value for item in at.subheader]
+            self.assertIn("Önce (2019-06-14)", mesa_subheaders)
+            self.assertIn("Sonra (2025-06-07)", mesa_subheaders)
+            mesa_captions = [item.value for item in at.caption]
+            self.assertTrue(any("Mesa, Arizona (Eski Fiesta Mall)" in text and "460,8 x 384 m" in text for text in mesa_captions), mesa_captions)
+
+    @unittest.skipUnless(
+        _streamlit_demo_ready() and _local_siamese_ready() and _custom_scenes_ready(),
+        "Streamlit demo dependencies, local checkpoints, or prepared external scenes not found",
+    )
+    def test_streamlit_apptest_external_scene_offline_no_network_calls(self):
+        from streamlit.testing.v1 import AppTest
+
+        with (
+            mock.patch.object(
+                socket, "create_connection",
+                side_effect=AssertionError("Unexpected outbound socket connection"),
+            ) as mock_connect,
+            mock.patch.object(
+                urllib.request, "urlopen",
+                side_effect=AssertionError("Unexpected outbound HTTP request"),
+            ) as mock_urlopen,
+        ):
+            at = AppTest.from_file(APP_PATH, default_timeout=30).run()
+            at.segmented_control(key="split").set_value("custom").run()
+            _button_by_label(at, "Değişimi göster").click().run()
+            at.segmented_control(key="view_mode").set_value("Yöntem Kıyası").run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            res = at.session_state["scene_result"]
+            self.assertEqual(res["prediction"].shape, (720, 720))
+            self.assertEqual(res["siamese_prediction"].shape, (720, 720))
+            mock_connect.assert_not_called()
+            mock_urlopen.assert_not_called()
+
+    @unittest.skipUnless(_streamlit_available(), "Streamlit demo dependencies not found")
+    def test_streamlit_apptest_missing_external_scene_shows_prepare_command(self):
+        from streamlit.testing.v1 import AppTest
+
+        with tempfile.TemporaryDirectory() as folder:
+            with mock.patch.dict(os.environ, {"CUSTOM_SCENES_ROOT": folder}):
+                at = AppTest.from_file(APP_PATH, default_timeout=30).run()
+                at.segmented_control(key="split").set_value("custom").run()
+                self.assertEqual(len(at.exception), 0, at.exception)
+                self.assertTrue(
+                    any("bulunamadı" in item.value for item in at.warning),
+                    [item.value for item in at.warning],
+                )
+                code_blocks = [item.value for item in at.code]
+                self.assertTrue(
+                    any("prepare_custom_scenes.py" in text for text in code_blocks),
+                    code_blocks,
+                )
+
+                _button_by_label(at, "Değişimi göster").click().run()
+                self.assertEqual(len(at.exception), 0, at.exception)
+                self.assertNotIn("scene_result", at.session_state)
 
 
 if __name__ == "__main__":
