@@ -35,6 +35,13 @@ MAX_ALLOWED_WINDOW_BYTES = 50 * 1024 * 1024  # 50 MB safety cap per windowed rea
 USER_AGENT = "change-detection-custom-scenes/1.0"
 
 
+def _display_path(path: Path) -> str:
+    try:
+        return str(path.relative_to(REPO_ROOT))
+    except ValueError:
+        return str(path)
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -306,9 +313,9 @@ def prepare_custom_scenes(
             "t1_sha256": t1_sha,
             "t2_sha256": t2_sha,
         }
-        print(f"  -> wrote {t1_path.relative_to(REPO_ROOT)} (sha256={t1_sha[:16]}...)")
-        print(f"  -> wrote {t2_path.relative_to(REPO_ROOT)} (sha256={t2_sha[:16]}...)")
-        print(f"  -> wrote {meta_path.relative_to(REPO_ROOT)}")
+        print(f"  -> wrote {_display_path(t1_path)} (sha256={t1_sha[:16]}...)")
+        print(f"  -> wrote {_display_path(t2_path)} (sha256={t2_sha[:16]}...)")
+        print(f"  -> wrote {_display_path(meta_path)}")
 
     if update_hashes and manifest_changed:
         Path(manifest_path).write_text(
