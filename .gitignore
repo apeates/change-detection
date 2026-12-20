@@ -7,6 +7,9 @@ __pycache__/
 /runs/
 /artifacts/tinycd/
 /artifacts/custom_scenes/
+/artifacts/studio/
+/studio/frontend/node_modules/
+/studio/frontend/dist/
 /data/levir-cd/train/
 /data/levir-cd/test/
 /data/levir-cd/BIT_LEVIR/
