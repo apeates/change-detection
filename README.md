@@ -36,7 +36,7 @@ Gerçek 10 m çözünürlüklü Sentinel-2 görüntüleri üzerinde bir keşif p
 
 ### LEVIR Dışı Yüksek Çözünürlüklü NAIP Örnekleri
 
-Modeli LEVIR-CD dışındaki gerçek dünya yüksek çözünürlüklü RGB hava fotoğraflarında sınamak için Teksas dışındaki dört farklı ABD eyaletinden (Kaliforniya, Colorado, Idaho, Utah) altı **USDA Farm Service Agency (NAIP)** ortofoto çifti hazırlandı ([prepare_custom_scenes.py](prepare_custom_scenes.py), [custom_scenes.json](custom_scenes.json)). Görüntüler **Microsoft Planetary Computer** üzerinden `0,6 m/piksel` çözünürlükte pencere okumasıyla (COG) hizalanır; kaynak **ABD Kamu Malı (U.S. Public Domain)** kapsamındadır (`USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer`). Tüm sahneler model tahminine bakılmadan seçilmiştir.
+Modeli LEVIR-CD dışındaki gerçek dünya yüksek çözünürlüklü RGB hava fotoğraflarında sınamak için Teksas dışındaki beş farklı ABD eyaletinden (Kaliforniya, Colorado, Idaho, Utah, Kuzey Dakota) yedi **USDA Farm Service Agency (NAIP)** ortofoto çifti hazırlandı ([prepare_custom_scenes.py](prepare_custom_scenes.py), [custom_scenes.json](custom_scenes.json)). Görüntüler **Microsoft Planetary Computer** üzerinden `0,6 m/piksel` çözünürlükte pencere okumasıyla (COG) hizalanır; kaynak **ABD Kamu Malı (U.S. Public Domain)** kapsamındadır (`USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer`). Tüm sahneler model tahminine bakılmadan seçilmiştir.
 
 | Yer adı | Tarihler | Boyut (`0,6 m/piksel`) | Gözlemlenen senaryo | Tahmin alanı özeti (etiketsiz; TinyCD `p > 0,5` / Siamese `logit > 0`) |
 |---|---|---|---|---|
@@ -46,8 +46,9 @@ Modeli LEVIR-CD dışındaki gerçek dünya yüksek çözünürlüklü RGB hava 
 | **South Jordan, Utah (Daybreak)** | `2018-09-09` -> `2024-07-08` | `720x720` (`432,0 m x 432,0 m`) | Yeni konut inşaatı | TinyCD `87.339 px` (`93` bölge); Siamese `54.489 px` (`86` bölge). |
 | **Sacramento, Kaliforniya (Twin Rivers)** | `2016-06-21` -> `2020-06-17` | `720x720` (`432,0 m x 432,0 m`) | Doğrulanmış konut yıkımı (SHRA 2021 City CAPER, 2019 yazı) | TinyCD `2.710 px` (`16` bölge); Siamese `69.190 px` (`83` bölge); Piksel Farkı `264.728 px` (`297` bölge). |
 | **South Jordan, Utah (Founders Park)** | `2018-09-09` -> `2024-07-08` | `720x720` (`432,0 m x 432,0 m`) | Sabit binalar, mevsim ve gölge farkı | TinyCD `0 px` (`0` bölge); Siamese `0 px` (`0` bölge); Piksel Farkı `236.598 px` (`635` bölge). |
+| **Fargo, Kuzey Dakota (River Drive South)** | `2017-06-21` -> `2019-07-02` | `720x720` (`432,0 m x 432,0 m`) | İkinci tarihte görünmeyen yapılar (4 müstakil konut) | TinyCD `400 px` (`2` bölge); Siamese `0 px` (`0` bölge); Piksel Farkı `155.157 px` (`820` bölge). |
 
-Bu altı sahnede yer gerçeği maskesi olmadığı için demoda sahne F1, IoU veya Precision/Recall hesaplanmaz ve tahmin alanları başarı ya da yanlış alarm oranı olarak sunulmaz; `%90,47` yalnızca **LEVIR-CD resmi test F1'i** olarak gösterilir.
+Bu yedi sahnede yer gerçeği maskesi olmadığı için demoda sahne F1, IoU veya Precision/Recall hesaplanmaz ve tahmin alanları başarı ya da yanlış alarm oranı olarak sunulmaz; `%90,47` yalnızca **LEVIR-CD resmi test F1'i** olarak gösterilir.
 
 ## Mac Kurulumu ve Canlı Demo
 
@@ -86,7 +87,7 @@ Demo ilk kurulum tamamlandıktan sonra çevrimdışı çalışır. Doğrulama g�
 
 5. İsteğe bağlı üçlü **Yöntem Kıyası** için kilitli hafif Siamese U-Net ağırlığını `runs/reference_inputs/siamese_best.pt` yolunda tut (SHA-256 `9ea5ebb4ac896b708576f5e6fa169d29ac846f5b0420b421995e1a64ef1df5f9`). Bu dosya yoksa demo yine açılır ve Piksel Farkı ile TinyCD kıyası çalışmaya devam eder.
 
-6. **LEVIR dışı örnekler** için NAIP hazırlık bağımlılıklarını (`rasterio`, `certifi`) kur, ardından altı NAIP çiftini `artifacts/custom_scenes/` altına indir ve SHA-256 ile doğrula (mevcut doğrulanmış dosyalar tekrar indirilmez):
+6. **LEVIR dışı örnekler** için NAIP hazırlık bağımlılıklarını (`rasterio`, `certifi`) kur, ardından yedi NAIP çiftini `artifacts/custom_scenes/` altına indir ve SHA-256 ile doğrula (mevcut doğrulanmış dosyalar tekrar indirilmez):
 
    ```sh
    .venv/bin/python -m pip install -r requirements-custom-scenes.txt
