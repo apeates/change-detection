@@ -18,6 +18,12 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FORBIDDEN_STYLE_CHARS = ("—", "–", "â", "î", "û", "Â", "Î", "Û")
 FORBIDDEN_AI_TERMS = ("claude", "chatgpt", "openai", "gemini", "antigravity", "copilot")
 
+ALLOWED_CHANGE_TYPES = {
+    "new_building_construction",
+    "verified_building_demolition",
+    "stable_buildings_seasonal_shadow",
+}
+
 REQUIRED_SCENE_FIELDS = (
     "id",
     "display_name_tr",
@@ -83,6 +89,8 @@ class CustomScenesCatalogTests(unittest.TestCase):
             "commerce_city_reunion_construction",
             "meridian_subdivision_construction",
             "south_jordan_daybreak_construction",
+            "sacramento_twin_rivers_demolition",
+            "south_jordan_founders_park_seasonal",
         ]
         self.assertEqual([scene["id"] for scene in scenes], expected_ids)
         seen_ids = set()
@@ -92,7 +100,10 @@ class CustomScenesCatalogTests(unittest.TestCase):
             sid = scene["id"]
             self.assertNotIn(sid, seen_ids)
             seen_ids.add(sid)
-            self.assertEqual(scene["change_type"], "new_building_construction")
+            self.assertIn(scene["change_type"], ALLOWED_CHANGE_TYPES)
+            if scene["change_type"] == "verified_building_demolition":
+                source_note = str(scene.get("demolition_verification_source", ""))
+                self.assertIn("https://", source_note, f"{sid} must cite independent demolition verification")
 
             self.assertRegex(scene["t1_date"], DATE_RE)
             self.assertRegex(scene["t2_date"], DATE_RE)
@@ -129,6 +140,12 @@ class CustomScenesCatalogTests(unittest.TestCase):
             self.assertTrue(files["t1"]["path"].endswith(f"{sid}/t1.png"))
             self.assertTrue(files["t2"]["path"].endswith(f"{sid}/t2.png"))
             self.assertTrue(files["metadata"]["path"].endswith(f"{sid}/metadata.json"))
+
+        by_id = {scene["id"]: scene for scene in scenes}
+        c_minx, c_miny, c_maxx, c_maxy = by_id["south_jordan_daybreak_construction"]["utm_bbox"]
+        s_minx, s_miny, s_maxx, s_maxy = by_id["south_jordan_founders_park_seasonal"]["utm_bbox"]
+        disjoint = (c_maxx <= s_minx) or (s_maxx <= c_minx) or (c_maxy <= s_miny) or (s_maxy <= c_miny)
+        self.assertTrue(disjoint, "South Jordan construction and seasonal scenes must be spatially disjoint")
 
     def test_skip_verified_and_check_only_are_strictly_offline(self):
         with tempfile.TemporaryDirectory() as tmp:

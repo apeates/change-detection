@@ -734,6 +734,8 @@ class TinyCDDemoTests(unittest.TestCase):
                     "Commerce City, Colorado (Reunion)",
                     "Meridian, Idaho (Boise Çevresi)",
                     "South Jordan, Utah (Daybreak)",
+                    "Sacramento, Kaliforniya (Twin Rivers)",
+                    "South Jordan, Utah (Founders Park)",
                 ],
             )
             self.assertFalse(
