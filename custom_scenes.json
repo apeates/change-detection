@@ -336,7 +336,7 @@
         432.0,
         432.0
       ],
-      "demolition_verification_source": "Sacramento Housing and Redevelopment Agency (SHRA) Choice Neighborhoods Initiative redevelopment records confirming physical demolition of the Twin Rivers public housing buildings between July 2018 and June 2019 prior to Mirasol Village vertical construction (https://www.shra.org/).",
+      "demolition_verification_source": "Sacramento Housing and Redevelopment Agency (SHRA) 2021 City CAPER report confirming physical demolition of the Twin Rivers public housing buildings was completed in summer 2019 prior to Mirasol Village vertical construction (https://www.shra.org/wp-content/uploads/2026/11/2021-City-CAPER.pdf#page=32).",
       "selection_rationale": "Selected before running any change-detection model. Independently verified residential demolition in Sacramento, California (non-Texas, LEVIR-like low-rise housing scale). Same-season native 0.6 m/px NAIP RGB pair acquired four calendar days apart (2016-06-21 vs. 2020-06-17). Dozens of two-story Twin Rivers residential blocks stand intact in T1 and are completely demolished to graded bare soil in T2 prior to new construction, while surrounding Richards Blvd, N. 12th St, and adjacent warehouses remain stable for co-registration verification.",
       "alignment_check": {
         "method": "Identical EPSG:26910 0.6 m/px target grid snapped to 3.0 m multiples via rasterio WarpedVRT (bilinear), verified visually across Richards Blvd, crosswalks, and perimeter buildings (40 px checkerboard) and via FFT gradient phase correlation on all four stable perimeter strips.",
