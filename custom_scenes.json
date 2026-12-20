@@ -290,6 +290,149 @@
           "path": "artifacts/custom_scenes/south_jordan_daybreak_construction/metadata.json"
         }
       }
+    },
+    {
+      "id": "sacramento_twin_rivers_demolition",
+      "display_name_tr": "Sacramento, Kaliforniya (Twin Rivers)",
+      "display_name_en": "Sacramento, California (Former Twin Rivers / Mirasol Village)",
+      "short_note_tr": "Doğrulanmış konut yıkımı",
+      "change_type": "verified_building_demolition",
+      "t1_date": "2016-06-21",
+      "t2_date": "2020-06-17",
+      "t1_datetime_utc": "2016-06-21T00:00:00Z",
+      "t2_datetime_utc": "2020-06-17T00:00:00Z",
+      "provider": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+      "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
+      "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+      "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+      "redistribution_allowed": true,
+      "redistribution_note": "Public Domain allows analysis and redistribution with attribution; binary PNG outputs are kept locally under artifacts/custom_scenes/ and reproduced via prepare_custom_scenes.py.",
+      "t1_stac_item_id": "ca_m_3812129_nw_10_.6_20160621_20161004",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ca_m_3812129_nw_10_.6_20160621_20161004",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/ca/2016/ca_060cm_2016/38121/m_3812129_nw_10_h_20160621.tif",
+      "t2_stac_item_id": "ca_m_3812129_nw_10_060_20200617",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ca_m_3812129_nw_10_060_20200617",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/ca/2020/ca_060cm_2020/38121/m_3812129_nw_10_060_20200617.tif",
+      "crs": "EPSG:26910",
+      "native_resolution_m": 0.6,
+      "target_resolution_m": 0.6,
+      "width": 720,
+      "height": 720,
+      "utm_bbox": [
+        631923.0,
+        4272600.0,
+        632355.0,
+        4273032.0
+      ],
+      "wgs84_bbox": [
+        -121.485194,
+        38.592027,
+        -121.480153,
+        38.595983
+      ],
+      "ground_extent_m": [
+        432.0,
+        432.0
+      ],
+      "demolition_verification_source": "Sacramento Housing and Redevelopment Agency (SHRA) Choice Neighborhoods Initiative redevelopment records confirming physical demolition of the Twin Rivers public housing buildings between July 2018 and June 2019 prior to Mirasol Village vertical construction (https://www.shra.org/).",
+      "selection_rationale": "Selected before running any change-detection model. Independently verified residential demolition in Sacramento, California (non-Texas, LEVIR-like low-rise housing scale). Same-season native 0.6 m/px NAIP RGB pair acquired four calendar days apart (2016-06-21 vs. 2020-06-17). Dozens of two-story Twin Rivers residential blocks stand intact in T1 and are completely demolished to graded bare soil in T2 prior to new construction, while surrounding Richards Blvd, N. 12th St, and adjacent warehouses remain stable for co-registration verification.",
+      "alignment_check": {
+        "method": "Identical EPSG:26910 0.6 m/px target grid snapped to 3.0 m multiples via rasterio WarpedVRT (bilinear), verified visually across Richards Blvd, crosswalks, and perimeter buildings (40 px checkerboard) and via FFT gradient phase correlation on all four stable perimeter strips.",
+        "measured_shift_px": {
+          "region": "stable_perimeter_streets_and_warehouses",
+          "dy": -0.06,
+          "dx": 0.92,
+          "euclidean_px": 0.92,
+          "euclidean_m": 0.55
+        },
+        "visual_verification": "Richards Blvd lanes, crosswalks, west warehouse roof seams, and south solar-paneled commercial building align continuously across 40 px checkerboard boundaries (0.85 to 0.99 px shift across all four border strips)."
+      },
+      "files": {
+        "t1": {
+          "path": "artifacts/custom_scenes/sacramento_twin_rivers_demolition/t1.png",
+          "sha256": "36aaccdec7d39933ae9a8d1d139bc039e51d3addb8eae9e4c2b91b0b54f50ab6"
+        },
+        "t2": {
+          "path": "artifacts/custom_scenes/sacramento_twin_rivers_demolition/t2.png",
+          "sha256": "87a2a4f2473267609940bfddaec510456bc2b129d8a0d85f43650bf449f490a3"
+        },
+        "metadata": {
+          "path": "artifacts/custom_scenes/sacramento_twin_rivers_demolition/metadata.json"
+        }
+      }
+    },
+    {
+      "id": "south_jordan_founders_park_seasonal",
+      "display_name_tr": "South Jordan, Utah (Founders Park)",
+      "display_name_en": "South Jordan, Utah (Daybreak Founders Park Mature Neighborhood)",
+      "short_note_tr": "Sabit binalar, mevsim ve gölge farkı",
+      "change_type": "stable_buildings_seasonal_shadow",
+      "t1_date": "2018-09-09",
+      "t2_date": "2024-07-08",
+      "t1_datetime_utc": "2018-09-09T00:00:00Z",
+      "t2_datetime_utc": "2024-07-08T16:00:00.000000Z",
+      "provider": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+      "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
+      "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+      "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+      "redistribution_allowed": true,
+      "redistribution_note": "Public Domain allows analysis and redistribution with attribution; binary PNG outputs are kept locally under artifacts/custom_scenes/ and reproduced via prepare_custom_scenes.py.",
+      "t1_stac_item_id": "ut_m_4011232_se_12_060_20180909_20181209",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ut_m_4011232_se_12_060_20180909_20181209",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/ut/2018/ut_060cm_2018/40112/m_4011232_se_12_060_20180909.tif",
+      "t2_stac_item_id": "ut_m_4011232_se_12_060_20240708",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ut_m_4011232_se_12_060_20240708",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/ut/2024/ut_060cm_2024/40112/m_4011232_se_12_060_20240708.tif",
+      "crs": "EPSG:26912",
+      "native_resolution_m": 0.6,
+      "target_resolution_m": 0.6,
+      "width": 720,
+      "height": 720,
+      "utm_bbox": [
+        414534.0,
+        4488324.0,
+        414966.0,
+        4488756.0
+      ],
+      "wgs84_bbox": [
+        -112.009309,
+        40.541261,
+        -112.00415,
+        40.545197
+      ],
+      "ground_extent_m": [
+        432.0,
+        432.0
+      ],
+      "selection_rationale": "Selected before running any change-detection model. Mature 2004-2008 residential neighborhood in South Jordan, Utah, completely disjoint from south_jordan_daybreak_construction (222 m east and 714 m south, zero overlap). Native 0.6 m/px NAIP RGB pair spanning a 63-calendar-day seasonal gap (2018-09-09 late dry summer vs. 2024-07-08 peak early summer): residential structures remain visually unchanged across the frame while roof illumination, shadow lengths, tree canopy density, and lawn/park vegetation colors differ markedly.",
+      "alignment_check": {
+        "method": "Identical EPSG:26912 0.6 m/px target grid snapped to 3.0 m multiples via rasterio WarpedVRT (bilinear), verified visually across diagonal residential streets, sidewalks, and roof ridges (40 px checkerboard) and via global FFT gradient phase correlation.",
+        "measured_shift_px": {
+          "region": "full_scene_mature_residential_grid",
+          "dy": 0.15,
+          "dx": 0.26,
+          "euclidean_px": 0.3,
+          "euclidean_m": 0.18
+        },
+        "visual_verification": "Residential streets, crosswalks, sidewalks, and roof ridges align seamlessly across 40 px checkerboard boundaries while T1 casts visibly longer dark roof/tree shadows than bright sunlit T2."
+      },
+      "files": {
+        "t1": {
+          "path": "artifacts/custom_scenes/south_jordan_founders_park_seasonal/t1.png",
+          "sha256": "dbb97dd779399d065676a2df43190dbaa21d54ac617e6cf6db8b3dca37111482"
+        },
+        "t2": {
+          "path": "artifacts/custom_scenes/south_jordan_founders_park_seasonal/t2.png",
+          "sha256": "76c143d273f164d6838f1dc51a659c35016053e1ac4dbc6d4e2c5cb5d16a0936"
+        },
+        "metadata": {
+          "path": "artifacts/custom_scenes/south_jordan_founders_park_seasonal/metadata.json"
+        }
+      }
     }
   ]
 }
