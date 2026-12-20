@@ -312,6 +312,73 @@ class CustomScenesCatalogTests(unittest.TestCase):
                 self.assertEqual(mock_sas.call_count, 1)
                 self.assertEqual(mock_read.call_count, 2)
 
+    def test_failed_hash_verification_preserves_existing_valid_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            out_root = tmp_path / "custom_scenes"
+            scene_id = "protected_scene"
+            good_t1 = np.full((64, 80, 3), 40, dtype=np.uint8)
+            good_t2 = np.full((64, 80, 3), 190, dtype=np.uint8)
+            bad_t2 = np.full((64, 80, 3), 12, dtype=np.uint8)
+            t1_path = out_root / scene_id / "t1.png"
+            t2_path = out_root / scene_id / "t2.png"
+            meta_path = out_root / scene_id / "metadata.json"
+
+            ref_t1 = _write_png_and_hash(t1_path, good_t1)
+            ref_t2 = _write_png_and_hash(t2_path, good_t2)
+            original_meta = '{"id": "protected_scene", "verified": true}\n'
+            meta_path.write_text(original_meta, encoding="utf-8")
+            original_t1_bytes = t1_path.read_bytes()
+            original_t2_bytes = t2_path.read_bytes()
+
+            manifest = {
+                "schema_version": 1,
+                "output_root": str(out_root),
+                "scenes": [
+                    {
+                        "id": scene_id,
+                        "t1_date": "2019-06-14",
+                        "t2_date": "2025-06-07",
+                        "t1_asset_url": "https://example.invalid/t1.tif",
+                        "t2_asset_url": "https://example.invalid/t2.tif",
+                        "crs": "EPSG:26912",
+                        "target_resolution_m": 0.6,
+                        "width": 80,
+                        "height": 64,
+                        "utm_bbox": [0.0, 0.0, 48.0, 38.4],
+                        "files": {
+                            "t1": {"path": f"{scene_id}/t1.png", "sha256": ref_t1},
+                            "t2": {"path": f"{scene_id}/t2.png", "sha256": ref_t2},
+                            "metadata": {"path": f"{scene_id}/metadata.json"},
+                        },
+                    }
+                ],
+            }
+            manifest_path = tmp_path / "manifest.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+            fake_info = {"crs": "EPSG:26912", "is_tiled": True}
+            with (
+                mock.patch.object(pcs, "_fetch_naip_sas_token", return_value="sig=fake"),
+                mock.patch.object(
+                    pcs,
+                    "_read_aligned_cog_rgb",
+                    side_effect=[(good_t1, fake_info), (bad_t2, fake_info)],
+                ),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "t2.png SHA-256 mismatch"):
+                    pcs.prepare_custom_scenes(
+                        manifest_path=manifest_path,
+                        output_root=out_root,
+                        force=True,
+                    )
+
+            self.assertEqual(t1_path.read_bytes(), original_t1_bytes)
+            self.assertEqual(t2_path.read_bytes(), original_t2_bytes)
+            self.assertEqual(meta_path.read_text(encoding="utf-8"), original_meta)
+            leftovers = [p.name for p in (out_root / scene_id).iterdir() if ".tmp." in p.name]
+            self.assertEqual(leftovers, [])
+
     def test_local_prepared_scenes_verify_if_present(self):
         catalog = pcs.load_custom_scene_catalog()
         if not pcs.DEFAULT_OUTPUT_ROOT.is_dir():

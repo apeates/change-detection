@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import ssl
 import sys
+from tempfile import NamedTemporaryFile
 import urllib.request
 
 import certifi
@@ -180,28 +181,47 @@ def _read_aligned_cog_rgb(
     return array, src_info
 
 
-def _write_deterministic_png(array: np.ndarray, path: Path) -> str:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_suffix(".tmp.png")
-    Image.fromarray(array, mode="RGB").save(tmp_path, format="PNG", compress_level=6)
-    tmp_path.replace(path)
-    return sha256_file(path)
+def _stage_deterministic_png(array: np.ndarray, target_path: Path) -> tuple[Path, str]:
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(
+        dir=target_path.parent,
+        prefix=f"{target_path.stem}.",
+        suffix=".tmp.png",
+        delete=False,
+    ) as handle:
+        tmp_path = Path(handle.name)
+    try:
+        Image.fromarray(array, mode="RGB").save(tmp_path, format="PNG", compress_level=6)
+        return tmp_path, sha256_file(tmp_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
-def _write_scene_metadata(
+def _stage_scene_metadata(
     scene: dict,
     meta_path: Path,
     t1_sha: str,
     t2_sha: str,
     src_info: dict | None = None,
-) -> None:
+) -> Path:
     record = json.loads(json.dumps(scene))
     record.setdefault("files", {}).setdefault("t1", {})["sha256"] = t1_sha
     record.setdefault("files", {}).setdefault("t2", {})["sha256"] = t2_sha
     if src_info is not None:
         record["source_raster_verification"] = src_info
     meta_path.parent.mkdir(parents=True, exist_ok=True)
-    meta_path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    with NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        dir=meta_path.parent,
+        prefix=f"{meta_path.stem}.",
+        suffix=".tmp.json",
+        delete=False,
+    ) as handle:
+        tmp_path = Path(handle.name)
+        handle.write(json.dumps(record, indent=2, ensure_ascii=False) + "\n")
+    return tmp_path
 
 
 def prepare_custom_scenes(
@@ -279,32 +299,46 @@ def prepare_custom_scenes(
             resolution=float(scene["target_resolution_m"]),
         )
 
-        t1_sha = _write_deterministic_png(t1_arr, t1_path)
-        t2_sha = _write_deterministic_png(t2_arr, t2_path)
+        t1_tmp: Path | None = None
+        t2_tmp: Path | None = None
+        meta_tmp: Path | None = None
+        try:
+            t1_tmp, t1_sha = _stage_deterministic_png(t1_arr, t1_path)
+            t2_tmp, t2_sha = _stage_deterministic_png(t2_arr, t2_path)
 
-        expected_t1 = _expected_hash(scene, "t1")
-        expected_t2 = _expected_hash(scene, "t2")
-        if update_hashes:
-            scene["files"]["t1"]["sha256"] = t1_sha
-            scene["files"]["t2"]["sha256"] = t2_sha
-            manifest_changed = True
-        else:
-            if expected_t1 and t1_sha != expected_t1:
-                raise RuntimeError(
-                    f"{sid} t1.png SHA-256 mismatch after download: {t1_sha} != {expected_t1}"
-                )
-            if expected_t2 and t2_sha != expected_t2:
-                raise RuntimeError(
-                    f"{sid} t2.png SHA-256 mismatch after download: {t2_sha} != {expected_t2}"
-                )
+            expected_t1 = _expected_hash(scene, "t1")
+            expected_t2 = _expected_hash(scene, "t2")
+            if update_hashes:
+                scene["files"]["t1"]["sha256"] = t1_sha
+                scene["files"]["t2"]["sha256"] = t2_sha
+                manifest_changed = True
+            else:
+                if expected_t1 and t1_sha != expected_t1:
+                    raise RuntimeError(
+                        f"{sid} t1.png SHA-256 mismatch after download: {t1_sha} != {expected_t1}"
+                    )
+                if expected_t2 and t2_sha != expected_t2:
+                    raise RuntimeError(
+                        f"{sid} t2.png SHA-256 mismatch after download: {t2_sha} != {expected_t2}"
+                    )
 
-        _write_scene_metadata(
-            scene,
-            meta_path,
-            t1_sha=t1_sha,
-            t2_sha=t2_sha,
-            src_info={"t1": t1_info, "t2": t2_info},
-        )
+            meta_tmp = _stage_scene_metadata(
+                scene,
+                meta_path,
+                t1_sha=t1_sha,
+                t2_sha=t2_sha,
+                src_info={"t1": t1_info, "t2": t2_info},
+            )
+            t1_tmp.replace(t1_path)
+            t1_tmp = None
+            t2_tmp.replace(t2_path)
+            t2_tmp = None
+            meta_tmp.replace(meta_path)
+            meta_tmp = None
+        finally:
+            for leftover in (t1_tmp, t2_tmp, meta_tmp):
+                if leftover is not None:
+                    leftover.unlink(missing_ok=True)
         results[sid] = {
             "status": "prepared",
             "t1": str(t1_path),
