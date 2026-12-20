@@ -21,6 +21,7 @@ FORBIDDEN_AI_TERMS = ("claude", "chatgpt", "openai", "gemini", "antigravity", "c
 ALLOWED_CHANGE_TYPES = {
     "new_building_construction",
     "verified_building_demolition",
+    "missing_structures_observed",
     "stable_buildings_seasonal_shadow",
 }
 
@@ -91,6 +92,7 @@ class CustomScenesCatalogTests(unittest.TestCase):
             "south_jordan_daybreak_construction",
             "sacramento_twin_rivers_demolition",
             "south_jordan_founders_park_seasonal",
+            "fargo_river_drive_missing_structures",
         ]
         self.assertEqual([scene["id"] for scene in scenes], expected_ids)
         seen_ids = set()

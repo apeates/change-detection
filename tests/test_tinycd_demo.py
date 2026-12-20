@@ -736,6 +736,7 @@ class TinyCDDemoTests(unittest.TestCase):
                     "South Jordan, Utah (Daybreak)",
                     "Sacramento, Kaliforniya (Twin Rivers)",
                     "South Jordan, Utah (Founders Park)",
+                    "Fargo, Kuzey Dakota (River Drive South)",
                 ],
             )
             self.assertFalse(
