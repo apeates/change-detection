@@ -433,6 +433,77 @@
           "path": "artifacts/custom_scenes/south_jordan_founders_park_seasonal/metadata.json"
         }
       }
+    },
+    {
+      "id": "fargo_river_drive_missing_structures",
+      "display_name_tr": "Fargo, Kuzey Dakota (River Drive South)",
+      "display_name_en": "Fargo, North Dakota (River Drive South Corridor)",
+      "short_note_tr": "İkinci tarihte görünmeyen yapılar",
+      "change_type": "missing_structures_observed",
+      "t1_date": "2017-06-21",
+      "t2_date": "2019-07-02",
+      "t1_datetime_utc": "2017-06-21T00:00:00Z",
+      "t2_datetime_utc": "2019-07-02T00:00:00Z",
+      "provider": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+      "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
+      "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+      "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+      "redistribution_allowed": true,
+      "redistribution_note": "Public Domain allows analysis and redistribution with attribution; binary PNG outputs are kept locally under artifacts/custom_scenes/ and reproduced via prepare_custom_scenes.py.",
+      "t1_stac_item_id": "nd_m_4609610_ne_14_.6_20170621_20171117",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/nd_m_4609610_ne_14_.6_20170621_20171117",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/nd/2017/nd_060cm_2017/46096/m_4609610_ne_14_h_20170621.tif",
+      "t2_stac_item_id": "nd_m_4609610_ne_14_060_20190702_20191017",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/nd_m_4609610_ne_14_060_20190702_20191017",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/nd/2019/nd_60cm_2019/46096/m_4609610_ne_14_060_20190702.tif",
+      "crs": "EPSG:26914",
+      "native_resolution_m": 0.6,
+      "target_resolution_m": 0.6,
+      "width": 720,
+      "height": 720,
+      "utm_bbox": [
+        667344.0,
+        5187360.0,
+        667776.0,
+        5187792.0
+      ],
+      "wgs84_bbox": [
+        -96.80622,
+        46.818646,
+        -96.800403,
+        46.82264
+      ],
+      "ground_extent_m": [
+        432.0,
+        432.0
+      ],
+      "selection_rationale": "Selected strictly before running any change-detection model. Small-scale residential structure disappearance inside an established single-family neighborhood in Fargo, North Dakota (non-Texas, distinct state and UTM zone). Same-season native 0.6 m/px NAIP RGB pair acquired 11 calendar days apart (2017-06-21 vs. 2019-07-02). Four detached single-family homes along the east side of River Drive South are clearly visible in T1 and absent in T2 (replaced by grass embankment), while roughly 60 surrounding houses, 15th St S, three cul-de-sacs, sidewalks, and driveways remain intact. Corridor context matches City of Fargo flood-levee project FM-15-F2 (2018-2019) and city acquisition of 3908 River Drive South (https://download.fargond.gov/meeting/minutes/07_02_18_minutes.pdf), while observational wording is used because parcel-level demolition completion certificates were not independently obtained for all four individual footprints.",
+      "alignment_check": {
+        "method": "Identical EPSG:26914 0.6 m/px target grid snapped to 3.0 m multiples via rasterio WarpedVRT (bilinear), verified visually across 15th St S, three cul-de-sacs, driveways, and intact roofs (40 px checkerboard) and via FFT gradient phase correlation.",
+        "measured_shift_px": {
+          "region": "full_scene_and_intact_residential_grid",
+          "dy": 0.35,
+          "dx": 0.18,
+          "euclidean_px": 0.4,
+          "euclidean_m": 0.24
+        },
+        "visual_verification": "Intact residential roofs, curbs, sidewalks, and 15th St S boulevard align seamlessly across 40 px checkerboard squares (0.40 px global, 0.44 px on stable west/center residential grid); zero clouds, seamlines, or road repaving."
+      },
+      "files": {
+        "t1": {
+          "path": "artifacts/custom_scenes/fargo_river_drive_missing_structures/t1.png",
+          "sha256": "01bdd0cf6cf175085a14711c4d1654ea9a45bef510f556d9277b578fa3ed7f05"
+        },
+        "t2": {
+          "path": "artifacts/custom_scenes/fargo_river_drive_missing_structures/t2.png",
+          "sha256": "e373676f4c3531396c3bda57dd2b21770c6b780504aa226a2fb1e07b01079f68"
+        },
+        "metadata": {
+          "path": "artifacts/custom_scenes/fargo_river_drive_missing_structures/metadata.json"
+        }
+      }
     }
   ]
 }
