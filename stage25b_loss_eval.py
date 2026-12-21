@@ -44,6 +44,29 @@ ALLOWED_SCENARIO_BUCKETS = frozenset({
     "large_loss",
     "mixed_change",
 })
+DEMO_CATEGORIES_TR = (
+    "Yeni bina yapımı",
+    "Küçük ölçekli bina kaybı",
+    "Orta ve büyük ölçekli yıkım",
+    "Karma değişim (yapım ve yıkım)",
+    "Değişim olmayan kontrol örnekleri",
+)
+CUSTOM_CHANGE_TYPE_TO_DEMO_CATEGORY = {
+    "new_building_construction": "Yeni bina yapımı",
+    "missing_structures_observed": "Küçük ölçekli bina kaybı",
+    "verified_building_demolition": "Orta ve büyük ölçekli yıkım",
+    "stable_buildings_seasonal_shadow": "Değişim olmayan kontrol örnekleri",
+}
+BUCKET_TO_DEMO_CATEGORY = {
+    "small_loss": "Küçük ölçekli bina kaybı",
+    "medium_loss": "Orta ve büyük ölçekli yıkım",
+    "large_loss": "Orta ve büyük ölçekli yıkım",
+    "mixed_change": "Karma değişim (yapım ve yıkım)",
+}
+ALLOWED_DEMO_ROLES = frozenset({
+    "visual_demo_with_manual_reference_not_blind_benchmark",
+})
+ALLOWED_REFERENCE_COVERAGES = frozenset({"full_frame", "partial"})
 ALLOWED_EVIDENCE_TYPES = frozenset({
     "verified_demolition",
     "missing_structures_observed",
@@ -275,7 +298,138 @@ def validate_loss_eval_manifest(
                 if not SHA256_RE.match(sha):
                     errors.append(f"{sid}: missing or invalid sha256 for {key}")
 
+        demo_cat = scene.get("demo_catalog")
+        if demo_cat is not None:
+            if not isinstance(demo_cat, dict):
+                errors.append(f"{sid}: demo_catalog must be a dict")
+            else:
+                if demo_cat.get("category_tr") not in DEMO_CATEGORIES_TR:
+                    errors.append(f"{sid}: invalid demo_catalog.category_tr '{demo_cat.get('category_tr')}'")
+                if demo_cat.get("role") not in ALLOWED_DEMO_ROLES:
+                    errors.append(f"{sid}: invalid demo_catalog.role '{demo_cat.get('role')}'")
+                if demo_cat.get("reference_coverage") not in ALLOWED_REFERENCE_COVERAGES:
+                    errors.append(
+                        f"{sid}: invalid demo_catalog.reference_coverage '{demo_cat.get('reference_coverage')}'"
+                    )
+                if demo_cat.get("blind_benchmark_eligible") is not False:
+                    errors.append(f"{sid}: demo-integrated scene must set blind_benchmark_eligible=False")
+
     return errors
+
+
+def load_external_demo_scenes(
+    custom_manifest_path: Path = pcs.DEFAULT_MANIFEST_PATH,
+    custom_root: Path = pcs.DEFAULT_OUTPUT_ROOT,
+    stage25b_manifest_path: Path = DEFAULT_EVAL_MANIFEST,
+    labels_root: Path = DEFAULT_LABELS_ROOT,
+) -> tuple[dict, ...]:
+    """Return the unified 16-scene external demo catalog without duplicating image files.
+
+    Combines the 7 label-free NAIP scenes from ``custom_scenes.json`` (under ``custom_root``)
+    and the 9 manually labeled NAIP scenes from ``stage25b_loss_eval.json`` (under ``labels_root``).
+    """
+    unified: list[dict] = []
+    seen_ids: set[str] = set()
+
+    if Path(custom_manifest_path).is_file():
+        custom_data = json.loads(Path(custom_manifest_path).read_text(encoding="utf-8"))
+        for scene in custom_data.get("scenes", ()):
+            sid = scene["id"]
+            if sid in seen_ids:
+                raise ValueError(f"Duplicate external demo scene id: {sid}")
+            seen_ids.add(sid)
+            cat = CUSTOM_CHANGE_TYPE_TO_DEMO_CATEGORY.get(
+                scene.get("change_type", ""), "Yeni bina yapımı"
+            )
+            scene_dir = Path(custom_root) / sid
+            unified.append(
+                {
+                    "id": sid,
+                    "display_name_tr": scene["display_name_tr"],
+                    "city": scene.get("city") or scene["display_name_tr"].split(",")[0].strip(),
+                    "state": scene.get("state") or "",
+                    "category_tr": cat,
+                    "scenario_label_tr": scene.get("short_note_tr", cat),
+                    "short_note_tr": scene.get("short_note_tr", cat),
+                    "t1_date": scene["t1_date"],
+                    "t2_date": scene["t2_date"],
+                    "provider": scene["provider"],
+                    "license": scene["license"],
+                    "license_url": scene["license_url"],
+                    "target_resolution_m": float(scene["target_resolution_m"]),
+                    "ground_extent_m": list(scene["ground_extent_m"]),
+                    "width": int(scene["width"]),
+                    "height": int(scene["height"]),
+                    "crs": scene["crs"],
+                    "catalog_source": "custom_scenes",
+                    "t1_path": scene_dir / "t1.png",
+                    "t2_path": scene_dir / "t2.png",
+                    "prepare_cmd": (
+                        "MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl "
+                        ".venv/bin/python prepare_custom_scenes.py"
+                    ),
+                    "has_reference": False,
+                    "reference_path": None,
+                    "reference_coverage": "none",
+                    "reference_scope_note_tr": "Referans maskesi yok (yalnızca görsel inceleme).",
+                }
+            )
+
+    if Path(stage25b_manifest_path).is_file():
+        s25_data = json.loads(Path(stage25b_manifest_path).read_text(encoding="utf-8"))
+        for scene in s25_data.get("scenes", ()):
+            demo_cfg = scene.get("demo_catalog") or {}
+            if not demo_cfg.get("included", False):
+                continue
+            sid = scene["id"]
+            if sid in seen_ids:
+                raise ValueError(f"Duplicate external demo scene id across manifests: {sid}")
+            seen_ids.add(sid)
+            cat = demo_cfg.get("category_tr") or BUCKET_TO_DEMO_CATEGORY[scene["scenario_bucket"]]
+            scene_dir = Path(labels_root) / sid
+            ref_path = scene_dir / "label.png"
+            coverage = str(demo_cfg.get("reference_coverage", "full_frame"))
+            has_ref = ref_path.is_file()
+            unified.append(
+                {
+                    "id": sid,
+                    "display_name_tr": scene["display_name_tr"],
+                    "city": scene["city"],
+                    "state": scene["state"],
+                    "category_tr": cat,
+                    "scenario_label_tr": demo_cfg.get("short_note_tr") or scene.get("short_note_tr", cat),
+                    "short_note_tr": demo_cfg.get("short_note_tr") or scene.get("short_note_tr", cat),
+                    "t1_date": scene["t1_date"],
+                    "t2_date": scene["t2_date"],
+                    "provider": scene["source"],
+                    "license": scene["license"],
+                    "license_url": scene["license_url"],
+                    "target_resolution_m": float(scene["target_resolution_m"]),
+                    "ground_extent_m": list(scene["ground_extent_m"]),
+                    "width": int(scene["width"]),
+                    "height": int(scene["height"]),
+                    "crs": scene["crs"],
+                    "catalog_source": "stage25b_loss_eval",
+                    "t1_path": scene_dir / "t1.png",
+                    "t2_path": scene_dir / "t2.png",
+                    "prepare_cmd": (
+                        "MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl "
+                        ".venv/bin/python stage25b_loss_eval.py"
+                    ),
+                    "has_reference": has_ref,
+                    "reference_path": ref_path if has_ref else None,
+                    "reference_coverage": coverage if has_ref else "none",
+                    "reference_scope_note_tr": (
+                        "Proje kapsamında tüm karede üretilmiş manuel piksel referansı "
+                        "(0 sabit, 1 kayıp yapı, 2 yeni yapı, 255 belirsiz / değerlendirme dışı; "
+                        "resmi LEVIR-CD test sonucu değildir)."
+                        if coverage == "full_frame"
+                        else "Kısmi manuel piksel referansı; yalnızca etiketli bölgelerde görsel inceleme yapılır."
+                    ),
+                }
+            )
+
+    return tuple(unified)
 
 
 def build_scene_metadata(scene: dict, t1_sha: str, t2_sha: str, src_info: dict | None = None) -> dict:

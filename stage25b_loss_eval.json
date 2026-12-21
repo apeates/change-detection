@@ -87,6 +87,15 @@
         "metadata": {
           "path": "runs/stage25/labels/chicago_roseland_lasalle_loss/metadata.json"
         }
+      },
+      "demo_catalog": {
+        "included": true,
+        "role": "visual_demo_with_manual_reference_not_blind_benchmark",
+        "category_tr": "Küçük ölçekli bina kaybı",
+        "short_note_tr": "Yerleşik konut ızgarasında ikinci tarihte görünmeyen müstakil yapılar",
+        "reference_coverage": "full_frame",
+        "blind_benchmark_eligible": false,
+        "note_tr": "Asama 2.5C kapsaminda 16 sahnelik demo kataloguna dahil edildi; ileride kor veya bagimsiz test seti olarak sunulmaz."
       }
     },
     {
@@ -170,6 +179,15 @@
         "metadata": {
           "path": "runs/stage25/labels/kansas_city_north_blue_ridge_demolition/metadata.json"
         }
+      },
+      "demo_catalog": {
+        "included": true,
+        "role": "visual_demo_with_manual_reference_not_blind_benchmark",
+        "category_tr": "Küçük ölçekli bina kaybı",
+        "short_note_tr": "Yerleşik mahallede doğrulanmış küçük ölçekli konut yıkımları",
+        "reference_coverage": "full_frame",
+        "blind_benchmark_eligible": false,
+        "note_tr": "Asama 2.5C kapsaminda 16 sahnelik demo kataloguna dahil edildi; ileride kor veya bagimsiz test seti olarak sunulmaz."
       }
     },
     {
@@ -282,6 +300,15 @@
         "metadata": {
           "path": "runs/stage25/labels/cincinnati_walnut_hills_lincoln_loss/metadata.json"
         }
+      },
+      "demo_catalog": {
+        "included": true,
+        "role": "visual_demo_with_manual_reference_not_blind_benchmark",
+        "category_tr": "Küçük ölçekli bina kaybı",
+        "short_note_tr": "Yerleşik sokak dokusunda ikinci tarihte görünmeyen konut ve garaj yapıları",
+        "reference_coverage": "full_frame",
+        "blind_benchmark_eligible": false,
+        "note_tr": "Asama 2.5C kapsaminda 16 sahnelik demo kataloguna dahil edildi; ileride kor veya bagimsiz test seti olarak sunulmaz."
       }
     },
     {
@@ -365,6 +392,15 @@
         "metadata": {
           "path": "runs/stage25/labels/louisville_beecher_terrace_med_loss/metadata.json"
         }
+      },
+      "demo_catalog": {
+        "included": true,
+        "role": "visual_demo_with_manual_reference_not_blind_benchmark",
+        "category_tr": "Orta ve büyük ölçekli yıkım",
+        "short_note_tr": "Doğrulanmış orta ölçekli toplu konut yıkımı (çevrede sabit bloklar)",
+        "reference_coverage": "full_frame",
+        "blind_benchmark_eligible": false,
+        "note_tr": "Asama 2.5C kapsaminda 16 sahnelik demo kataloguna dahil edildi; ileride kor veya bagimsiz test seti olarak sunulmaz."
       }
     },
     {
@@ -463,6 +499,15 @@
         "metadata": {
           "path": "runs/stage25/labels/atlanta_forest_cove_med_loss/metadata.json"
         }
+      },
+      "demo_catalog": {
+        "included": true,
+        "role": "visual_demo_with_manual_reference_not_blind_benchmark",
+        "category_tr": "Orta ve büyük ölçekli yıkım",
+        "short_note_tr": "Doğrulanmış orta ölçekli apartman kompleksi yıkımı",
+        "reference_coverage": "full_frame",
+        "blind_benchmark_eligible": false,
+        "note_tr": "Asama 2.5C kapsaminda 16 sahnelik demo kataloguna dahil edildi; ileride kor veya bagimsiz test seti olarak sunulmaz."
       }
     },
     {
@@ -556,6 +601,15 @@
         "metadata": {
           "path": "runs/stage25/labels/richmond_creighton_court_large_loss/metadata.json"
         }
+      },
+      "demo_catalog": {
+        "included": true,
+        "role": "visual_demo_with_manual_reference_not_blind_benchmark",
+        "category_tr": "Orta ve büyük ölçekli yıkım",
+        "short_note_tr": "Doğrulanmış büyük ölçekli toplu konut yıkımı (kuzeyde sabit bloklar)",
+        "reference_coverage": "full_frame",
+        "blind_benchmark_eligible": false,
+        "note_tr": "Asama 2.5C kapsaminda 16 sahnelik demo kataloguna dahil edildi; ileride kor veya bagimsiz test seti olarak sunulmaz."
       }
     },
     {
@@ -639,6 +693,15 @@
         "metadata": {
           "path": "runs/stage25/labels/norfolk_tidewater_gardens_large_loss/metadata.json"
         }
+      },
+      "demo_catalog": {
+        "included": true,
+        "role": "visual_demo_with_manual_reference_not_blind_benchmark",
+        "category_tr": "Orta ve büyük ölçekli yıkım",
+        "short_note_tr": "Doğrulanmış büyük ölçekli kentsel dönüşüm ve toplu konut yıkımı",
+        "reference_coverage": "full_frame",
+        "blind_benchmark_eligible": false,
+        "note_tr": "Asama 2.5C kapsaminda 16 sahnelik demo kataloguna dahil edildi; ileride kor veya bagimsiz test seti olarak sunulmaz."
       }
     },
     {
@@ -722,6 +785,15 @@
         "metadata": {
           "path": "runs/stage25/labels/phoenix_edison_eastlake_mixed/metadata.json"
         }
+      },
+      "demo_catalog": {
+        "included": true,
+        "role": "visual_demo_with_manual_reference_not_blind_benchmark",
+        "category_tr": "Karma değişim (yapım ve yıkım)",
+        "short_note_tr": "Aynı karede toplu konut yıkımı ve yeni apartman blokları",
+        "reference_coverage": "full_frame",
+        "blind_benchmark_eligible": false,
+        "note_tr": "Asama 2.5C kapsaminda 16 sahnelik demo kataloguna dahil edildi; ileride kor veya bagimsiz test seti olarak sunulmaz."
       }
     },
     {
@@ -805,6 +877,15 @@
         "metadata": {
           "path": "runs/stage25/labels/denver_sun_valley_mixed/metadata.json"
         }
+      },
+      "demo_catalog": {
+        "included": true,
+        "role": "visual_demo_with_manual_reference_not_blind_benchmark",
+        "category_tr": "Karma değişim (yapım ve yıkım)",
+        "short_note_tr": "Aynı karede eski konut bloklarının yıkımı ve yeni konut yapıları",
+        "reference_coverage": "full_frame",
+        "blind_benchmark_eligible": false,
+        "note_tr": "Asama 2.5C kapsaminda 16 sahnelik demo kataloguna dahil edildi; ileride kor veya bagimsiz test seti olarak sunulmaz."
       }
     }
   ]
