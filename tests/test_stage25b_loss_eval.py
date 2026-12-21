@@ -111,6 +111,21 @@ class Stage25BLossEvalTests(unittest.TestCase):
         self.assertAlmostEqual(dx, 2.0, delta=0.25)
         self.assertAlmostEqual(dist, np.hypot(1.0, 2.0), delta=0.25)
 
+    def test_apply_rigid_subpixel_shift_cancels_known_offset(self):
+        rng = np.random.default_rng(13)
+        base = np.zeros((128, 128, 3), dtype=np.uint8)
+        for _ in range(30):
+            y0 = int(rng.integers(14, 98))
+            x0 = int(rng.integers(14, 98))
+            base[y0 : y0 + 12, x0 : x0 + 16] = rng.integers(70, 240, size=3, dtype=np.uint8)
+        # Shift B by (+1, +1) -> sampling B at (x+1, y+1) restores alignment
+        shifted = np.roll(np.roll(base, 1, axis=0), 1, axis=1)
+        corrected = s25b.apply_rigid_subpixel_shift(shifted, sample_dx=1.0, sample_dy=1.0)
+        _, _, dist_before = s25b.fft_gradient_shift(base, shifted)
+        _, _, dist_after = s25b.fft_gradient_shift(base, corrected)
+        self.assertGreater(dist_before, 1.1)
+        self.assertLess(dist_after, 0.25)
+
     def test_summarize_label_mask_validates_codes_and_uncertain_ratio(self):
         mask = np.zeros((10, 10), dtype=np.uint8)
         mask[0:2, 0:5] = 1

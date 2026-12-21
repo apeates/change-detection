@@ -99,6 +99,26 @@ def verify_primary_checkpoint_safe(checkpoint: Path | None = None) -> dict:
     }
 
 
+def apply_rigid_subpixel_shift(arr: np.ndarray, sample_dx: float, sample_dy: float) -> np.ndarray:
+    """Apply deterministic bilinear sub-pixel rigid translation with reflect padding.
+
+    Output pixel (x, y) samples input at (x + sample_dx, y + sample_dy), shifting image
+    content by (-sample_dx, -sample_dy) without introducing black borders.
+    """
+    if arr.ndim != 3 or arr.shape[2] != 3 or arr.dtype != np.uint8:
+        raise ValueError(f"Expected HxWx3 uint8 RGB array, got {arr.shape} {arr.dtype}")
+    pad = max(4, int(np.ceil(max(abs(sample_dx), abs(sample_dy)))) + 2)
+    padded = np.pad(arr, ((pad, pad), (pad, pad), (0, 0)), mode="reflect")
+    h, w = arr.shape[:2]
+    shifted = Image.fromarray(padded, mode="RGB").transform(
+        (w, h),
+        Image.Transform.AFFINE,
+        (1.0, 0.0, pad + float(sample_dx), 0.0, 1.0, pad + float(sample_dy)),
+        resample=Image.Resampling.BILINEAR,
+    )
+    return np.asarray(shifted, dtype=np.uint8)
+
+
 def fft_gradient_shift(img1: np.ndarray, img2: np.ndarray) -> tuple[float, float, float]:
     """Estimate sub-pixel (dy, dx, euclidean_px) shift using Hanning-windowed gradient FFT."""
     if img1.shape != img2.shape or img1.ndim != 3:
@@ -384,6 +404,23 @@ def prepare_loss_eval_scenes(
             height=int(scene["height"]),
             resolution=float(scene["target_resolution_m"]),
         )
+
+        correction = (scene.get("alignment") or {}).get("correction")
+        if isinstance(correction, dict) and correction.get("type") == "rigid_subpixel_translation_bilinear_reflect":
+            orig_backup_rel = correction.get("original_t2_backup_path")
+            if orig_backup_rel:
+                orig_backup_path = REPO_ROOT / orig_backup_rel
+                orig_tmp, orig_sha = pcs._stage_deterministic_png(t2_arr, orig_backup_path)
+                expected_orig = str(correction.get("original_t2_sha256", "")).lower()
+                if expected_orig and orig_sha != expected_orig:
+                    orig_tmp.unlink(missing_ok=True)
+                    raise RuntimeError(f"{sid} original t2 SHA-256 mismatch: {orig_sha} != {expected_orig}")
+                orig_tmp.replace(orig_backup_path)
+            t2_arr = apply_rigid_subpixel_shift(
+                t2_arr,
+                sample_dx=float(correction["t2_sample_dx_px"]),
+                sample_dy=float(correction["t2_sample_dy_px"]),
+            )
 
         t1_tmp: Path | None = None
         t2_tmp: Path | None = None

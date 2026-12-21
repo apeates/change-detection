@@ -222,15 +222,44 @@
         432.0
       ],
       "alignment": {
-        "method": "Identical UTM 0.6 m/px grid via rasterio WarpedVRT (bilinear), audited with 40 px checkerboard and canonical Hanning-windowed FFT gradient phase correlation.",
+        "method": "Identical UTM 0.6 m/px grid via rasterio WarpedVRT (bilinear), followed by deterministic sub-pixel rigid translation on T2 verified by 10 unchanged flat-ground GCPs and canonical Hanning-windowed FFT.",
         "measured_shift_px": {
+          "region": "full_scene_canonical_fft_post_correction",
+          "dy": 0.027,
+          "dx": 0.024,
+          "euclidean_px": 0.036,
+          "euclidean_m": 0.022
+        },
+        "pre_correction_shift_px": {
           "region": "full_scene_canonical_fft",
           "dy": -1.02,
           "dx": -0.621,
           "euclidean_px": 1.194,
           "euclidean_m": 0.717
         },
-        "visual_verification": "3x checkerboard and red/cyan anaglyph confirm a uniform ~1 px offset with zero seamlines and crisp lighting (canonical global FFT 1.194 px, within 1.20 px cap). Two freshly repaved asphalt lots noted as non-building class 0."
+        "correction": {
+          "type": "rigid_subpixel_translation_bilinear_reflect",
+          "t2_sample_dx_px": 0.5,
+          "t2_sample_dy_px": 0.9,
+          "t2_applied_shift_dx_px": -0.5,
+          "t2_applied_shift_dy_px": -0.9,
+          "original_t2_sha256": "a1ca849de79e1d3acb447d0a668d6b90f0fd0a64139f92caf9637d6bfdb4f39d",
+          "original_t2_backup_path": "runs/stage25/alignment_audit/originals/cincinnati_walnut_hills_lincoln_loss/t2_original.png"
+        },
+        "local_gcp_audit": {
+          "audit_artifact": "runs/stage25/alignment_audit/cincinnati_before_after_correction.png",
+          "ground_gcp_before_range_px": [
+            0.97,
+            1.44
+          ],
+          "ground_gcp_after_range_px": [
+            0.04,
+            0.45
+          ],
+          "tall_building_parallax_note": "Two tall multi-story unchanged buildings on the west margin (P01 commercial roof, P02 3-story school) show ~2.6 px bare-earth-DEM camera-angle roof lean, distinct from the uniform ground-plane shift corrected here.",
+          "status": "corrected_and_passed"
+        },
+        "visual_verification": "3x checkerboard and red/cyan anaglyph before/after proof confirms uniform road/curb/sidewalk shift reduced from 0.97-1.44 px (global FFT 1.194 px) to 0.04-0.45 px (global FFT 0.036 px) across all quadrants and Lincoln Ave adjacent intact houses."
       },
       "selection_rationale": "Selected model-blind as a native 0.6 m/px late-summer small-scale residential loss pair in Ohio (12 calendar days apart, 2019-08-29 to 2021-09-10). ~45+ surrounding homes, church, school, electrical substation, and ballfield remain intact.",
       "change_evidence": "Observational classification: five interior residential structures visible in T1 (1216, 1222, 1223, 1224 Lincoln Ave and 1235 Chapel St) are absent in T2 and replaced by grass lots (plus two clipped lots at the extreme northern y=0-7 px border). City of Cincinnati Building Permits open data (https://data.cincinnati-oh.gov/resource/uhjb-xac9.json) lists 'Permit Finaled' entries in 2020-2021; observational wording is retained without an independent completion narrative.",
@@ -248,7 +277,7 @@
         },
         "t2": {
           "path": "runs/stage25/labels/cincinnati_walnut_hills_lincoln_loss/t2.png",
-          "sha256": "a1ca849de79e1d3acb447d0a668d6b90f0fd0a64139f92caf9637d6bfdb4f39d"
+          "sha256": "99e34bf665ada00d9bc2801fb797ee34c703b3824dee256b40eb57a5809c24fe"
         },
         "metadata": {
           "path": "runs/stage25/labels/cincinnati_walnut_hills_lincoln_loss/metadata.json"
@@ -396,7 +425,22 @@
           "euclidean_px": 0.823,
           "euclidean_m": 0.494
         },
-        "visual_verification": "3x checkerboard and red/cyan anaglyph confirm <0.8 px ground alignment across Thomasville Blvd SE, crosswalks, church, pool, and intact neighborhoods (canonical global FFT 0.823 px); zero edge-clipped demolitions."
+        "visual_verification": "3x checkerboard and red/cyan anaglyph confirm <0.8 px ground alignment across Thomasville Blvd SE, crosswalks, church, pool, and intact neighborhoods (canonical global FFT 0.823 px); zero edge-clipped demolitions.",
+        "local_gcp_audit": {
+          "audit_artifact": "runs/stage25/alignment_audit/atlanta_forest_cove_med_loss_gcp_audit_v2.png",
+          "ground_gcp_count": 12,
+          "ground_median_shift_px": {
+            "dx": -0.281,
+            "dy": -0.257,
+            "euclidean_px": 0.38
+          },
+          "clean_2d_intersection_range_px": [
+            0.35,
+            0.79
+          ],
+          "artifact_note": "Higher raw patch NCC values on G01/G09 (1D diagonal highway aperture slide), G03 (parked car turnover + shadow flip), and G10/G12 (forest canopy shadow shift) were visually confirmed via 3x checkerboards not to represent ground geometric offset.",
+          "status": "passed_no_correction_needed"
+        }
       },
       "selection_rationale": "Selected model-blind as a crisp medium-scale multi-unit apartment demolition scene in Georgia (3 calendar days apart, 2023-10-08 to 2025-10-11). 8 multi-unit apartment buildings + 2 detached accessory structures in the north courtyard are completely cleared to bare ground while ~40+ surrounding apartments, homes, church, and roads stay intact.",
       "change_evidence": "City of Atlanta official announcement launching Forest Cove Apartments demolition on March 20, 2024 (https://www.atlantaga.gov/Home/Components/News/News/14418/672), with structural teardown completed in October 2024.",
@@ -479,7 +523,17 @@
           "euclidean_px": 0.948,
           "euclidean_m": 0.569
         },
-        "visual_verification": "3x checkerboard confirms <1 px ground alignment across intact NW apartment ridges, cul-de-sac, I-64 lanes, and Nine Mile Rd (canonical global FFT 0.948 px, intact sub-regions 0.10-0.97 px); Creighton Rd repaving noted as class 0."
+        "visual_verification": "3x checkerboard confirms <1 px ground alignment across intact NW apartment ridges, cul-de-sac, I-64 lanes, and Nine Mile Rd (canonical global FFT 0.948 px, intact sub-regions 0.10-0.97 px); Creighton Rd repaving noted as class 0.",
+        "local_gcp_audit": {
+          "audit_artifact": "runs/stage25/alignment_audit/richmond_creighton_court_large_loss_gcp_audit_v2.png",
+          "ground_gcp_count": 12,
+          "clean_2d_intersection_range_px": [
+            0.68,
+            1.03
+          ],
+          "artifact_note": "Higher raw patch NCC values on G04 (1D highway lane slide), G08 (featureless grass), and G01/G11/G12 (pitched-roof sun-azimuth shadow shift) were visually confirmed via 3x checkerboards not to represent ground geometric offset.",
+          "status": "passed_no_correction_needed"
+        }
       },
       "selection_rationale": "Selected model-blind as a balanced large-scale demolition scene in Virginia (33 calendar days apart, 2021-09-10 to 2023-10-13, both native 0.6 m/px). ~20 two-story rectangular residential buildings are cleared to graded soil while ~28+ identical intact twin buildings right across the road remain unchanged.",
       "change_evidence": "Richmond Redevelopment and Housing Authority (RRHA) official project record confirming Creighton Court Phase 1 demolition took place June-July 2022 prior to vertical construction (https://www.rrha.com/creighton-court/).",
