@@ -191,6 +191,55 @@ class Stage25BLabelingTests(unittest.TestCase):
             self.assertNotIn("http://", html_text)
             self.assertNotIn("https://", html_text)
 
+    def test_local_stage25b_labels_and_gallery_invariants_if_present(self):
+        if not s25b.DEFAULT_LABELS_ROOT.is_dir():
+            self.skipTest("Local runs/stage25/labels not present")
+        manifest = json.loads(s25b.DEFAULT_EVAL_MANIFEST.read_text(encoding="utf-8"))
+        self.assertFalse((s25b.DEFAULT_LABELS_ROOT / "freeze.json").exists())
+
+        labeled_count = 0
+        for entry in manifest["scenes"]:
+            sid = entry["id"]
+            scene_dir = s25b.DEFAULT_LABELS_ROOT / sid
+            label_path = scene_dir / "label.png"
+            geojson_path = scene_dir / "polygons.geojson"
+            if not label_path.is_file() or not geojson_path.is_file():
+                continue
+            labeled_count += 1
+            meta = json.loads((scene_dir / "metadata.json").read_text(encoding="utf-8"))
+            self.assertIs(meta["reviewed"], False, f"{sid}: reviewed must stay False before human approval")
+            self.assertEqual(meta["reviewer"], "pending_human_review")
+            for req_key in s25b.TINYCD_LOSS_MASKS_REQUIRED_KEYS:
+                self.assertTrue(meta.get(req_key), f"{sid}: missing {req_key}")
+
+            gj = json.loads(geojson_path.read_text(encoding="utf-8"))
+            errs = s25l.validate_polygons_geojson(gj, width=int(meta["width"]), height=int(meta["height"]))
+            self.assertEqual(errs, [], f"{sid}: GeoJSON validation errors: {errs}")
+
+            mask = tlm.read_mask(label_path, (0, 1, 2, 255))
+            reraster = s25l.rasterize_polygons(gj, width=int(meta["width"]), height=int(meta["height"]))
+            self.assertTrue(np.array_equal(mask, reraster), f"{sid}: label.png differs from polygons.geojson")
+
+            review_dir = s25l.DEFAULT_REVIEW_ROOT / sid
+            for fname in (
+                "01_t1_rgb.png",
+                "02_t2_rgb.png",
+                "03_t1_lost_polygons.png",
+                "04_t2_new_polygons.png",
+                "05_color_reference_mask.png",
+                "06_zoom_crops.png",
+            ):
+                self.assertTrue((review_dir / fname).is_file(), f"{sid}: missing {fname}")
+
+        if labeled_count:
+            self.assertEqual(labeled_count, len(manifest["scenes"]))
+            gallery_path = s25l.DEFAULT_REVIEW_ROOT / "gallery.html"
+            self.assertTrue(gallery_path.is_file())
+            html_text = gallery_path.read_text(encoding="utf-8")
+            self.assertNotIn("http://", html_text)
+            self.assertNotIn("https://", html_text)
+            self.assertIn("reviewed=false", html_text)
+
 
 if __name__ == "__main__":
     unittest.main()
