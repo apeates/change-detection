@@ -271,10 +271,11 @@ def _score_mask(prediction, reference, label_mask=None, full_coverage=True):
         metrics = metrics_from_counts_with_ignore(counts)
         return counts, metrics
     counts = change_counts(prediction, reference)
+    metrics = metrics_from_counts(**counts)
     counts["excluded_pixels"] = 0
     counts["change_pixels"] = int(reference.sum())
     counts["full_coverage"] = True
-    return counts, metrics_from_counts(**counts)
+    return counts, metrics
 
 
 def fmt_pct_opt(value):

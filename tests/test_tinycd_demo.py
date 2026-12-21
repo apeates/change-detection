@@ -19,16 +19,17 @@ from levir_data import DEFAULT_DATA_ROOT
 from levir_tiles import TILE_SIZE
 import tinycd_demo
 from tinycd_demo import (
-    ARTIFACTS, CHECKPOINT_NAME, CHECKPOINT_SHA256, MAX_SCENE_SIZE,
-    MIN_SCENE_SIZE, MODEL_SOURCE_HASHES, SCENE_SIZE, SIAMESE_CHECKPOINT,
-    SIAMESE_SHA256, THRESHOLD, UPSTREAM_COMMIT, count_regions,
-    load_demo_image, load_model, load_siamese_model, pad_for_tiling,
-    predict_probabilities, predict_scene, predict_siamese_scene,
-    tile_count_for_shape,
+    ARTIFACTS, CHECKPOINT_NAME, CHECKPOINT_SHA256, LEGACY_CHECKPOINT_NAME,
+    LEGACY_CHECKPOINT_SHA256, MAX_SCENE_SIZE, MIN_SCENE_SIZE,
+    MODEL_SOURCE_HASHES, SCENE_SIZE, SIAMESE_CHECKPOINT, SIAMESE_SHA256,
+    THRESHOLD, UPSTREAM_COMMIT, change_counts_with_ignore, count_regions,
+    load_demo_image, load_model, load_multiclass_reference, load_siamese_model,
+    metrics_from_counts_with_ignore, pad_for_tiling, predict_probabilities,
+    predict_scene, predict_siamese_scene, tile_count_for_shape,
 )
 from tinycd_demo_images import (
     comparison_image, error_overlay, mask_png, prediction_overlay,
-    probability_heatmap,
+    probability_heatmap, reference_mask_overlay,
 )
 
 
@@ -423,6 +424,112 @@ class TinyCDDemoTests(unittest.TestCase):
                     load_siamese_model(corrupt)
                 loader.assert_not_called()
 
+    def test_default_tinycd_checkpoint_identity_rejects_corrupt_and_legacy_weights(self):
+        self.assertEqual(CHECKPOINT_NAME, "epoch_40-485be246.pt")
+        self.assertEqual(
+            CHECKPOINT_SHA256,
+            "d449e610c97c9d222f63e5b4b7f7169f2b35d61eec46b6360d13415080622a5b",
+        )
+        self.assertNotEqual(CHECKPOINT_NAME, LEGACY_CHECKPOINT_NAME)
+        self.assertNotEqual(CHECKPOINT_SHA256, LEGACY_CHECKPOINT_SHA256)
+
+        with tempfile.TemporaryDirectory() as folder:
+            corrupt = Path(folder) / "corrupt_tinycd.pt"
+            corrupt.write_bytes(b"corrupt-tinycd-checkpoint")
+            with mock.patch("torch.load") as loader:
+                with self.assertRaisesRegex(ValueError, "SHA-256"):
+                    load_model(corrupt)
+                loader.assert_not_called()
+
+        legacy_path = ARTIFACTS / LEGACY_CHECKPOINT_NAME
+        if legacy_path.is_file():
+            with mock.patch("torch.load") as loader:
+                with self.assertRaisesRegex(ValueError, "SHA-256"):
+                    load_model(legacy_path)
+                loader.assert_not_called()
+
+    def test_multiclass_reference_metrics_union_1_and_2_exclude_255_and_guard_partial(self):
+        # 4x4 label grid:
+        # row 0: [1, 1, 2, 2]  (change = 4 px: 2 lost + 2 new)
+        # row 1: [0, 0, 0, 0]  (unchanged = 4 px)
+        # row 2: [255, 255, 255, 255] (excluded = 4 px)
+        # row 3: [0, 0, 0, 0]  (unchanged = 4 px)
+        labels = np.zeros((4, 4), dtype=np.uint8)
+        labels[0, 0:2] = 1
+        labels[0, 2:4] = 2
+        labels[2, :] = 255
+
+        pred = np.zeros((4, 4), dtype=bool)
+        pred[0, 0] = True     # TP on lost (1)
+        pred[0, 2:4] = True   # TP on new (2) -> must NOT count as FP
+        pred[1, 0] = True     # FP on unchanged (0)
+        pred[2, 0:3] = True   # Inside 255 -> must be completely excluded!
+
+        counts = change_counts_with_ignore(pred, labels, full_coverage=True)
+        self.assertEqual(counts["tp"], 3)
+        self.assertEqual(counts["fp"], 1)
+        self.assertEqual(counts["fn"], 1)
+        self.assertEqual(counts["lost_hits"], 1)
+        self.assertEqual(counts["lost_pixels"], 2)
+        self.assertEqual(counts["new_hits"], 2)
+        self.assertEqual(counts["new_pixels"], 2)
+        self.assertEqual(counts["excluded_pixels"], 4)
+        self.assertEqual(counts["valid_pixels"], 12)
+
+        metrics = metrics_from_counts_with_ignore(counts)
+        self.assertAlmostEqual(metrics["Precision"], 3 / 4, places=6)
+        self.assertAlmostEqual(metrics["Recall"], 3 / 4, places=6)
+        self.assertAlmostEqual(metrics["F1"], 3 / 4, places=6)
+        self.assertAlmostEqual(metrics["IoU"], 3 / 5, places=6)
+        self.assertAlmostEqual(metrics["lost_recall"], 0.5, places=6)
+        self.assertAlmostEqual(metrics["new_recall"], 1.0, places=6)
+
+        # Partial reference guard: unlabeled 0 pixels must NOT produce FP/Precision/F1/IoU
+        partial_counts = change_counts_with_ignore(pred, labels, full_coverage=False)
+        self.assertIsNone(partial_counts["fp"])
+        self.assertEqual(partial_counts["tp"], 3)
+        self.assertEqual(partial_counts["fn"], 1)
+        partial_metrics = metrics_from_counts_with_ignore(partial_counts)
+        self.assertIsNone(partial_metrics["Precision"])
+        self.assertIsNone(partial_metrics["F1"])
+        self.assertIsNone(partial_metrics["IoU"])
+        self.assertAlmostEqual(partial_metrics["Recall"], 0.75, places=6)
+
+        # Empty prediction on non-empty labels -> Precision is None (no division by zero), F1 = 0
+        empty_counts = change_counts_with_ignore(np.zeros((4, 4), dtype=bool), labels, full_coverage=True)
+        empty_metrics = metrics_from_counts_with_ignore(empty_counts)
+        self.assertIsNone(empty_metrics["Precision"])
+        self.assertEqual(empty_metrics["Recall"], 0.0)
+        self.assertEqual(empty_metrics["F1"], 0.0)
+
+        # Zero-change scene -> Recall is None (0/0), FP still counted cleanly; when pred is also empty, all ratios are None
+        zero_labels = np.zeros((4, 4), dtype=np.uint8)
+        zero_labels[2, :] = 255
+        zero_counts = change_counts_with_ignore(pred, zero_labels, full_coverage=True)
+        self.assertEqual(zero_counts["fp"], 4)
+        zero_metrics = metrics_from_counts_with_ignore(zero_counts)
+        self.assertIsNone(zero_metrics["Recall"])
+        self.assertEqual(zero_metrics["F1"], 0.0)
+        self.assertEqual(zero_metrics["IoU"], 0.0)
+        perfect_zero_metrics = metrics_from_counts_with_ignore(
+            change_counts_with_ignore(np.zeros((4, 4), dtype=bool), zero_labels, full_coverage=True)
+        )
+        self.assertIsNone(perfect_zero_metrics["Precision"])
+        self.assertIsNone(perfect_zero_metrics["Recall"])
+        self.assertIsNone(perfect_zero_metrics["F1"])
+        self.assertIsNone(perfect_zero_metrics["IoU"])
+
+        # Confirm load_multiclass_reference validates grayscale and allowed codes
+        with tempfile.TemporaryDirectory() as tmp:
+            ok_path = Path(tmp) / "ok.png"
+            Image.fromarray(labels, mode="L").save(ok_path)
+            np.testing.assert_array_equal(load_multiclass_reference(ok_path), labels)
+
+            bad_path = Path(tmp) / "bad.png"
+            Image.fromarray(np.array([[0, 3]], dtype=np.uint8), mode="L").save(bad_path)
+            with self.assertRaisesRegex(ValueError, "unexpected reference mask codes"):
+                load_multiclass_reference(bad_path)
+
     def test_count_regions_empty_diagonal_and_16px_boundary(self):
         empty = np.zeros((32, 32), dtype=bool)
         self.assertEqual(count_regions(empty, min_pixels=16),
@@ -473,6 +580,24 @@ class TinyCDDemoTests(unittest.TestCase):
         heatmap = probability_heatmap(after, probs, threshold=0.5, alpha=0.75)
         self.assertEqual((heatmap.size, heatmap.mode), ((80, 64 + 104), "RGB"))
 
+        label_mask = np.zeros((64, 80), dtype=np.uint8)
+        label_mask[10:25, 10:25] = 1
+        label_mask[30:45, 30:45] = 2
+        label_mask[50:60, 50:60] = 255
+        ref_ov = reference_mask_overlay(after, label_mask, alpha=0.55)
+        self.assertEqual((ref_ov.size, ref_ov.mode), ((80, 64), "RGB"))
+        valid_mask = label_mask != 255
+        err_excl = error_overlay(after, prediction, (label_mask == 1) | (label_mask == 2),
+                                 alpha=0.55, valid_mask=valid_mask, show_fp=True)
+        self.assertEqual((err_excl.size, err_excl.mode), ((80, 64), "RGB"))
+        # Partial-coverage overlay (show_fp=False) must leave pure-FP pixels identical to base image
+        err_partial = error_overlay(after, prediction, np.zeros((64, 80), dtype=bool),
+                                    alpha=0.55, valid_mask=valid_mask, show_fp=False)
+        np.testing.assert_array_equal(np.asarray(err_partial)[12, 20], after[12, 20])
+        comp_excl = comparison_image(after, prediction, (label_mask == 1) | (label_mask == 2),
+                                     "manual_scene", alpha=0.55, valid_mask=valid_mask, show_fp=True)
+        self.assertEqual((comp_excl.size, comp_excl.mode), ((80, 64 + 110), "RGB"))
+
         wrong_ref = np.zeros((64, 64), dtype=bool)
         with self.assertRaises(ValueError):
             error_overlay(after, prediction, wrong_ref)
@@ -480,6 +605,8 @@ class TinyCDDemoTests(unittest.TestCase):
             comparison_image(after, prediction, wrong_ref, "sample_1")
         with self.assertRaises(ValueError):
             probability_heatmap(after, np.zeros((32, 32), dtype=np.float32))
+        with self.assertRaises(ValueError):
+            reference_mask_overlay(after, np.zeros((64, 64), dtype=np.uint8))
 
     @unittest.skipUnless(_local_checkpoint_ready(),
                          "Local TinyCD checkpoint, pinned model sources, or val scenes not found")
@@ -488,8 +615,8 @@ class TinyCDDemoTests(unittest.TestCase):
         self.assertEqual(metadata["sha256"], CHECKPOINT_SHA256)
         split = DEFAULT_DATA_ROOT / "val"
         expected = {
-            "val_56.png": ({"tp": 16285, "fp": 1433, "fn": 1521}, "91.68"),
-            "val_39.png": ({"tp": 63493, "fp": 10882, "fn": 30134}, "75.59"),
+            "val_56.png": ({"tp": 16194, "fp": 1568, "fn": 1612}, "91.06"),
+            "val_39.png": ({"tp": 65798, "fp": 13073, "fn": 27829}, "76.29"),
         }
         for sample, (expected_counts, expected_f1) in expected.items():
             before = load_demo_image(split / "A" / sample)
@@ -546,15 +673,15 @@ class TinyCDDemoTests(unittest.TestCase):
             initial_captions = [item.value for item in at.caption]
             self.assertTrue(
                 any(
-                    "Doğru (TP): 16.285 px" in text
-                    and "Kaçırılan (FN): 1.521 px" in text
-                    and "Fazladan (FP): 1.433 px" in text
+                    "Doğru (TP): 16.194 px" in text
+                    and "Kaçırılan (FN): 1.612 px" in text
+                    and "Fazladan (FP): 1.568 px" in text
                     for text in initial_captions
                 ),
                 initial_captions,
             )
             metrics_by_label = {m.label: (m.value, m.delta) for m in at.metric}
-            self.assertEqual(metrics_by_label["Sahne F1"][0], "%91,68")
+            self.assertEqual(metrics_by_label["Sahne F1"][0], "%91,06")
             self.assertIn("En az 16 piksellik değişim bölgeleri", metrics_by_label)
             self.assertIn("Toplam tahmin alanı:", metrics_by_label["En az 16 piksellik değişim bölgeleri"][1])
             initial_mask_bytes = at.session_state["scene_result"]["mask_png"]
@@ -566,15 +693,15 @@ class TinyCDDemoTests(unittest.TestCase):
             subheaders = [item.value for item in at.subheader]
             self.assertTrue(any(text.startswith("Piksel Farkı · F1 ") for text in subheaders), subheaders)
             self.assertIn("Siamese U-Net · F1 %81,62", subheaders)
-            self.assertIn("TinyCD · F1 %91,68", subheaders)
+            self.assertIn("TinyCD · F1 %91,06", subheaders)
             captions = [item.value for item in at.caption]
-            self.assertTrue(any("LEVIR-CD resmi test F1'i" in text and "%90,47" in text for text in captions), captions)
+            self.assertTrue(any("LEVIR-CD resmi test F1'i" in text and "%90,42" in text for text in captions), captions)
 
             # Changing opacity and switching views must keep F1, mask, and Siamese call count fixed.
             at.slider(key="alpha").set_value(0.80).run()
             self.assertEqual(len(at.exception), 0, at.exception)
             self.assertEqual(siamese_spy.call_count, 1)
-            self.assertEqual({m.label: m.value for m in at.metric}["Sahne F1"], "%91,68")
+            self.assertEqual({m.label: m.value for m in at.metric}["Sahne F1"], "%91,06")
             self.assertEqual(at.session_state["scene_result"]["mask_png"], initial_mask_bytes)
 
             at.segmented_control(key="view_mode_ref").set_value("Hata Analizi").run()
@@ -591,12 +718,12 @@ class TinyCDDemoTests(unittest.TestCase):
             # Manual selection of val_39 still works and yields expected TinyCD/Siamese scores.
             at.selectbox(key="scene_val").set_value("val_39.png").run()
             _button_by_label(at, "Değişimi göster").click().run()
-            self.assertEqual({m.label: m.value for m in at.metric}["Sahne F1"], "%75,59")
+            self.assertEqual({m.label: m.value for m in at.metric}["Sahne F1"], "%76,29")
             at.segmented_control(key="view_mode_ref").set_value("Yöntem Kıyası").run()
             self.assertEqual(siamese_spy.call_count, 2)
             subheaders = [item.value for item in at.subheader]
             self.assertIn("Siamese U-Net · F1 %65,67", subheaders)
-            self.assertIn("TinyCD · F1 %75,59", subheaders)
+            self.assertIn("TinyCD · F1 %76,29", subheaders)
 
     @unittest.skipUnless(_streamlit_available(), "Streamlit demo dependencies not found")
     def test_streamlit_apptest_random_button_disabled_in_test_split(self):
@@ -649,7 +776,7 @@ class TinyCDDemoTests(unittest.TestCase):
                 self.assertTrue(any(str(missing) in item.value for item in at.info))
                 subheaders = [item.value for item in at.subheader]
                 self.assertTrue(any(text.startswith("Piksel Farkı") for text in subheaders))
-                self.assertIn("TinyCD · F1 %91,68", subheaders)
+                self.assertIn("TinyCD · F1 %91,06", subheaders)
                 self.assertFalse(any(text.startswith("Siamese U-Net") for text in subheaders))
 
             corrupt = Path(folder) / "siamese_bad.pt"
@@ -664,7 +791,7 @@ class TinyCDDemoTests(unittest.TestCase):
                     self.assertTrue(any("SHA-256" in item.value for item in at.error))
                     subheaders = [item.value for item in at.subheader]
                     self.assertTrue(any(text.startswith("Piksel Farkı") for text in subheaders))
-                    self.assertIn("TinyCD · F1 %91,68", subheaders)
+                    self.assertIn("TinyCD · F1 %91,06", subheaders)
                     self.assertFalse(any(text.startswith("Siamese U-Net") for text in subheaders))
 
     @unittest.skipUnless(_streamlit_demo_ready() and _local_siamese_ready(),
@@ -691,7 +818,7 @@ class TinyCDDemoTests(unittest.TestCase):
             expected_tiny_fp = int(res["prediction"].sum())
             self.assertGreater(expected_base_fp, 0)
             self.assertEqual(expected_siam_fp, 13696 + 2059)
-            self.assertEqual(expected_tiny_fp, 16285 + 1433)
+            self.assertEqual(expected_tiny_fp, 16194 + 1568)
 
             subheaders = [item.value for item in at.subheader]
             captions = [item.value for item in at.caption]
@@ -718,29 +845,26 @@ class TinyCDDemoTests(unittest.TestCase):
             self.assertEqual(len(at.exception), 0, at.exception)
             top_captions = [item.value for item in at.caption]
             self.assertTrue(
-                any("LEVIR-CD resmi test F1'i" in text and "%90,47" in text for text in top_captions),
+                any("LEVIR-CD resmi test F1'i" in text and "%90,42" in text for text in top_captions),
                 top_captions,
             )
 
-            # Switch to external scenes split.
+            # Switch to external scenes split: all 16 scenes + category filter must appear.
             at.segmented_control(key="split").set_value("custom").run()
             self.assertEqual(len(at.exception), 0, at.exception)
             self.assertEqual(len(at.warning), 0, at.warning)
             self.assertTrue(_button_by_label(at, "Rastgele örnek").disabled)
+            self.assertEqual(len(at.selectbox(key="scene_custom").options), 16)
             self.assertEqual(
-                at.selectbox(key="scene_custom").options,
+                at.selectbox(key="custom_category").options,
                 [
-                    "Irvine, Kaliforniya (Great Park)",
-                    "Commerce City, Colorado (Reunion)",
-                    "Meridian, Idaho (Boise Çevresi)",
-                    "South Jordan, Utah (Daybreak)",
-                    "Sacramento, Kaliforniya (Twin Rivers)",
-                    "South Jordan, Utah (Founders Park)",
-                    "Fargo, Kuzey Dakota (River Drive South)",
+                    "Tüm kategoriler (16)",
+                    "Yeni bina yapımı (4)",
+                    "Küçük ölçekli bina kaybı (4)",
+                    "Orta ve büyük ölçekli yıkım (5)",
+                    "Karma değişim (yapım ve yıkım) (2)",
+                    "Değişim olmayan kontrol örnekleri (1)",
                 ],
-            )
-            self.assertFalse(
-                any("Yeni konut inşaatı" in option for option in at.selectbox(key="scene_custom").options)
             )
             self.assertEqual(at.selectbox(key="scene_custom").value, "irvine_great_park_construction")
 
@@ -800,7 +924,7 @@ class TinyCDDemoTests(unittest.TestCase):
             self.assertFalse(any("F1" in text for text in comp_subheaders), comp_subheaders)
             comp_captions = [item.value for item in at.caption]
             self.assertTrue(
-                any("LEVIR-CD resmi test F1'i" in text and "%90,47" in text for text in comp_captions),
+                any("LEVIR-CD resmi test F1'i" in text and "%90,42" in text for text in comp_captions),
                 comp_captions,
             )
 
@@ -808,7 +932,39 @@ class TinyCDDemoTests(unittest.TestCase):
             self.assertEqual(len(at.exception), 0, at.exception)
             self.assertEqual(siamese_spy.call_count, 1)
 
-            # Switching to the non-square second external scene clears old results and updates dates/metadata.
+            # Filter by category to labeled external scene (Atlanta) and test 5 view modes + 255 exclusion.
+            at.selectbox(key="custom_category").set_value("Orta ve büyük ölçekli yıkım").run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            self.assertNotIn("scene_result", at.session_state)
+            self.assertEqual(len(at.selectbox(key="scene_custom").options), 5)
+            at.selectbox(key="scene_custom").set_value("atlanta_forest_cove_med_loss").run()
+            _button_by_label(at, "Değişimi göster").click().run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            manual_view = at.segmented_control(key="view_mode_manual_ref")
+            self.assertEqual(
+                manual_view.options,
+                ["Hata Analizi", "Tahmin Katmanı", "Olasılık Haritası", "Referans Maskesi", "Yöntem Kıyası"],
+            )
+            self.assertEqual(manual_view.value, "Hata Analizi")
+            atl_metrics = {m.label: (m.value, m.delta) for m in at.metric}
+            self.assertEqual(atl_metrics["Sahne F1 (manuel ref.)"][0], "%84,75")
+            self.assertIn("255 hariç 115 px", atl_metrics["Sahne F1 (manuel ref.)"][1])
+            atl_mask_before = at.session_state["scene_result"]["mask_png"]
+            at.slider(key="alpha").set_value(0.80).run()
+            self.assertEqual({m.label: m.value for m in at.metric}["Sahne F1 (manuel ref.)"], "%84,75")
+            self.assertEqual(at.session_state["scene_result"]["mask_png"], atl_mask_before)
+
+            # Open Referans Maskesi and verify binary-detector note + 0/1/2/255 explanation.
+            at.segmented_control(key="view_mode_manual_ref").set_value("Referans Maskesi").run()
+            self.assertEqual(len(at.exception), 0, at.exception)
+            ref_mode_caps = [item.value for item in at.caption]
+            self.assertTrue(
+                any("ikili değişim tespiti yapar" in text and "255" in text for text in ref_mode_caps),
+                ref_mode_caps,
+            )
+
+            # Reset category filter and switch to non-square label-free scene (Commerce City).
+            at.selectbox(key="custom_category").set_value("Tüm kategoriler").run()
             at.selectbox(key="scene_custom").set_value("commerce_city_reunion_construction").run()
             self.assertEqual(len(at.exception), 0, at.exception)
             self.assertNotIn("scene_result", at.session_state)
@@ -833,9 +989,9 @@ class TinyCDDemoTests(unittest.TestCase):
             ref_captions = [item.value for item in at.caption]
             self.assertTrue(
                 any(
-                    "Doğru (TP): 16.285 px" in text
-                    and "Kaçırılan (FN): 1.521 px" in text
-                    and "Fazladan (FP): 1.433 px" in text
+                    "Doğru (TP): 16.194 px" in text
+                    and "Kaçırılan (FN): 1.612 px" in text
+                    and "Fazladan (FP): 1.568 px" in text
                     for text in ref_captions
                 ),
                 ref_captions,

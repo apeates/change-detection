@@ -222,6 +222,21 @@ class Stage25BLossEvalTests(unittest.TestCase):
             for sid, info in res.items():
                 self.assertEqual(info["status"], "skipped_verified", f"{sid}: {info}")
 
+    def test_unified_external_demo_catalog_combines_16_scenes_across_5_categories(self):
+        all_scenes = s25b.load_external_demo_scenes()
+        self.assertEqual(len(all_scenes), 16)
+        self.assertEqual(len({s["id"] for s in all_scenes}), 16)
+        categories = {s["category_tr"] for s in all_scenes}
+        self.assertEqual(categories, set(s25b.DEMO_CATEGORIES_TR))
+        custom_only = [s for s in all_scenes if s["catalog_source"] == "custom_scenes"]
+        stage25b_only = [s for s in all_scenes if s["catalog_source"] == "stage25b_loss_eval"]
+        self.assertEqual(len(custom_only), 7)
+        self.assertEqual(len(stage25b_only), 9)
+        self.assertTrue(all(not s["has_reference"] for s in custom_only))
+        if s25b.DEFAULT_LABELS_ROOT.is_dir():
+            self.assertTrue(all(s["has_reference"] for s in stage25b_only))
+            self.assertTrue(all(Path(s["t1_path"]).is_file() and Path(s["t2_path"]).is_file() for s in stage25b_only))
+
 
 if __name__ == "__main__":
     unittest.main()
