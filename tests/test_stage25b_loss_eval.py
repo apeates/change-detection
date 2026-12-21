@@ -183,6 +183,30 @@ class Stage25BLossEvalTests(unittest.TestCase):
         self.assertEqual(info["sha256"], s25b.STAGE25_PRIMARY_SHA256)
         self.assertGreater(info["param_count"], 200000)
 
+    def test_tracked_stage25b_manifest_and_local_scenes_offline(self):
+        self.assertTrue(s25b.DEFAULT_EVAL_MANIFEST.is_file())
+        raw_text = s25b.DEFAULT_EVAL_MANIFEST.read_text(encoding="utf-8")
+        for ch in ("—", "–", "â", "î", "û", "Â", "Î", "Û"):
+            self.assertNotIn(ch, raw_text, f"Unexpected character {ch!r} in stage25b_loss_eval.json")
+        manifest = json.loads(raw_text)
+        custom_manifest = pcs.load_custom_scene_catalog()
+        errors = s25b.validate_loss_eval_manifest(manifest, custom_manifest, require_hashes=True)
+        self.assertEqual(errors, [], f"Tracked manifest errors: {errors}")
+
+        scenes = manifest["scenes"]
+        self.assertGreaterEqual(len(scenes), 5)
+        self.assertGreaterEqual(len({(s["city"], s["state"]) for s in scenes}), 3)
+
+        if s25b.DEFAULT_LABELS_ROOT.is_dir():
+            self.assertFalse((s25b.DEFAULT_LABELS_ROOT / "freeze.json").exists())
+            res = s25b.prepare_loss_eval_scenes(
+                manifest_path=s25b.DEFAULT_EVAL_MANIFEST,
+                labels_root=s25b.DEFAULT_LABELS_ROOT,
+                check_only=True,
+            )
+            for sid, info in res.items():
+                self.assertEqual(info["status"], "skipped_verified", f"{sid}: {info}")
+
 
 if __name__ == "__main__":
     unittest.main()
