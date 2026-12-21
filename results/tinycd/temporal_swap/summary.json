@@ -1,0 +1,113 @@
+{
+  "checkpoint": {
+    "file": "epoch_40-485be246.pt",
+    "sha256": "d449e610c97c9d222f63e5b4b7f7169f2b35d61eec46b6360d13415080622a5b",
+    "epoch": 40,
+    "identity": [
+      "8f061210930c2d043a1955b3a87499451ab6464f40e86711dff566566e626214",
+      "f6843e24488b1bb2bb3e8930b6e212421ef659ff856b4b57a8ba2f2338adac4a",
+      "23ab8bcd5bdbef61a7a43b91adcad81f622fd7f36fb4935a569828d77888c44e"
+    ]
+  },
+  "dataset": "LEVIR-CD",
+  "split": "test",
+  "consumed_data_sha256": "ed3b221c6f4a1fb4743c00a3c689758377097914c651b582bca7b2cfd358d7a1",
+  "protocol": {
+    "tile_size": 256,
+    "stride": 256,
+    "threshold": 0.5,
+    "decision": "p > 0.5",
+    "batch_size": 8,
+    "dtype": "float32",
+    "reference_positive": "8-bit grayscale >= 128",
+    "aggregation": "global pixel TP/FP/FN",
+    "forward_passes_per_patch": 1
+  },
+  "environment": {
+    "device": "CPU",
+    "python": "3.11.4",
+    "torch": "2.15.0",
+    "numpy": "2.4.6"
+  },
+  "started_utc": "2026-12-21T18:56:28.837844+00:00",
+  "tinycd_commit": "1696827ffb7473c448591aaaa4434d4d4934a1ba",
+  "official": {
+    "pairs": 128,
+    "patches": 2048,
+    "pixels": 134217728,
+    "excluded": [],
+    "counts": {
+      "tp": 6087003,
+      "fp": 539524,
+      "fn": 750401
+    },
+    "metrics": {
+      "Precision": 0.9185811813639332,
+      "Recall": 0.8902505980339906,
+      "F1": 0.9041940277323168,
+      "IoU": 0.8251406276433767
+    },
+    "previous": {
+      "Precision": 0.9228274271174963,
+      "Recall": 0.8873420380015573,
+      "F1": 0.9047369162735454,
+      "IoU": 0.8260452942459495
+    },
+    "delta_pp": {
+      "Precision": -0.4246245753563138,
+      "Recall": 0.2908560032433338,
+      "F1": -0.05428885412285256,
+      "IoU": -0.09046666025728234
+    },
+    "f1_image_bootstrap_ci95": [
+      0.8948132545990843,
+      0.9117998501711262
+    ],
+    "paired_delta_f1_pp_ci95": [
+      -0.2796291232356768,
+      0.2670748115619577
+    ]
+  },
+  "sensitivity": {
+    "pairs": 126,
+    "patches": 2016,
+    "pixels": 132120576,
+    "excluded": [
+      "test_9.png",
+      "test_19.png"
+    ],
+    "counts": {
+      "tp": 6033681,
+      "fp": 533930,
+      "fn": 739790
+    },
+    "metrics": {
+      "Precision": 0.918702554094632,
+      "Recall": 0.8907812552825575,
+      "F1": 0.9045264844335714,
+      "IoU": 0.8256945253175514
+    },
+    "previous": {
+      "Precision": 0.9229406394067609,
+      "Recall": 0.8878337266078205,
+      "F1": 0.9050468602842048,
+      "IoU": 0.8265621855919036
+    },
+    "delta_pp": {
+      "Precision": -0.4238085312128881,
+      "Recall": 0.2947528674737021,
+      "F1": -0.05203758506333589,
+      "IoU": -0.08676602743522555
+    },
+    "f1_image_bootstrap_ci95": [
+      0.8951184213555082,
+      0.9127446842175682
+    ],
+    "paired_delta_f1_pp_ci95": [
+      -0.28508155998109713,
+      0.2582798504566837
+    ]
+  },
+  "finished_utc": "2026-12-21T19:00:02.812176+00:00",
+  "note": "Paired image bootstrap, seed 42, 5000 draws. Adjacent images may be correlated. Old reference on T4, new on CPU."
+}

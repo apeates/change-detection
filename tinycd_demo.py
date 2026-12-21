@@ -21,8 +21,10 @@ from levir_tiles import TILE_SIZE, tile_regions
 ARTIFACTS = Path(__file__).resolve().parent / "artifacts" / "tinycd"
 SIAMESE_CHECKPOINT = Path(__file__).resolve().parent / "runs" / "reference_inputs" / "siamese_best.pt"
 SIAMESE_SHA256 = "9ea5ebb4ac896b708576f5e6fa169d29ac846f5b0420b421995e1a64ef1df5f9"
-CHECKPOINT_NAME = "epoch_40-cae2a604.pt"
-CHECKPOINT_SHA256 = "dc5eca2b1ed9fa0a37fdf23993f111b9c6b06e71bb33bbcd1e6d5f3bdf64ba2a"
+CHECKPOINT_NAME = "epoch_40-485be246.pt"
+CHECKPOINT_SHA256 = "d449e610c97c9d222f63e5b4b7f7169f2b35d61eec46b6360d13415080622a5b"
+LEGACY_CHECKPOINT_NAME = "epoch_40-cae2a604.pt"
+LEGACY_CHECKPOINT_SHA256 = "dc5eca2b1ed9fa0a37fdf23993f111b9c6b06e71bb33bbcd1e6d5f3bdf64ba2a"
 EPOCH = 40
 SCENE_SIZE = 1024
 MIN_SCENE_SIZE = 64
@@ -281,6 +283,73 @@ def count_regions(mask, min_pixels=16):
 def load_demo_image(path, mode="RGB"):
     with Image.open(path) as image:
         return np.asarray(image.convert(mode))
+
+
+def load_multiclass_reference(path):
+    """Load a single-channel 8-bit manual reference mask with codes {0, 1, 2, 255}."""
+    with Image.open(path) as image:
+        if image.mode != "L":
+            raise ValueError(f"{path}: expected 8-bit grayscale ('L') mask, got {image.mode!r}.")
+        mask = np.asarray(image, dtype=np.uint8)
+    valid_codes = (0, 1, 2, 255)
+    if not np.isin(mask, valid_codes).all():
+        unexpected = sorted(int(v) for v in np.unique(mask) if int(v) not in valid_codes)
+        raise ValueError(f"{path}: unexpected reference mask codes {unexpected}.")
+    return mask
+
+
+def change_counts_with_ignore(prediction, label_mask, *, full_coverage=True):
+    """Score binary change prediction against a {0, 1, 2, 255} manual reference mask.
+
+    - Classes 1 (lost building) and 2 (new building) are unioned into binary change.
+    - Class 255 pixels are strictly excluded from TP, FP, FN and all metrics.
+    - When ``full_coverage`` is False, unlabeled 0 pixels are NOT treated as true negatives,
+      so ``fp`` is reported as ``None`` to prevent misleading precision/F1/IoU metrics.
+    """
+    pred = np.asarray(prediction, dtype=bool)
+    labels = np.asarray(label_mask, dtype=np.uint8)
+    if pred.shape != labels.shape or pred.ndim != 2:
+        raise ValueError(f"Prediction {pred.shape} and label mask {labels.shape} must match as 2D arrays.")
+    valid = labels != 255
+    lost = (labels == 1) & valid
+    added = (labels == 2) & valid
+    change = lost | added
+    eval_pred = pred & valid
+    tp = int((eval_pred & change).sum())
+    fn = int((~eval_pred & change).sum())
+    fp = int((eval_pred & (labels == 0)).sum()) if full_coverage else None
+    return {
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
+        "lost_hits": int((eval_pred & lost).sum()),
+        "lost_pixels": int(lost.sum()),
+        "new_hits": int((eval_pred & added).sum()),
+        "new_pixels": int(added.sum()),
+        "change_pixels": int(change.sum()),
+        "valid_pixels": int(valid.sum()),
+        "excluded_pixels": int((~valid).sum()),
+        "full_coverage": bool(full_coverage),
+    }
+
+
+def metrics_from_counts_with_ignore(counts):
+    """Compute binary change metrics from ``change_counts_with_ignore`` without turning undefined ratios into 0."""
+    def _ratio(num, den):
+        return (num / den) if (num is not None and den) else None
+
+    tp = counts["tp"]
+    fp = counts["fp"]
+    fn = counts["fn"]
+    full = bool(counts.get("full_coverage", fp is not None))
+    return {
+        "Precision": _ratio(tp, tp + fp) if full and fp is not None else None,
+        "Recall": _ratio(tp, tp + fn),
+        "F1": _ratio(2 * tp, 2 * tp + fp + fn) if full and fp is not None else None,
+        "IoU": _ratio(tp, tp + fp + fn) if full and fp is not None else None,
+        "lost_recall": _ratio(counts["lost_hits"], counts["lost_pixels"]),
+        "new_recall": _ratio(counts["new_hits"], counts["new_pixels"]),
+    }
 
 
 def check_validation_scenes(model, metadata, load_seconds):
