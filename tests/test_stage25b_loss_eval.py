@@ -1,0 +1,188 @@
+"""Tests for Stage 2.5B loss-eval dataset rules, safe checkpoint load, and staging."""
+
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest import mock
+
+import numpy as np
+from PIL import Image
+from rasterio.crs import CRS
+from rasterio.warp import transform_bounds
+
+import prepare_custom_scenes as pcs
+import stage25b_loss_eval as s25b
+
+
+def _sample_scene(
+    sid="sample_ohio_loss",
+    state="Ohio",
+    crs="EPSG:26917",
+    utm_bbox=None,
+    shift_px=0.45,
+    reviewed=False,
+):
+    utm_bbox = utm_bbox or [330000.0, 4425000.0, 330432.0, 4425432.0]
+    wgs = [
+        round(v, 6)
+        for v in transform_bounds(CRS.from_string(crs), CRS.from_epsg(4326), *utm_bbox)
+    ]
+    return {
+        "id": sid,
+        "city": "Columbus",
+        "state": state,
+        "country": "USA",
+        "group": "columbus_test_group",
+        "scenario_bucket": "small_loss",
+        "evidence_type": "missing_structures_observed",
+        "source": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+        "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+        "bbox": wgs,
+        "utm_bbox": utm_bbox,
+        "crs": crs,
+        "t1_date": "2019-07-10",
+        "t2_date": "2023-07-15",
+        "t1_stac_item_id": "oh_t1",
+        "t2_stac_item_id": "oh_t2",
+        "t1_asset_url": "https://example.invalid/t1.tif",
+        "t2_asset_url": "https://example.invalid/t2.tif",
+        "native_resolution_m": 0.6,
+        "target_resolution_m": 0.6,
+        "width": 720,
+        "height": 720,
+        "alignment": {
+            "method": "WarpedVRT bilinear + FFT gradient phase correlation",
+            "measured_shift_px": {"dy": 0.3, "dx": 0.34, "euclidean_px": shift_px},
+        },
+        "reviewer": "pending_human_review",
+        "reviewed": reviewed,
+        "files": {
+            "t1": {"path": f"runs/stage25/labels/{sid}/t1.png", "sha256": "a" * 64},
+            "t2": {"path": f"runs/stage25/labels/{sid}/t2.png", "sha256": "b" * 64},
+            "metadata": {"path": f"runs/stage25/labels/{sid}/metadata.json"},
+        },
+    }
+
+
+class Stage25BLossEvalTests(unittest.TestCase):
+    def test_validate_manifest_enforces_independence_alignment_and_unreviewed_state(self):
+        custom_manifest = pcs.load_custom_scene_catalog()
+        good = {"schema_version": 1, "scenes": [_sample_scene()]}
+        self.assertEqual(s25b.validate_loss_eval_manifest(good, custom_manifest), [])
+
+        # Rejects Texas (LEVIR-CD geographic exclusion)
+        tx = {"schema_version": 1, "scenes": [_sample_scene(sid="tx_scene", state="Texas")]}
+        tx_errs = s25b.validate_loss_eval_manifest(tx, custom_manifest)
+        self.assertTrue(any("Texas" in e for e in tx_errs), tx_errs)
+
+        # Rejects alignment > 1.2 px
+        bad_align = {"schema_version": 1, "scenes": [_sample_scene(shift_px=1.35)]}
+        align_errs = s25b.validate_loss_eval_manifest(bad_align, custom_manifest)
+        self.assertTrue(any("alignment" in e for e in align_errs), align_errs)
+
+        # Rejects premature reviewed=True
+        premature = {"schema_version": 1, "scenes": [_sample_scene(reviewed=True)]}
+        rev_errs = s25b.validate_loss_eval_manifest(premature, custom_manifest)
+        self.assertTrue(any("reviewed" in e for e in rev_errs), rev_errs)
+
+        # Rejects overlap with existing custom_scenes.json
+        existing_scene = custom_manifest["scenes"][0]
+        overlap_scene = _sample_scene(
+            sid="overlaps_irvine",
+            state="California",
+            crs=existing_scene["crs"],
+            utm_bbox=existing_scene["utm_bbox"],
+        )
+        ov_errs = s25b.validate_loss_eval_manifest({"scenes": [overlap_scene]}, custom_manifest)
+        self.assertTrue(any("overlaps existing custom scene" in e for e in ov_errs), ov_errs)
+
+    def test_fft_gradient_shift_recovers_known_translation(self):
+        rng = np.random.default_rng(7)
+        base = np.zeros((128, 128, 3), dtype=np.uint8)
+        for _ in range(25):
+            y0 = int(rng.integers(12, 100))
+            x0 = int(rng.integers(12, 100))
+            val = rng.integers(80, 240, size=3, dtype=np.uint8)
+            base[y0 : y0 + 14, x0 : x0 + 18] = val
+        shifted = np.roll(np.roll(base, 1, axis=0), -2, axis=1)
+        dy, dx, dist = s25b.fft_gradient_shift(base, shifted)
+        self.assertAlmostEqual(dy, -1.0, delta=0.25)
+        self.assertAlmostEqual(dx, 2.0, delta=0.25)
+        self.assertAlmostEqual(dist, np.hypot(1.0, 2.0), delta=0.25)
+
+    def test_summarize_label_mask_validates_codes_and_uncertain_ratio(self):
+        mask = np.zeros((10, 10), dtype=np.uint8)
+        mask[0:2, 0:5] = 1
+        mask[2:4, 0:5] = 2
+        mask[9, :] = 255
+        summary = s25b.summarize_label_mask(mask)
+        self.assertEqual(summary["total_pixels"], 100)
+        self.assertEqual(summary["evaluable_pixels"], 90)
+        self.assertEqual(summary["class_pixels"], {"0": 70, "1": 10, "2": 10, "255": 10})
+        self.assertAlmostEqual(summary["uncertain_ratio"], 0.10, places=6)
+
+        bad = np.array([[0, 3]], dtype=np.uint8)
+        with self.assertRaisesRegex(ValueError, "Unexpected mask codes"):
+            s25b.summarize_label_mask(bad)
+
+    def test_prepare_preserves_existing_valid_files_on_hash_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            labels_root = tmp_path / "labels"
+            sid = "safe_scene"
+            good_t1 = np.full((64, 64, 3), 60, dtype=np.uint8)
+            good_t2 = np.full((64, 64, 3), 180, dtype=np.uint8)
+            bad_t2 = np.full((64, 64, 3), 15, dtype=np.uint8)
+            scene_dir = labels_root / sid
+            scene_dir.mkdir(parents=True)
+            t1_path = scene_dir / "t1.png"
+            t2_path = scene_dir / "t2.png"
+            meta_path = scene_dir / "metadata.json"
+            Image.fromarray(good_t1, mode="RGB").save(t1_path, format="PNG", compress_level=6)
+            Image.fromarray(good_t2, mode="RGB").save(t2_path, format="PNG", compress_level=6)
+            t1_sha = pcs.sha256_file(t1_path)
+            t2_sha = pcs.sha256_file(t2_path)
+            meta_path.write_text('{"reviewed": false}\n', encoding="utf-8")
+
+            scene = _sample_scene(sid=sid, utm_bbox=[330000.0, 4425000.0, 330038.4, 4425038.4])
+            scene["width"] = 64
+            scene["height"] = 64
+            scene["files"]["t1"]["sha256"] = t1_sha
+            scene["files"]["t2"]["sha256"] = t2_sha
+            manifest_path = tmp_path / "manifest.json"
+            manifest_path.write_text(json.dumps({"scenes": [scene]}), encoding="utf-8")
+
+            orig_t1 = t1_path.read_bytes()
+            orig_t2 = t2_path.read_bytes()
+            with (
+                mock.patch.object(pcs, "_fetch_naip_sas_token", return_value="sig=fake"),
+                mock.patch.object(
+                    pcs,
+                    "_read_aligned_cog_rgb",
+                    side_effect=[(good_t1, {"is_tiled": True}), (bad_t2, {"is_tiled": True})],
+                ),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "t2.png SHA-256 mismatch"):
+                    s25b.prepare_loss_eval_scenes(
+                        manifest_path=manifest_path,
+                        labels_root=labels_root,
+                        force=True,
+                    )
+
+            self.assertEqual(t1_path.read_bytes(), orig_t1)
+            self.assertEqual(t2_path.read_bytes(), orig_t2)
+            self.assertEqual(meta_path.read_text(encoding="utf-8"), '{"reviewed": false}\n')
+            self.assertEqual([p.name for p in scene_dir.iterdir() if ".tmp." in p.name], [])
+
+    def test_stage25_primary_checkpoint_safe_load_if_present(self):
+        if not s25b.STAGE25_PRIMARY_CHECKPOINT.is_file():
+            self.skipTest("Local artifacts/tinycd/epoch_40-485be246.pt not installed")
+        info = s25b.verify_primary_checkpoint_safe()
+        self.assertEqual(info["epoch"], 40)
+        self.assertEqual(info["sha256"], s25b.STAGE25_PRIMARY_SHA256)
+        self.assertGreater(info["param_count"], 200000)
+
+
+if __name__ == "__main__":
+    unittest.main()

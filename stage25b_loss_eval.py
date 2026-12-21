@@ -1,0 +1,454 @@
+"""Reusable preparation, geographic independence, and verification tools for Stage 2.5B.
+
+Reuses ``prepare_custom_scenes.py`` for COG reading/staging/hashing and stays strictly
+compatible with ``tinycd_loss_masks.py`` metadata and mask conventions. Never runs
+change-detection inference and never creates ``freeze.json``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import sys
+from tempfile import NamedTemporaryFile
+
+import certifi
+import numpy as np
+from PIL import Image, ImageDraw
+from rasterio.crs import CRS
+from rasterio.warp import transform_bounds
+import torch
+
+import prepare_custom_scenes as pcs
+import tinycd_demo as td
+
+
+REPO_ROOT = Path(__file__).resolve().parent
+DEFAULT_EVAL_MANIFEST = REPO_ROOT / "stage25b_loss_eval.json"
+DEFAULT_LABELS_ROOT = REPO_ROOT / "runs" / "stage25" / "labels"
+
+STAGE25_PRIMARY_CHECKPOINT = td.ARTIFACTS / "epoch_40-485be246.pt"
+STAGE25_PRIMARY_SHA256 = "d449e610c97c9d222f63e5b4b7f7169f2b35d61eec46b6360d13415080622a5b"
+STAGE25_PRIMARY_EPOCH = 40
+
+MAX_ALIGNMENT_SHIFT_PX = 1.2
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+ALLOWED_SCENARIO_BUCKETS = frozenset({
+    "small_loss",
+    "medium_loss",
+    "large_loss",
+    "mixed_change",
+})
+ALLOWED_EVIDENCE_TYPES = frozenset({
+    "verified_demolition",
+    "missing_structures_observed",
+    "mixed_verified_demolition_and_new",
+    "mixed_missing_and_new_observed",
+})
+EXCLUDED_STATES = frozenset({"tx", "texas"})
+# Conservative outer envelope of Texas to block any LEVIR-CD geographic overlap using metadata only.
+TEXAS_BBOX_WGS84 = (-106.65, 25.83, -93.50, 36.51)
+
+TINYCD_LOSS_MASKS_REQUIRED_KEYS = (
+    "source",
+    "license",
+    "bbox",
+    "t1_date",
+    "t2_date",
+    "alignment",
+    "reviewer",
+    "group",
+)
+VALID_MASK_CODES = (0, 1, 2, 255)
+
+
+def bboxes_overlap(box_a: list[float] | tuple[float, ...], box_b: list[float] | tuple[float, ...]) -> bool:
+    """Return True if two [west, south, east, north] boxes have positive intersection area."""
+    ax0, ay0, ax1, ay1 = (float(v) for v in box_a)
+    bx0, by0, bx1, by1 = (float(v) for v in box_b)
+    return (ax0 < bx1) and (bx0 < ax1) and (ay0 < by1) and (by0 < ay1)
+
+
+def verify_primary_checkpoint_safe(checkpoint: Path | None = None) -> dict:
+    """Verify SHA-256, epoch 40, and strict TinyCD architecture load without running inference."""
+    path = Path(checkpoint) if checkpoint is not None else STAGE25_PRIMARY_CHECKPOINT
+    with path.open("rb") as stream:
+        digest = td.verify_sha256(stream, path, STAGE25_PRIMARY_SHA256)
+        stream.seek(0)
+        saved = torch.load(stream, map_location="cpu", weights_only=True)
+    if saved.get("epoch") != STAGE25_PRIMARY_EPOCH:
+        raise ValueError(f"{path}: expected epoch {STAGE25_PRIMARY_EPOCH}, got {saved.get('epoch')}")
+    model = td.model_class()(
+        bkbn_name="efficientnet_b4",
+        pretrained=False,
+        output_layer_bkbn="3",
+        freeze_backbone=False,
+    )
+    model.load_state_dict(saved["model"], strict=True)
+    model.to(device="cpu", dtype=torch.float32).eval()
+    return {
+        "path": str(path),
+        "epoch": STAGE25_PRIMARY_EPOCH,
+        "sha256": digest,
+        "param_count": int(sum(p.numel() for p in model.parameters())),
+    }
+
+
+def fft_gradient_shift(img1: np.ndarray, img2: np.ndarray) -> tuple[float, float, float]:
+    """Estimate sub-pixel (dy, dx, euclidean_px) shift using Hanning-windowed gradient FFT."""
+    if img1.shape != img2.shape or img1.ndim != 3:
+        raise ValueError(f"Expected matching RGB arrays, got {img1.shape} and {img2.shape}")
+    g1 = img1.astype(np.float64).mean(axis=2)
+    g2 = img2.astype(np.float64).mean(axis=2)
+    gy1, gx1 = np.gradient(g1)
+    gy2, gx2 = np.gradient(g2)
+    m1 = np.hypot(gx1, gy1)
+    m2 = np.hypot(gx2, gy2)
+    h, w = m1.shape
+    win = np.outer(np.hanning(h), np.hanning(w))
+    f1 = np.fft.fft2((m1 - m1.mean()) * win)
+    f2 = np.fft.fft2((m2 - m2.mean()) * win)
+    cross = f1 * np.conj(f2)
+    cross /= np.abs(cross) + 1e-12
+    corr = np.fft.ifft2(cross).real
+    py, px = (int(v) for v in np.unravel_index(np.argmax(corr), corr.shape))
+
+    def _subpix(arr: np.ndarray, idx: int, size: int) -> float:
+        prev_v = arr[(idx - 1) % size]
+        curr_v = arr[idx]
+        next_v = arr[(idx + 1) % size]
+        denom = prev_v - 2.0 * curr_v + next_v
+        offset = 0.5 * (prev_v - next_v) / denom if abs(denom) > 1e-12 else 0.0
+        val = idx + offset
+        if val > size / 2.0:
+            val -= size
+        return float(val)
+
+    dy = _subpix(corr[:, px], py, h)
+    dx = _subpix(corr[py, :], px, w)
+    return dy, dx, float(np.hypot(dy, dx))
+
+
+def summarize_label_mask(label: np.ndarray) -> dict:
+    """Validate an 8-bit (0/1/2/255) label mask and summarize pixel counts and uncertain ratio."""
+    if not isinstance(label, np.ndarray) or label.ndim != 2 or label.dtype != np.uint8:
+        raise ValueError("Expected 2D uint8 grayscale label mask")
+    if not np.isin(label, VALID_MASK_CODES).all():
+        unexpected = sorted(int(v) for v in np.unique(label) if int(v) not in VALID_MASK_CODES)
+        raise ValueError(f"Unexpected mask codes: {unexpected}")
+    total = int(label.size)
+    counts = {str(code): int((label == code).sum()) for code in VALID_MASK_CODES}
+    evaluable = total - counts["255"]
+    if evaluable <= 0:
+        raise ValueError("Mask contains zero evaluable pixels")
+    return {
+        "total_pixels": total,
+        "evaluable_pixels": evaluable,
+        "class_pixels": counts,
+        "uncertain_ratio": counts["255"] / total,
+    }
+
+
+def validate_loss_eval_manifest(
+    manifest: dict,
+    existing_custom_manifest: dict | None = None,
+    require_hashes: bool = True,
+) -> list[str]:
+    """Validate Stage 2.5B manifest rules; return list of error strings (empty when valid)."""
+    errors: list[str] = []
+    scenes = manifest.get("scenes")
+    if not isinstance(scenes, list) or not scenes:
+        return ["Manifest must define a non-empty 'scenes' list"]
+
+    custom_scenes = (existing_custom_manifest or {}).get("scenes", [])
+    custom_ids = {s["id"] for s in custom_scenes}
+    custom_boxes = [(s["id"], s["wgs84_bbox"]) for s in custom_scenes if "wgs84_bbox" in s]
+
+    seen_ids: set[str] = set()
+    accepted_boxes: list[tuple[str, str, list[float]]] = []
+
+    for scene in scenes:
+        sid = str(scene.get("id", "")).strip()
+        if not sid:
+            errors.append("Scene missing non-empty 'id'")
+            continue
+        if sid in seen_ids:
+            errors.append(f"{sid}: duplicate scene id")
+        seen_ids.add(sid)
+        if sid in custom_ids:
+            errors.append(f"{sid}: overlaps existing custom_scenes.json id")
+
+        for key in TINYCD_LOSS_MASKS_REQUIRED_KEYS:
+            if not scene.get(key):
+                errors.append(f"{sid}: missing required tinycd_loss_masks field '{key}'")
+
+        if scene.get("reviewed") is not False:
+            errors.append(f"{sid}: reviewed must remain False until human inspection is completed")
+
+        state = str(scene.get("state", "")).strip().lower()
+        if state in EXCLUDED_STATES:
+            errors.append(f"{sid}: Texas is excluded to guarantee LEVIR-CD independence")
+
+        scenario = scene.get("scenario_bucket")
+        if scenario not in ALLOWED_SCENARIO_BUCKETS:
+            errors.append(f"{sid}: invalid scenario_bucket '{scenario}'")
+
+        evidence_type = scene.get("evidence_type")
+        if evidence_type not in ALLOWED_EVIDENCE_TYPES:
+            errors.append(f"{sid}: invalid evidence_type '{evidence_type}'")
+
+        t1_date = str(scene.get("t1_date", ""))
+        t2_date = str(scene.get("t2_date", ""))
+        if not DATE_RE.match(t1_date) or not DATE_RE.match(t2_date) or t1_date >= t2_date:
+            errors.append(f"{sid}: invalid chronology ({t1_date} -> {t2_date})")
+
+        bbox = scene.get("bbox")
+        utm_bbox = scene.get("utm_bbox")
+        crs = scene.get("crs")
+        if isinstance(bbox, list) and len(bbox) == 4:
+            if bboxes_overlap(bbox, TEXAS_BBOX_WGS84):
+                errors.append(f"{sid}: WGS84 bbox intersects excluded Texas envelope")
+            for cid, cbox in custom_boxes:
+                if bboxes_overlap(bbox, cbox):
+                    errors.append(f"{sid}: WGS84 bbox overlaps existing custom scene '{cid}'")
+            for prev_id, prev_group, prev_box in accepted_boxes:
+                if bboxes_overlap(bbox, prev_box):
+                    errors.append(f"{sid}: WGS84 bbox overlaps sibling scene '{prev_id}' (group={prev_group})")
+            accepted_boxes.append((sid, str(scene.get("group", "")), bbox))
+        else:
+            errors.append(f"{sid}: bbox must be [west, south, east, north]")
+
+        if isinstance(utm_bbox, list) and len(utm_bbox) == 4 and crs:
+            width = int(scene.get("width", 0))
+            height = int(scene.get("height", 0))
+            res = float(scene.get("target_resolution_m", 0.0))
+            minx, miny, maxx, maxy = (float(v) for v in utm_bbox)
+            if res <= 0 or round((maxx - minx) / res) != width or round((maxy - miny) / res) != height:
+                errors.append(f"{sid}: utm_bbox does not match {width}x{height} @ {res} m/px")
+            expected_wgs = [
+                round(v, 6)
+                for v in transform_bounds(CRS.from_string(crs), CRS.from_epsg(4326), minx, miny, maxx, maxy)
+            ]
+            if isinstance(bbox, list) and len(bbox) == 4:
+                max_diff = max(abs(float(a) - float(b)) for a, b in zip(bbox, expected_wgs, strict=True))
+                if max_diff > 1e-5:
+                    errors.append(f"{sid}: bbox {bbox} differs from transform_bounds {expected_wgs}")
+
+        alignment = scene.get("alignment")
+        shift = None
+        if isinstance(alignment, dict):
+            shift = alignment.get("measured_shift_px", {}).get("euclidean_px")
+        if shift is None or float(shift) > MAX_ALIGNMENT_SHIFT_PX:
+            errors.append(
+                f"{sid}: alignment euclidean_px ({shift}) missing or exceeds {MAX_ALIGNMENT_SHIFT_PX} px"
+            )
+
+        if require_hashes:
+            files = scene.get("files", {})
+            for key in ("t1", "t2"):
+                sha = str(files.get(key, {}).get("sha256", ""))
+                if not SHA256_RE.match(sha):
+                    errors.append(f"{sid}: missing or invalid sha256 for {key}")
+
+    return errors
+
+
+def build_scene_metadata(scene: dict, t1_sha: str, t2_sha: str, src_info: dict | None = None) -> dict:
+    """Build tinycd_loss_masks-compatible metadata.json record for runs/stage25/labels/<id>/."""
+    record = json.loads(json.dumps(scene))
+    record["reviewed"] = False
+    record.setdefault("files", {}).setdefault("t1", {})["sha256"] = t1_sha
+    record.setdefault("files", {}).setdefault("t2", {})["sha256"] = t2_sha
+    if src_info is not None:
+        record["source_raster_verification"] = src_info
+    return record
+
+
+def write_preview_images(
+    t1_arr: np.ndarray,
+    t2_arr: np.ndarray,
+    out_dir: Path,
+    t1_label: str,
+    t2_label: str,
+    cell: int = 40,
+) -> tuple[Path, Path]:
+    """Write side-by-side before/after and 40 px checkerboard inspection PNGs."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    h, w = t1_arr.shape[:2]
+    pad = 12
+    header = 34
+    pair_img = Image.new("RGB", (w * 2 + pad * 3, h + header + pad), (24, 27, 32))
+    pair_img.paste(Image.fromarray(t1_arr, mode="RGB"), (pad, header))
+    pair_img.paste(Image.fromarray(t2_arr, mode="RGB"), (w + pad * 2, header))
+    draw = ImageDraw.Draw(pair_img)
+    draw.text((pad, 10), t1_label, fill=(243, 245, 248))
+    draw.text((w + pad * 2, 10), t2_label, fill=(243, 245, 248))
+    pair_path = out_dir / "pair.png"
+    pair_img.save(pair_path, format="PNG", compress_level=6)
+
+    yy, xx = np.indices((h, w))
+    mask = (((yy // cell) + (xx // cell)) % 2) == 0
+    checker = np.where(mask[..., None], t1_arr, t2_arr).astype(np.uint8)
+    checker_path = out_dir / "checker.png"
+    Image.fromarray(checker, mode="RGB").save(checker_path, format="PNG", compress_level=6)
+    return pair_path, checker_path
+
+
+def _stage_json(record: dict, target_path: Path) -> Path:
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path: Path | None = None
+    try:
+        with NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=target_path.parent,
+            prefix=f"{target_path.stem}.",
+            suffix=".tmp.json",
+            delete=False,
+        ) as handle:
+            tmp_path = Path(handle.name)
+            handle.write(json.dumps(record, indent=2, ensure_ascii=False) + "\n")
+        return tmp_path
+    except Exception:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def prepare_loss_eval_scenes(
+    manifest_path: Path = DEFAULT_EVAL_MANIFEST,
+    labels_root: Path = DEFAULT_LABELS_ROOT,
+    scene_ids: list[str] | None = None,
+    force: bool = False,
+    check_only: bool = False,
+    preview_root: Path | None = None,
+) -> dict[str, dict]:
+    """Download/stage/verify Stage 2.5B scenes under runs/stage25/labels/<id>/."""
+    manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    scenes = manifest["scenes"]
+    if scene_ids:
+        wanted = set(scene_ids)
+        scenes = [s for s in scenes if s["id"] in wanted]
+        missing = wanted - {s["id"] for s in scenes}
+        if missing:
+            raise ValueError(f"Unknown scene id(s): {sorted(missing)}")
+
+    results: dict[str, dict] = {}
+    sas_token: str | None = None
+
+    for scene in scenes:
+        sid = scene["id"]
+        scene_dir = Path(labels_root) / sid
+        t1_path = scene_dir / "t1.png"
+        t2_path = scene_dir / "t2.png"
+        meta_path = scene_dir / "metadata.json"
+
+        ready, reason = pcs.is_scene_ready(scene, output_root=labels_root, verify_hash=True)
+        if ready and not force:
+            results[sid] = {
+                "status": "skipped_verified",
+                "t1_sha256": pcs.sha256_file(t1_path),
+                "t2_sha256": pcs.sha256_file(t2_path),
+            }
+            print(f"[SKIP] {sid}: already verified (SHA-256 match, no network call)")
+            continue
+
+        if check_only:
+            results[sid] = {"status": "failed_check", "reason": reason}
+            print(f"[FAIL] {sid}: {reason}")
+            continue
+
+        if sas_token is None:
+            sas_token = pcs._fetch_naip_sas_token()
+
+        t1_arr, t1_info = pcs._read_aligned_cog_rgb(
+            asset_url=scene["t1_asset_url"],
+            sas_token=sas_token,
+            crs_code=scene["crs"],
+            utm_bbox=scene["utm_bbox"],
+            width=int(scene["width"]),
+            height=int(scene["height"]),
+            resolution=float(scene["target_resolution_m"]),
+        )
+        t2_arr, t2_info = pcs._read_aligned_cog_rgb(
+            asset_url=scene["t2_asset_url"],
+            sas_token=sas_token,
+            crs_code=scene["crs"],
+            utm_bbox=scene["utm_bbox"],
+            width=int(scene["width"]),
+            height=int(scene["height"]),
+            resolution=float(scene["target_resolution_m"]),
+        )
+
+        t1_tmp: Path | None = None
+        t2_tmp: Path | None = None
+        meta_tmp: Path | None = None
+        try:
+            t1_tmp, t1_sha = pcs._stage_deterministic_png(t1_arr, t1_path)
+            t2_tmp, t2_sha = pcs._stage_deterministic_png(t2_arr, t2_path)
+            expected_t1 = str(scene.get("files", {}).get("t1", {}).get("sha256", "")).lower()
+            expected_t2 = str(scene.get("files", {}).get("t2", {}).get("sha256", "")).lower()
+            if expected_t1 and t1_sha != expected_t1:
+                raise RuntimeError(f"{sid} t1.png SHA-256 mismatch: {t1_sha} != {expected_t1}")
+            if expected_t2 and t2_sha != expected_t2:
+                raise RuntimeError(f"{sid} t2.png SHA-256 mismatch: {t2_sha} != {expected_t2}")
+
+            meta_record = build_scene_metadata(
+                scene, t1_sha=t1_sha, t2_sha=t2_sha, src_info={"t1": t1_info, "t2": t2_info}
+            )
+            meta_tmp = _stage_json(meta_record, meta_path)
+            t1_tmp.replace(t1_path)
+            t1_tmp = None
+            t2_tmp.replace(t2_path)
+            t2_tmp = None
+            meta_tmp.replace(meta_path)
+            meta_tmp = None
+        finally:
+            for leftover in (t1_tmp, t2_tmp, meta_tmp):
+                if leftover is not None:
+                    leftover.unlink(missing_ok=True)
+
+        if preview_root is not None:
+            write_preview_images(
+                t1_arr,
+                t2_arr,
+                Path(preview_root) / sid,
+                f"{sid} T1 ({scene['t1_date']})",
+                f"{sid} T2 ({scene['t2_date']})",
+            )
+
+        results[sid] = {"status": "prepared", "t1_sha256": t1_sha, "t2_sha256": t2_sha}
+        print(f"[PREP] {sid}: verified and staged under {scene_dir}")
+
+    return results
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, default=DEFAULT_EVAL_MANIFEST)
+    parser.add_argument("--labels-root", type=Path, default=DEFAULT_LABELS_ROOT)
+    parser.add_argument("--preview-root", type=Path, default=None)
+    parser.add_argument("--scene", action="append", dest="scenes")
+    parser.add_argument("--force", action="store_true")
+    parser.add_argument("--check-only", action="store_true")
+    args = parser.parse_args(argv)
+    os.environ.setdefault("CURL_CA_BUNDLE", certifi.where())
+    results = prepare_loss_eval_scenes(
+        manifest_path=args.manifest,
+        labels_root=args.labels_root,
+        scene_ids=args.scenes,
+        force=args.force,
+        check_only=args.check_only,
+        preview_root=args.preview_root,
+    )
+    failed = [sid for sid, info in results.items() if info["status"] == "failed_check"]
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
