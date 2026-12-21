@@ -1,0 +1,757 @@
+{
+  "schema_version": 1,
+  "stage": "2.5B-1",
+  "labels_root": "runs/stage25/labels",
+  "protocol_doc": "docs/stage25b_loss_eval_protocol.md",
+  "candidate_log_doc": "docs/stage25b_candidate_log.md",
+  "source_license_summary": "USDA Farm Service Agency NAIP imagery is a U.S. Federal Government work in the Public Domain (attribution requested).",
+  "scenes": [
+    {
+      "id": "chicago_roseland_lasalle_loss",
+      "display_name_tr": "Chicago, Illinois (Roseland - S La Salle St)",
+      "city": "Chicago",
+      "state": "Illinois",
+      "country": "USA",
+      "group": "chicago_roseland",
+      "scenario_bucket": "small_loss",
+      "evidence_type": "missing_structures_observed",
+      "short_note_tr": "İkinci tarihte görünmeyen yapılar (5 konut)",
+      "source": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+      "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
+      "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+      "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+      "t1_date": "2019-08-02",
+      "t2_date": "2023-07-10",
+      "t1_stac_item_id": "il_m_4108719_ne_16_060_20190802_20191221",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/il_m_4108719_ne_16_060_20190802_20191221",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/il/2019/il_60cm_2019/41087/m_4108719_ne_16_060_20190802.tif",
+      "t2_stac_item_id": "il_m_4108719_ne_16_030_20230710_20240209",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/il_m_4108719_ne_16_030_20230710_20240209",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/il/2023/il_030cm_2023/41087/m_4108719_ne_16_030_20230710_20240209.tif",
+      "crs": "EPSG:26916",
+      "native_resolution_m": {
+        "t1": 0.6,
+        "t2": 0.3
+      },
+      "target_resolution_m": 0.6,
+      "resampling": "WarpedVRT bilinear onto identical 3.0 m-snapped UTM grid",
+      "width": 720,
+      "height": 720,
+      "utm_bbox": [
+        447759.0,
+        4617354.0,
+        448191.0,
+        4617786.0
+      ],
+      "bbox": [
+        -87.627953,
+        41.706261,
+        -87.622723,
+        41.71018
+      ],
+      "ground_extent_m": [
+        432.0,
+        432.0
+      ],
+      "alignment": {
+        "method": "Identical UTM 0.6 m/px grid via rasterio WarpedVRT (bilinear), audited with 40 px checkerboard and canonical Hanning-windowed FFT gradient phase correlation.",
+        "measured_shift_px": {
+          "region": "full_scene_canonical_fft",
+          "dy": 0.163,
+          "dx": -0.675,
+          "euclidean_px": 0.695,
+          "euclidean_m": 0.417
+        },
+        "visual_verification": "40 px checkerboard confirms seamless continuity across residential streets, sidewalks, roof ridges, and 103rd St crosswalk; zero clouds, haze, or added buildings."
+      },
+      "selection_rationale": "Selected model-blind as a dense residential-grid small-scale loss scene in Illinois (outside Texas/LEVIR-CD). Clear-sky summer NAIP pair 23 calendar days apart (2019-08-02 to 2023-07-10); all four quadrants align sub-pixel (0.61-0.77 px) while ~150+ surrounding residential structures and grid streets remain intact.",
+      "change_evidence": "Observational classification: five single-family residential structures clearly visible in T1 (10221, 10225, 10228, 10231 S La Salle St and 10211 S Perry Ave) are absent in T2 and replaced by grass lots. City of Chicago Building Permits open data (https://data.cityofchicago.org/resource/ydr8-5enu.json) records emergency wreck-and-remove permits in Dec 2020 and Oct 2022; observational wording is retained because permits alone do not prove demolition completion.",
+      "expected_lost_buildings": 5,
+      "expected_new_buildings": 0,
+      "labeling_status": "stage_25b1_imagery_selected_awaiting_approval",
+      "labeling_method": "pending_stage_25b2",
+      "labeler": "pending_stage_25b2",
+      "reviewer": "pending_human_review",
+      "reviewed": false,
+      "files": {
+        "t1": {
+          "path": "runs/stage25/labels/chicago_roseland_lasalle_loss/t1.png",
+          "sha256": "fb647ec4f4a12fa4e2978a19e5d84ebef3255cc7040c5e8601393e5ac5fd71cf"
+        },
+        "t2": {
+          "path": "runs/stage25/labels/chicago_roseland_lasalle_loss/t2.png",
+          "sha256": "7282d354d2be25c23799d6eeaf22ec5b4a8334d3a59c6912a55728b36b9c32c7"
+        },
+        "metadata": {
+          "path": "runs/stage25/labels/chicago_roseland_lasalle_loss/metadata.json"
+        }
+      }
+    },
+    {
+      "id": "kansas_city_north_blue_ridge_demolition",
+      "display_name_tr": "Kansas City, Missouri (North Blue Ridge)",
+      "city": "Kansas City",
+      "state": "Missouri",
+      "country": "USA",
+      "group": "kansas_city_north_blue_ridge",
+      "scenario_bucket": "small_loss",
+      "evidence_type": "verified_demolition",
+      "short_note_tr": "Doğrulanmış küçük ölçekli konut yıkımı (4-6 yapı)",
+      "source": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+      "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
+      "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+      "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+      "t1_date": "2016-06-22",
+      "t2_date": "2020-06-07",
+      "t1_stac_item_id": "mo_m_3909461_nw_15_h_20160622",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/mo_m_3909461_nw_15_h_20160622",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/mo/2016/mo_060cm_2016/39094/m_3909461_nw_15_h_20160622.tif",
+      "t2_stac_item_id": "mo_m_3909461_nw_15_060_20200607",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/mo_m_3909461_nw_15_060_20200607",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/mo/2020/mo_060cm_2020/39094/m_3909461_nw_15_060_20200607.tif",
+      "crs": "EPSG:26915",
+      "native_resolution_m": {
+        "t1": 0.6,
+        "t2": 0.6
+      },
+      "target_resolution_m": 0.6,
+      "resampling": "WarpedVRT bilinear onto identical 3.0 m-snapped UTM grid",
+      "width": 720,
+      "height": 720,
+      "utm_bbox": [
+        371703.0,
+        4329198.0,
+        372135.0,
+        4329630.0
+      ],
+      "bbox": [
+        -94.483821,
+        39.10249,
+        -94.478745,
+        39.106445
+      ],
+      "ground_extent_m": [
+        432.0,
+        432.0
+      ],
+      "alignment": {
+        "method": "Identical UTM 0.6 m/px grid via rasterio WarpedVRT (bilinear), audited with 40 px checkerboard and canonical Hanning-windowed FFT gradient phase correlation.",
+        "measured_shift_px": {
+          "region": "full_scene_canonical_fft",
+          "dy": -0.252,
+          "dx": 0.475,
+          "euclidean_px": 0.538,
+          "euclidean_m": 0.323
+        },
+        "visual_verification": "40 px checkerboard shows near-zero seam across streets, basketball court, walking trail, and roofs (0.54 px global canonical FFT, 0.06-0.89 px intact residential areas). Two shaded lots flagged for 255 masking in Stage 2.5B-2."
+      },
+      "selection_rationale": "Selected model-blind as a tight sub-pixel small-scale residential demolition scene in Missouri (15 calendar days apart, 2016-06-22 to 2020-06-07, both native 0.6 m/px). ~90+ surrounding homes, neighborhood streets, and southern park remain intact with zero highway repaving.",
+      "change_evidence": "City of Kansas City official Demolished Dangerous Buildings ledger (https://data.kcmo.org/resource/u8q5-qug6.json, status='C') records completed demolitions between 2016-12-30 and 2019-09-25 for 490 Booth Ave, 8600/8606/8609 Thompson Ave (4 open-sky footprints), plus 8621 Smart Ave and 503 Blue Ridge Blvd (2 partially tree-shaded footprints requiring class 255 for canopy occlusion).",
+      "expected_lost_buildings": 4,
+      "expected_new_buildings": 0,
+      "labeling_status": "stage_25b1_imagery_selected_awaiting_approval",
+      "labeling_method": "pending_stage_25b2",
+      "labeler": "pending_stage_25b2",
+      "reviewer": "pending_human_review",
+      "reviewed": false,
+      "files": {
+        "t1": {
+          "path": "runs/stage25/labels/kansas_city_north_blue_ridge_demolition/t1.png",
+          "sha256": "e7cd4fabd709c84cb8150fefc66d86e20ed2309d6eb7701649db470f2e6d82aa"
+        },
+        "t2": {
+          "path": "runs/stage25/labels/kansas_city_north_blue_ridge_demolition/t2.png",
+          "sha256": "ce5c4f23b74fdaa7b49e616585e2f0bb6e5ce6f19cc0d83716827ad20840b1c4"
+        },
+        "metadata": {
+          "path": "runs/stage25/labels/kansas_city_north_blue_ridge_demolition/metadata.json"
+        }
+      }
+    },
+    {
+      "id": "cincinnati_walnut_hills_lincoln_loss",
+      "display_name_tr": "Cincinnati, Ohio (Walnut Hills - Lincoln Ave)",
+      "city": "Cincinnati",
+      "state": "Ohio",
+      "country": "USA",
+      "group": "cincinnati_walnut_hills",
+      "scenario_bucket": "small_loss",
+      "evidence_type": "missing_structures_observed",
+      "short_note_tr": "İkinci tarihte görünmeyen yapılar (5 konut)",
+      "source": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+      "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
+      "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+      "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+      "t1_date": "2019-08-29",
+      "t2_date": "2021-09-10",
+      "t1_stac_item_id": "oh_m_3908453_sw_16_060_20190829_20200107",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/oh_m_3908453_sw_16_060_20190829_20200107",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/oh/2019/oh_60cm_2019/39084/m_3908453_sw_16_060_20190829.tif",
+      "t2_stac_item_id": "oh_m_3908453_sw_16_060_20210910",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/oh_m_3908453_sw_16_060_20210910",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/oh/2021/oh_060cm_2021/39084/m_3908453_sw_16_060_20210910.tif",
+      "crs": "EPSG:26916",
+      "native_resolution_m": {
+        "t1": 0.6,
+        "t2": 0.6
+      },
+      "target_resolution_m": 0.6,
+      "resampling": "WarpedVRT bilinear onto identical 3.0 m-snapped UTM grid",
+      "width": 720,
+      "height": 720,
+      "utm_bbox": [
+        717348.0,
+        4334121.0,
+        717780.0,
+        4334553.0
+      ],
+      "bbox": [
+        -84.485557,
+        39.129056,
+        -84.480425,
+        39.133053
+      ],
+      "ground_extent_m": [
+        432.0,
+        432.0
+      ],
+      "alignment": {
+        "method": "Identical UTM 0.6 m/px grid via rasterio WarpedVRT (bilinear), audited with 40 px checkerboard and canonical Hanning-windowed FFT gradient phase correlation.",
+        "measured_shift_px": {
+          "region": "full_scene_canonical_fft",
+          "dy": -1.02,
+          "dx": -0.621,
+          "euclidean_px": 1.194,
+          "euclidean_m": 0.717
+        },
+        "visual_verification": "3x checkerboard and red/cyan anaglyph confirm a uniform ~1 px offset with zero seamlines and crisp lighting (canonical global FFT 1.194 px, within 1.20 px cap). Two freshly repaved asphalt lots noted as non-building class 0."
+      },
+      "selection_rationale": "Selected model-blind as a native 0.6 m/px late-summer small-scale residential loss pair in Ohio (12 calendar days apart, 2019-08-29 to 2021-09-10). ~45+ surrounding homes, church, school, electrical substation, and ballfield remain intact.",
+      "change_evidence": "Observational classification: five interior residential structures visible in T1 (1216, 1222, 1223, 1224 Lincoln Ave and 1235 Chapel St) are absent in T2 and replaced by grass lots (plus two clipped lots at the extreme northern y=0-7 px border). City of Cincinnati Building Permits open data (https://data.cincinnati-oh.gov/resource/uhjb-xac9.json) lists 'Permit Finaled' entries in 2020-2021; observational wording is retained without an independent completion narrative.",
+      "expected_lost_buildings": 5,
+      "expected_new_buildings": 0,
+      "labeling_status": "stage_25b1_imagery_selected_awaiting_approval",
+      "labeling_method": "pending_stage_25b2",
+      "labeler": "pending_stage_25b2",
+      "reviewer": "pending_human_review",
+      "reviewed": false,
+      "files": {
+        "t1": {
+          "path": "runs/stage25/labels/cincinnati_walnut_hills_lincoln_loss/t1.png",
+          "sha256": "e24cfcbaceec2c9e0319b253067a76a11bee82e88c7b36d217e330ef5ebd2c85"
+        },
+        "t2": {
+          "path": "runs/stage25/labels/cincinnati_walnut_hills_lincoln_loss/t2.png",
+          "sha256": "a1ca849de79e1d3acb447d0a668d6b90f0fd0a64139f92caf9637d6bfdb4f39d"
+        },
+        "metadata": {
+          "path": "runs/stage25/labels/cincinnati_walnut_hills_lincoln_loss/metadata.json"
+        }
+      }
+    },
+    {
+      "id": "louisville_beecher_terrace_med_loss",
+      "display_name_tr": "Louisville, Kentucky (Beecher Terrace)",
+      "city": "Louisville",
+      "state": "Kentucky",
+      "country": "USA",
+      "group": "louisville_beecher_terrace",
+      "scenario_bucket": "medium_loss",
+      "evidence_type": "verified_demolition",
+      "short_note_tr": "Doğrulanmış orta ölçekli toplu konut yıkımı (9-10 yapı)",
+      "source": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+      "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
+      "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+      "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+      "t1_date": "2016-06-18",
+      "t2_date": "2020-06-12",
+      "t1_stac_item_id": "in_m_3808542_se_16_h_20160618",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/in_m_3808542_se_16_h_20160618",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/in/2016/in_060cm_2016/38085/m_3808542_se_16_h_20160618.tif",
+      "t2_stac_item_id": "ky_m_3808542_se_16_060_20200612",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ky_m_3808542_se_16_060_20200612",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/ky/2020/ky_060cm_2020/38085/m_3808542_se_16_060_20200612.tif",
+      "crs": "EPSG:26916",
+      "native_resolution_m": {
+        "t1": 0.6,
+        "t2": 0.6
+      },
+      "target_resolution_m": 0.6,
+      "resampling": "WarpedVRT bilinear onto identical 3.0 m-snapped UTM grid",
+      "width": 720,
+      "height": 720,
+      "utm_bbox": [
+        607281.0,
+        4234455.0,
+        607713.0,
+        4234887.0
+      ],
+      "bbox": [
+        -85.773903,
+        38.251666,
+        -85.768901,
+        38.255611
+      ],
+      "ground_extent_m": [
+        432.0,
+        432.0
+      ],
+      "alignment": {
+        "method": "Identical UTM 0.6 m/px grid via rasterio WarpedVRT (bilinear), audited with 40 px checkerboard and canonical Hanning-windowed FFT gradient phase correlation.",
+        "measured_shift_px": {
+          "region": "full_scene_canonical_fft",
+          "dy": -0.116,
+          "dx": -0.797,
+          "euclidean_px": 0.806,
+          "euclidean_m": 0.483
+        },
+        "visual_verification": "40 px checkerboard confirms sub-pixel continuity across every quadrant and perimeter strip (canonical global FFT 0.806 px, all intact quadrants/strips 0.35-0.98 px); zero added buildings."
+      },
+      "selection_rationale": "Selected model-blind as a benchmark-quality medium-scale residential demolition scene in Kentucky (6 calendar days apart, 2016-06-18 to 2020-06-12, both native 0.6 m/px). 9 two-story brick residential blocks (+1 small edge structure) are cleared to bare soil while ~25+ identical intact brick blocks, townhomes, park, and warehouses remain unchanged.",
+      "change_evidence": "Louisville Metro Housing Authority (LMHA) / HUD Choice Neighborhoods Vision Russell documentation confirms Beecher Terrace Phase II demolition along 11th-12th St completed in FY 2020 (https://visionrussell.org/housing/).",
+      "expected_lost_buildings": 9,
+      "expected_new_buildings": 0,
+      "labeling_status": "stage_25b1_imagery_selected_awaiting_approval",
+      "labeling_method": "pending_stage_25b2",
+      "labeler": "pending_stage_25b2",
+      "reviewer": "pending_human_review",
+      "reviewed": false,
+      "files": {
+        "t1": {
+          "path": "runs/stage25/labels/louisville_beecher_terrace_med_loss/t1.png",
+          "sha256": "8e37543f17d540960f9df3760ff95e9b88d6f6721de186ee53e89767f49244b4"
+        },
+        "t2": {
+          "path": "runs/stage25/labels/louisville_beecher_terrace_med_loss/t2.png",
+          "sha256": "116d152cc1608edee91d5e9353d0058cda591f3488277e5ba2fa9b1959cd9f36"
+        },
+        "metadata": {
+          "path": "runs/stage25/labels/louisville_beecher_terrace_med_loss/metadata.json"
+        }
+      }
+    },
+    {
+      "id": "atlanta_forest_cove_med_loss",
+      "display_name_tr": "Atlanta, Georgia (Forest Cove)",
+      "city": "Atlanta",
+      "state": "Georgia",
+      "country": "USA",
+      "group": "atlanta_thomasville_heights",
+      "scenario_bucket": "medium_loss",
+      "evidence_type": "verified_demolition",
+      "short_note_tr": "Doğrulanmış orta ölçekli apartman yıkımı (10 yapı)",
+      "source": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+      "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
+      "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+      "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+      "t1_date": "2023-10-08",
+      "t2_date": "2025-10-11",
+      "t1_stac_item_id": "ga_m_3308422_nw_16_060_20231008_20240103",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ga_m_3308422_nw_16_060_20231008_20240103",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/ga/2023/ga_060cm_2023/33084/m_3308422_nw_16_060_20231008_20240103.tif",
+      "t2_stac_item_id": "ga_m_3308422_nw_16_030_20251011",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ga_m_3308422_nw_16_030_20251011",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/ga/2025/ga_030cm_2025/33084/m_3308422_nw_16_030_20251011.tif",
+      "crs": "EPSG:26916",
+      "native_resolution_m": {
+        "t1": 0.6,
+        "t2": 0.3
+      },
+      "target_resolution_m": 0.6,
+      "resampling": "WarpedVRT bilinear onto identical 3.0 m-snapped UTM grid",
+      "width": 720,
+      "height": 720,
+      "utm_bbox": [
+        744567.0,
+        3732753.0,
+        744999.0,
+        3733185.0
+      ],
+      "bbox": [
+        -84.361076,
+        33.70651,
+        -84.3563,
+        33.710502
+      ],
+      "ground_extent_m": [
+        432.0,
+        432.0
+      ],
+      "alignment": {
+        "method": "Identical UTM 0.6 m/px grid via rasterio WarpedVRT (bilinear), audited with 40 px checkerboard and canonical Hanning-windowed FFT gradient phase correlation.",
+        "measured_shift_px": {
+          "region": "full_scene_canonical_fft",
+          "dy": 0.112,
+          "dx": -0.816,
+          "euclidean_px": 0.823,
+          "euclidean_m": 0.494
+        },
+        "visual_verification": "3x checkerboard and red/cyan anaglyph confirm <0.8 px ground alignment across Thomasville Blvd SE, crosswalks, church, pool, and intact neighborhoods (canonical global FFT 0.823 px); zero edge-clipped demolitions."
+      },
+      "selection_rationale": "Selected model-blind as a crisp medium-scale multi-unit apartment demolition scene in Georgia (3 calendar days apart, 2023-10-08 to 2025-10-11). 8 multi-unit apartment buildings + 2 detached accessory structures in the north courtyard are completely cleared to bare ground while ~40+ surrounding apartments, homes, church, and roads stay intact.",
+      "change_evidence": "City of Atlanta official announcement launching Forest Cove Apartments demolition on March 20, 2024 (https://www.atlantaga.gov/Home/Components/News/News/14418/672), with structural teardown completed in October 2024.",
+      "expected_lost_buildings": 10,
+      "expected_new_buildings": 0,
+      "labeling_status": "stage_25b1_imagery_selected_awaiting_approval",
+      "labeling_method": "pending_stage_25b2",
+      "labeler": "pending_stage_25b2",
+      "reviewer": "pending_human_review",
+      "reviewed": false,
+      "files": {
+        "t1": {
+          "path": "runs/stage25/labels/atlanta_forest_cove_med_loss/t1.png",
+          "sha256": "5ec7eb9fd31de0a06eb3a35fd0a6f86c727b4a9113be3761e3989f9537b7afd8"
+        },
+        "t2": {
+          "path": "runs/stage25/labels/atlanta_forest_cove_med_loss/t2.png",
+          "sha256": "36305b13544a6c5d7242d1ff3243b8a4c57609c79224e5ff37ba8e2006eaf0b7"
+        },
+        "metadata": {
+          "path": "runs/stage25/labels/atlanta_forest_cove_med_loss/metadata.json"
+        }
+      }
+    },
+    {
+      "id": "richmond_creighton_court_large_loss",
+      "display_name_tr": "Richmond, Virginia (Creighton Court)",
+      "city": "Richmond",
+      "state": "Virginia",
+      "country": "USA",
+      "group": "richmond_creighton_court",
+      "scenario_bucket": "large_loss",
+      "evidence_type": "verified_demolition",
+      "short_note_tr": "Doğrulanmış büyük ölçekli toplu konut yıkımı (~20 yapı)",
+      "source": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+      "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
+      "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+      "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+      "t1_date": "2021-09-10",
+      "t2_date": "2023-10-13",
+      "t1_stac_item_id": "va_m_3707729_se_18_060_20210910",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/va_m_3707729_se_18_060_20210910",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/va/2021/va_060cm_2021/37077/m_3707729_se_18_060_20210910.tif",
+      "t2_stac_item_id": "va_m_3707729_se_18_060_20231013_20240103",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/va_m_3707729_se_18_060_20231013_20240103",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/va/2023/va_060cm_2023/37077/m_3707729_se_18_060_20231013_20240103.tif",
+      "crs": "EPSG:26918",
+      "native_resolution_m": {
+        "t1": 0.6,
+        "t2": 0.6
+      },
+      "target_resolution_m": 0.6,
+      "resampling": "WarpedVRT bilinear onto identical 3.0 m-snapped UTM grid",
+      "width": 720,
+      "height": 720,
+      "utm_bbox": [
+        287988.0,
+        4157763.0,
+        288420.0,
+        4158195.0
+      ],
+      "bbox": [
+        -77.399899,
+        37.542502,
+        -77.394888,
+        37.546491
+      ],
+      "ground_extent_m": [
+        432.0,
+        432.0
+      ],
+      "alignment": {
+        "method": "Identical UTM 0.6 m/px grid via rasterio WarpedVRT (bilinear), audited with 40 px checkerboard and canonical Hanning-windowed FFT gradient phase correlation.",
+        "measured_shift_px": {
+          "region": "full_scene_canonical_fft",
+          "dy": 0.905,
+          "dx": 0.281,
+          "euclidean_px": 0.948,
+          "euclidean_m": 0.569
+        },
+        "visual_verification": "3x checkerboard confirms <1 px ground alignment across intact NW apartment ridges, cul-de-sac, I-64 lanes, and Nine Mile Rd (canonical global FFT 0.948 px, intact sub-regions 0.10-0.97 px); Creighton Rd repaving noted as class 0."
+      },
+      "selection_rationale": "Selected model-blind as a balanced large-scale demolition scene in Virginia (33 calendar days apart, 2021-09-10 to 2023-10-13, both native 0.6 m/px). ~20 two-story rectangular residential buildings are cleared to graded soil while ~28+ identical intact twin buildings right across the road remain unchanged.",
+      "change_evidence": "Richmond Redevelopment and Housing Authority (RRHA) official project record confirming Creighton Court Phase 1 demolition took place June-July 2022 prior to vertical construction (https://www.rrha.com/creighton-court/).",
+      "expected_lost_buildings": 20,
+      "expected_new_buildings": 0,
+      "labeling_status": "stage_25b1_imagery_selected_awaiting_approval",
+      "labeling_method": "pending_stage_25b2",
+      "labeler": "pending_stage_25b2",
+      "reviewer": "pending_human_review",
+      "reviewed": false,
+      "files": {
+        "t1": {
+          "path": "runs/stage25/labels/richmond_creighton_court_large_loss/t1.png",
+          "sha256": "0635efd9a18adb8b00b30df92e91cc79ffea3122bb9eec05943c790829929343"
+        },
+        "t2": {
+          "path": "runs/stage25/labels/richmond_creighton_court_large_loss/t2.png",
+          "sha256": "dfc622235afac12a2c3200bd123abc8a0e6fc15773fe88f27f4f1f45a2a61a4d"
+        },
+        "metadata": {
+          "path": "runs/stage25/labels/richmond_creighton_court_large_loss/metadata.json"
+        }
+      }
+    },
+    {
+      "id": "norfolk_tidewater_gardens_large_loss",
+      "display_name_tr": "Norfolk, Virginia (Tidewater Gardens)",
+      "city": "Norfolk",
+      "state": "Virginia",
+      "country": "USA",
+      "group": "norfolk_st_pauls",
+      "scenario_bucket": "large_loss",
+      "evidence_type": "verified_demolition",
+      "short_note_tr": "Doğrulanmış büyük ölçekli toplu konut yıkımı (~34 yapı)",
+      "source": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+      "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
+      "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+      "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+      "t1_date": "2018-10-01",
+      "t2_date": "2023-10-09",
+      "t1_stac_item_id": "va_m_3607614_ne_18_060_20181001_20190210",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/va_m_3607614_ne_18_060_20181001_20190210",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/va/2018/va_060cm_2018/36076/m_3607614_ne_18_060_20181001.tif",
+      "t2_stac_item_id": "va_m_3607614_ne_18_060_20231009_20240103",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/va_m_3607614_ne_18_060_20231009_20240103",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/va/2023/va_060cm_2023/36076/m_3607614_ne_18_060_20231009_20240103.tif",
+      "crs": "EPSG:26918",
+      "native_resolution_m": {
+        "t1": 0.6,
+        "t2": 0.6
+      },
+      "target_resolution_m": 0.6,
+      "resampling": "WarpedVRT bilinear onto identical 3.0 m-snapped UTM grid",
+      "width": 720,
+      "height": 720,
+      "utm_bbox": [
+        385650.0,
+        4078650.0,
+        386082.0,
+        4079082.0
+      ],
+      "bbox": [
+        -76.282644,
+        36.846843,
+        -76.277734,
+        36.850789
+      ],
+      "ground_extent_m": [
+        432.0,
+        432.0
+      ],
+      "alignment": {
+        "method": "Identical UTM 0.6 m/px grid via rasterio WarpedVRT (bilinear), audited with 40 px checkerboard and canonical Hanning-windowed FFT gradient phase correlation.",
+        "measured_shift_px": {
+          "region": "full_scene_canonical_fft",
+          "dy": -0.855,
+          "dx": -0.193,
+          "euclidean_px": 0.876,
+          "euclidean_m": 0.526
+        },
+        "visual_verification": "40 px checkerboard confirms crisp sub-pixel continuity across diagonal Walke St, crosswalks, NE warehouse, baseball infield, and SE school (canonical global FFT 0.876 px, intact strips 0.71-0.97 px)."
+      },
+      "selection_rationale": "Selected model-blind as a crisp large-scale residential demolition scene in Norfolk, Virginia (125.6 km from Richmond, 8 calendar days apart, 2018-10-01 to 2023-10-09, both native 0.6 m/px). ~34 two-story brick apartment blocks are cleared to bare earth/grass prior to vertical construction while NE facility, SE school, ballfield, and roads stay intact.",
+      "change_evidence": "City of Norfolk / NRHA St. Paul's Advisory Committee minutes documenting phased Tidewater Gardens demolition across 2021-2023 (https://www.norfolk.gov/DocumentCenter/View/68798/2-21-23-SPAC-Minutes).",
+      "expected_lost_buildings": 34,
+      "expected_new_buildings": 0,
+      "labeling_status": "stage_25b1_imagery_selected_awaiting_approval",
+      "labeling_method": "pending_stage_25b2",
+      "labeler": "pending_stage_25b2",
+      "reviewer": "pending_human_review",
+      "reviewed": false,
+      "files": {
+        "t1": {
+          "path": "runs/stage25/labels/norfolk_tidewater_gardens_large_loss/t1.png",
+          "sha256": "9aabb074218b45cd1e3628eb0ae39744c5564880ba102e426b54cd25f5abac5d"
+        },
+        "t2": {
+          "path": "runs/stage25/labels/norfolk_tidewater_gardens_large_loss/t2.png",
+          "sha256": "e807f7df57777560ebe1aea401e12128c59be75681c5416a90cb06bb999f3380"
+        },
+        "metadata": {
+          "path": "runs/stage25/labels/norfolk_tidewater_gardens_large_loss/metadata.json"
+        }
+      }
+    },
+    {
+      "id": "phoenix_edison_eastlake_mixed",
+      "display_name_tr": "Phoenix, Arizona (Edison-Eastlake)",
+      "city": "Phoenix",
+      "state": "Arizona",
+      "country": "USA",
+      "group": "phoenix_edison_eastlake",
+      "scenario_bucket": "mixed_change",
+      "evidence_type": "mixed_missing_and_new_observed",
+      "short_note_tr": "Karma değişim: görünmeyen yapılar (~16) ve yeni konutlar (~7)",
+      "source": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+      "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
+      "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+      "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+      "t1_date": "2019-06-14",
+      "t2_date": "2025-06-07",
+      "t1_stac_item_id": "az_m_3311240_ne_12_060_20190614_20191019",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/az_m_3311240_ne_12_060_20190614_20191019",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/az/2019/az_60cm_2019/33112/m_3311240_ne_12_060_20190614.tif",
+      "t2_stac_item_id": "az_m_3311240_NE_12_060_20250607",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/az_m_3311240_NE_12_060_20250607",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/az/2025/az_060cm_2025/33112/m_3311240_NE_12_060_20250607.tif",
+      "crs": "EPSG:26912",
+      "native_resolution_m": {
+        "t1": 0.6,
+        "t2": 0.6
+      },
+      "target_resolution_m": 0.6,
+      "resampling": "WarpedVRT bilinear onto identical 3.0 m-snapped UTM grid",
+      "width": 720,
+      "height": 720,
+      "utm_bbox": [
+        403020.0,
+        3702354.0,
+        403452.0,
+        3702786.0
+      ],
+      "bbox": [
+        -112.043582,
+        33.456235,
+        -112.038887,
+        33.46017
+      ],
+      "ground_extent_m": [
+        432.0,
+        432.0
+      ],
+      "alignment": {
+        "method": "Identical UTM 0.6 m/px grid via rasterio WarpedVRT (bilinear), audited with 40 px checkerboard and canonical Hanning-windowed FFT gradient phase correlation.",
+        "measured_shift_px": {
+          "region": "full_scene_canonical_fft",
+          "dy": 0.435,
+          "dx": -0.094,
+          "euclidean_px": 0.445,
+          "euclidean_m": 0.267
+        },
+        "visual_verification": "40 px checkerboard confirms razor-sharp alignment across E Roosevelt St, N 18th-20th St, Edison Park splash pad, and northern apartments (canonical global FFT 0.445 px, all intact ROIs 0.62-0.91 px). Four small T2 park tents noted as class 0/255."
+      },
+      "selection_rationale": "Selected model-blind as a zero-overlap mixed-change scene in Phoenix, Arizona (18.3 km from excluded Mesa Fiesta Mall, 7 calendar days apart, 2019-06-14 to 2025-06-07, both native 0.6 m/px). 7-8 finished apartment blocks appear on an empty central-west lot while 16-17 buildings disappear in the southern blocks, with 0% footprint overlap and ~20+ intact homes/park.",
+      "change_evidence": "City of Phoenix Housing Department / HUD Choice Neighborhoods (Edison-Eastlake) documents Soluna I & II new apartments completed 2021-2022 and A.L. Krohn Homes public housing demolition in August 2023 (https://www.phoenix.gov/). Observational mixed wording is used at the scene level because an individual demolition completion record for the vanished SW school wing was not separately retrieved.",
+      "expected_lost_buildings": 16,
+      "expected_new_buildings": 7,
+      "labeling_status": "stage_25b1_imagery_selected_awaiting_approval",
+      "labeling_method": "pending_stage_25b2",
+      "labeler": "pending_stage_25b2",
+      "reviewer": "pending_human_review",
+      "reviewed": false,
+      "files": {
+        "t1": {
+          "path": "runs/stage25/labels/phoenix_edison_eastlake_mixed/t1.png",
+          "sha256": "20e52fdd60a5eef2bf28899445122be3e615c456d36d41c5e44094a00fbec4ad"
+        },
+        "t2": {
+          "path": "runs/stage25/labels/phoenix_edison_eastlake_mixed/t2.png",
+          "sha256": "f55b93cb85acd97da7072b77c63bb50fb5f00283c31b9aa1bd6286727a34098a"
+        },
+        "metadata": {
+          "path": "runs/stage25/labels/phoenix_edison_eastlake_mixed/metadata.json"
+        }
+      }
+    },
+    {
+      "id": "denver_sun_valley_mixed",
+      "display_name_tr": "Denver, Colorado (Sun Valley)",
+      "city": "Denver",
+      "state": "Colorado",
+      "country": "USA",
+      "group": "denver_sun_valley",
+      "scenario_bucket": "mixed_change",
+      "evidence_type": "mixed_verified_demolition_and_new",
+      "short_note_tr": "Karma değişim: doğrulanmış yıkım (7-8 yapı) ve yeni apartmanlar (2 yapı)",
+      "source": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+      "collection_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "stac_collection_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip",
+      "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+      "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+      "t1_date": "2019-08-03",
+      "t2_date": "2021-08-13",
+      "t1_stac_item_id": "co_m_3910524_ne_13_060_20190803_20191121",
+      "t1_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/co_m_3910524_ne_13_060_20190803_20191121",
+      "t1_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/co/2019/co_60cm_2019/39105/m_3910524_ne_13_060_20190803.tif",
+      "t2_stac_item_id": "co_m_3910524_ne_13_060_20210813",
+      "t2_source_url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/co_m_3910524_ne_13_060_20210813",
+      "t2_asset_url": "https://naipeuwest.blob.core.windows.net/naip/v002/co/2021/co_060cm_2021/39105/24/m_3910524_ne_13_060_20210813.tif",
+      "crs": "EPSG:26913",
+      "native_resolution_m": {
+        "t1": 0.6,
+        "t2": 0.6
+      },
+      "target_resolution_m": 0.6,
+      "resampling": "WarpedVRT bilinear onto identical 3.0 m-snapped UTM grid",
+      "width": 720,
+      "height": 720,
+      "utm_bbox": [
+        497955.0,
+        4398006.0,
+        498387.0,
+        4398438.0
+      ],
+      "bbox": [
+        -105.023866,
+        39.731939,
+        -105.018823,
+        39.735832
+      ],
+      "ground_extent_m": [
+        432.0,
+        432.0
+      ],
+      "alignment": {
+        "method": "Identical UTM 0.6 m/px grid via rasterio WarpedVRT (bilinear), audited with 40 px checkerboard and canonical Hanning-windowed FFT gradient phase correlation.",
+        "measured_shift_px": {
+          "region": "full_scene_canonical_fft",
+          "dy": 1.028,
+          "dx": -0.134,
+          "euclidean_px": 1.037,
+          "euclidean_m": 0.622
+        },
+        "visual_verification": "3x checkerboard confirms uniform ~1.0 px vertical offset with zero seamlines or haze (canonical global FFT 1.037 px, all intact ROIs 1.02-1.09 px). Early NE crane/foundation lot without a finished roof flagged for class 255/0 review in Stage 2.5B-2."
+      },
+      "selection_rationale": "Selected model-blind as a zero-overlap mixed-change scene in Denver, Colorado (26.6 km from Commerce City Reunion, 10 calendar days apart, 2019-08-03 to 2021-08-13, both native 0.6 m/px). 7 interior (+1 east-edge) red-roofed barracks disappear while 2 large finished apartment buildings appear on separate west lots, surrounded by ~20+ intact barracks, school, and warehouse.",
+      "change_evidence": "Denver Housing Authority (DHA) Sun Valley Choice Neighborhoods records confirm Gateway North & South apartments completed in 2021 and Zone B / Phase II public housing barracks demolished in 2021 (https://www.denverhousing.org/sun-valley-homes/).",
+      "expected_lost_buildings": 7,
+      "expected_new_buildings": 2,
+      "labeling_status": "stage_25b1_imagery_selected_awaiting_approval",
+      "labeling_method": "pending_stage_25b2",
+      "labeler": "pending_stage_25b2",
+      "reviewer": "pending_human_review",
+      "reviewed": false,
+      "files": {
+        "t1": {
+          "path": "runs/stage25/labels/denver_sun_valley_mixed/t1.png",
+          "sha256": "9a58cc1e550f2f2d5f62604937ab8b31a2361dfd31201b87093ecb9ca1214b79"
+        },
+        "t2": {
+          "path": "runs/stage25/labels/denver_sun_valley_mixed/t2.png",
+          "sha256": "81bd61d3030848ba90cd7f9aff8193b9b9f71c5d1e38f2056327ce896a2f3597"
+        },
+        "metadata": {
+          "path": "runs/stage25/labels/denver_sun_valley_mixed/metadata.json"
+        }
+      }
+    }
+  ]
+}
