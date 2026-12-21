@@ -185,7 +185,7 @@ def rotate_pair(before, after, label, angle):
     )
 
 
-def transform(tile, epoch, name, x, y):
+def transform(tile, epoch, name, x, y, *, temporal_swap=False):
     before = tile[:3].transpose(1, 2, 0).astype(np.float32) / np.float32(255)
     after = tile[3:6].transpose(1, 2, 0).astype(np.float32) / np.float32(255)
     label = np.array(tile[6], copy=True)
@@ -200,7 +200,13 @@ def transform(tile, epoch, name, x, y):
             before, after, label = rotate_pair(before, after, label, geometry.uniform(-5, 5))
         before = rgb_photo(before, rng_for(epoch, name, x, y, "photo_a"))
         after = rgb_photo(after, rng_for(epoch, name, x, y, "photo_b"))
+    # Use a separate stream after photometric augmentation so the sole
+    # difference from the control is the order of the two normalized frames.
+    swapped = bool(epoch and temporal_swap and rng_for(epoch, name, x, y, "swap").random() < 0.5)
+    if swapped:
+        before, after = after, before
     return {
+        **({"swapped": swapped} if temporal_swap else {}),
         "a": torch.from_numpy(np.ascontiguousarray(((before - MEAN) / STD).transpose(2, 0, 1))),
         "b": torch.from_numpy(np.ascontiguousarray(((after - MEAN) / STD).transpose(2, 0, 1))),
         "label": torch.from_numpy(label[None].astype(np.float32)),
@@ -210,7 +216,10 @@ def transform(tile, epoch, name, x, y):
 
 
 class PatchDataset(Dataset):
-    def __init__(self, cache, split, samples, epoch=0):
+    def __init__(self, cache, split, samples, epoch=0, *, temporal_swap=False):
+        if temporal_swap and split != "train":
+            raise ValueError("Temporal augmentation is train-only.")
+        self.temporal_swap = temporal_swap
         if split not in SPLITS or (split == "train" and epoch < 1) or (split == "val" and epoch != 0):
             raise ValueError("Expected a positive train epoch or deterministic validation.")
         self.path = Path(cache) / split
@@ -224,7 +233,7 @@ class PatchDataset(Dataset):
         name, x, y = self.entries[index]
         scene = np.load(self.path / f"{name}.npy", mmap_mode="r", allow_pickle=False)
         tile = scene[:, y:y + TILE_SIZE, x:x + TILE_SIZE]
-        return transform(tile, self.epoch, name, x, y)
+        return transform(tile, self.epoch, name, x, y, temporal_swap=self.temporal_swap)
 
 
 def initialize_worker(_worker):

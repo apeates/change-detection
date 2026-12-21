@@ -4,6 +4,7 @@ import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
+from fractions import Fraction
 from importlib.metadata import version
 import itertools
 import json
@@ -24,6 +25,7 @@ import torch
 from torch import nn
 
 from baseline_diff import metrics_from_counts
+from levir_data import split_fingerprint
 from tinycd_data import (
     BATCH_SIZE, COORDINATES, SEED, TILE_SIZE, PatchDataset, atomic_json, batch_signature,
     file_hash, hash_json, inventory, make_loader, prepare_cache, rng_for,
@@ -214,6 +216,22 @@ def footprint_audit(work_dir, source):
     }
 
 
+NORMAL_FLOOR = Fraction(4998778, 5530056) - Fraction(1, 100)
+BASELINE_VAL_HASH = "d4a3c4ed9e0585399b26dc0ce9154148bed76601eb9d79dea725514d9ec12a78"
+
+
+def direction_rank(row):
+    """Compare exact global counts. Even an ineligible run retains a research checkpoint."""
+    def score(metrics):
+        twice_tp = 2 * metrics["tp"]
+        return Fraction(twice_tp, twice_tp + metrics["fp"] + metrics["fn"])
+
+    forward, reverse = score(row["val"]), score(row["reverse"])
+    eligible = (forward >= NORMAL_FLOOR and reverse >= Fraction(88, 100)
+                and abs(forward - reverse) <= Fraction(2, 100))
+    return eligible, min(forward, reverse), forward, -row["epoch"]
+
+
 def save_verified_checkpoint(output, local, checkpoint, history, previous):
     epoch = checkpoint["epoch"]
     filename = f"epoch_{epoch:02d}-{uuid4().hex[:8]}.pt"
@@ -232,7 +250,16 @@ def save_verified_checkpoint(output, local, checkpoint, history, previous):
         incoming.unlink(missing_ok=True)
     latest = {"epoch": epoch, "file": filename, "sha256": digest}
     row = history[-1]
-    if previous is None or row["val"]["F1"] > previous["best"]["val_f1"]:
+    if "reverse" in row:
+        winner = max(history, key=direction_rank)
+        if winner is row:
+            best = {**latest, "val_f1": row["val"]["F1"], "reverse_f1": row["reverse"]["F1"],
+                    "eligible": direction_rank(row)[0]}
+        else:
+            best = previous["best"]
+            if best["epoch"] != winner["epoch"]:
+                raise ValueError("Saved best pointer does not match the direction ranking.")
+    elif previous is None or row["val"]["F1"] > previous["best"]["val_f1"]:
         best = {**latest, "val_f1": row["val"]["F1"]}
     else:
         best = previous["best"]
@@ -293,9 +320,12 @@ def finite_tensors(tensors):
 
 def train_steps(model, optimizer, loss_fn, batches, device, *, check_updates=False):
     model.train()
+    swapped = 0
     steps, seen, total = 0, 0, 0.0
     started = gpu_start(device)
     for batch in batches:
+        if "swapped" in batch:
+            swapped += int(batch["swapped"].sum())
         optimizer.zero_grad(set_to_none=True)
         _, labels, loss = run_batch(model, loss_fn, batch, device)
         loss.backward()
@@ -317,16 +347,19 @@ def train_steps(model, optimizer, loss_fn, batches, device, *, check_updates=Fal
             print(f"Train updates: {steps}", flush=True)
     if not finite_tensors(model.parameters()) or not seen:
         raise RuntimeError("No training samples or non-finite model parameters.")
-    return {"loss": total / seen, "steps": steps, "samples": seen, **gpu_end(device, started)}
+    return {"loss": total / seen, "steps": steps, "samples": seen, "swapped": swapped,
+            **gpu_end(device, started)}
 
 
 @torch.inference_mode()
-def validate(model, loss_fn, loader, device):
+def validate(model, loss_fn, loader, device, *, reverse=False):
     model.eval()
     per_scene = {}
     hits, positives, total_loss = [], [], 0.0
     started = gpu_start(device)
     for batch in loader:
+        if reverse:
+            batch = {**batch, "a": batch["b"], "b": batch["a"]}
         probabilities, labels, loss = run_batch(model, loss_fn, batch, device)
         predicted, reference = probabilities > THRESHOLD, labels.bool()
         reduce = (1, 2, 3)
@@ -373,6 +406,9 @@ def plot_history(output, history):
         axes[0].plot(epochs, [row[split]["loss"] for row in history], label=split)
     for metric in ("Precision", "Recall", "F1"):
         axes[1].plot(epochs, [row["val"][metric] for row in history], label=metric)
+    if "reverse" in history[0]:
+        axes[1].plot(epochs, [row["reverse"]["F1"] for row in history], "--", label="Ters F1")
+        axes[0].plot(epochs, [row["reverse"]["loss"] for row in history], label="Ters BCE")
     for label, suffix in (("Boş patch", "empty_patch_fraction"), ("Yoğun patch", "dense_patch_fraction")):
         axes[2].plot(epochs, [row["val"][f"pred_{suffix}"] for row in history], label=f"{label} · tahmin")
         axes[2].plot(epochs, [row["val"][f"label_{suffix}"] for row in history], "--", label=f"{label} · etiket")
@@ -400,7 +436,18 @@ def summarize(output, history, pointer, groups):
         score = [metrics_from_counts(*row)["F1"] for row in sums]
         uncertainty["descriptive_val_f1_95_interval"] = np.quantile(score, [0.025, 0.975]).tolist()
     stage = "pilot" if history[-1]["epoch"] == PILOT_EPOCHS else "final"
+    decision = {}
+    if "reverse" in history[-1]:
+        winner = max(history, key=direction_rank)
+        eligible = direction_rank(winner)[0]
+        if (best["epoch"], best["eligible"]) != (winner["epoch"], eligible):
+            raise ValueError("Invalid direction checkpoint selection.")
+        decision = {"demo_method": "pending" if stage == "pilot" else
+                    ("swap_forward" if eligible else "original_bidirectional_or"),
+                    "candidate_research_only": not eligible,
+                    "gap_pp": 100 * abs(best["val_f1"] - best["reverse_f1"])}
     atomic_json(output / f"{stage}_summary.json", {
+        **decision,
         "checkpoint": best, "uncertainty": uncertainty, "epochs_completed": history[-1]["epoch"],
         "continue_review": ("Review loss and validation precision/recall/F1 curves, empty/dense predictions "
                             "relative to target distribution, time, memory, and resume probe."),
@@ -425,6 +472,10 @@ def run_lock(output):
 
 def data_context(args, code_id, work_dir):
     source = inventory(args.data_root)
+    if args.temporal_swap:
+        observed = split_fingerprint(args.data_root / "val", sorted(source["val"]))
+        if observed != BASELINE_VAL_HASH:
+            raise ValueError("Validation images or masks differ from the frozen Stage 2.5 baseline.")
     footprint = footprint_audit(work_dir, source)
     cache, audit = prepare_cache(args.data_root, args.cache_dir, source, code_id)
     manifest = {
@@ -480,6 +531,8 @@ def run_locked(args, implementation, work_dir, environment, device):
 
     cache, source, audit, data_manifest = data_context(args, hash_json(implementation), work_dir)
     config = {
+        "temporal_swap_probability": 0.5 if args.temporal_swap else 0.0,
+        "selection": "direction_rank_v1" if args.temporal_swap else "forward_f1",
         "upstream_commit": UPSTREAM, "upstream_source_sha256": UPSTREAM_FILES,
         "project_revision": args.revision,
         "implementation": implementation, "environment": environment, "seed": SEED,
@@ -528,7 +581,8 @@ def run_locked(args, implementation, work_dir, environment, device):
     model_cls = model_class(work_dir)
 
     def train_loader(epoch):
-        return make_loader(PatchDataset(cache, "train", source["train"], epoch))
+        return make_loader(PatchDataset(cache, "train", source["train"], epoch,
+                                        temporal_swap=args.temporal_swap))
 
     def optimizer_for(model):
         return torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=WEIGHT_DECAY, amsgrad=False)
@@ -593,10 +647,21 @@ def run_locked(args, implementation, work_dir, environment, device):
         if train["samples"] != 7120 or train["steps"] != 890:
             raise RuntimeError("Train did not cover all 7,120 patches.")
         val = validate(model, loss_fn, val_loader, device)
+        extra = {}
+        if args.temporal_swap:
+            reverse = validate(model, loss_fn, val_loader, device, reverse=True)
+            if not 0 < train["swapped"] < train["samples"]:
+                raise RuntimeError("Expected a mixture of normal and reversed training pairs.")
+            for key, metrics in (("val", val), ("reverse", reverse)):
+                if (history and metrics["pred_empty_patch_fraction"] == 1
+                        and history[-1][key]["pred_empty_patch_fraction"] == 1):
+                    raise RuntimeError(f"Two consecutive empty validation epochs: {key}")
+            extra = {"reverse": reverse, "gap_pp": 100 * abs(val["F1"] - reverse["F1"])}
+            print(f"Swapped {train['swapped']}/7120. Reverse F1 {reverse['F1']:.5f}", flush=True)
         scheduler.step()
         next_lr = optimizer.param_groups[0]["lr"]
         history.append({"epoch": epoch, "started_utc": started, "finished_utc": utc_now(),
-                        "lr": lr, "next_lr": next_lr, "train": train, "val": val})
+                        "lr": lr, "next_lr": next_lr, "train": train, "val": val, **extra})
         probe = None
         if epoch == PROBE_EPOCH:
             probe = [batch_signature(batch, next_lr) for batch in
@@ -620,6 +685,8 @@ def run_locked(args, implementation, work_dir, environment, device):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--temporal-swap", action="store_true",
+                        help="Stage 2.5: swap 50%% of training pairs and validate both orders.")
     parser.add_argument("--mode", required=True, choices=("audit", "pilot", "continue"))
     parser.add_argument("--revision", help="Git commit checked out by the Colab notebook.")
     for name in ("data-root", "cache-dir", "output-dir"):
