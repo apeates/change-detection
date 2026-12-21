@@ -1,6 +1,6 @@
 # LEVIR-CD BIT çapraz kontrolü ve OSCD pilotu
 
-İki komut hazır ağırlıklarla çıkarım yapar. Önceki LEVIR test sonucumuz hafif Siamese U-Net için %77,64 F1, güncel TinyCD eğitimimiz için %90,47 F1.
+İki komut hazır ağırlıklarla çıkarım yapar. Önceki LEVIR test sonucumuz hafif Siamese U-Net için %77,64 F1, standart TinyCD için %90,47 F1, güncel varsayılan Temporal Swap TinyCD için %90,42 F1.
 
 ## LEVIR-CD
 

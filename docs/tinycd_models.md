@@ -11,15 +11,16 @@ Bu belge projedeki kilitli TinyCD ağırlıklarını, kalıcı yerel yollarını
 
 - Sabitlenmiş upstream TinyCD model kaynakları: commit `1696827ffb7473c448591aaaa4434d4d4934a1ba` (`artifacts/tinycd/tinycd-1696827ffb7473c448591aaaa4434d4d4934a1ba/models/`).
 - Her iki ağırlık dosyası da `artifacts/tinycd/` altında kalıcı olarak birlikte saklanır; uygulama `~/Downloads` dizinine bağımlı değildir.
-- Mevcut Streamlit demosu (`streamlit_tinycd.py`) bu aşamada değiştirilmemiştir; yeni ana modelin varsayılan uygulama modeli olarak entegrasyonu Aşama 3'te yapılacaktır.
+- Aşama 2.5C kapsamında `epoch_40-485be246.pt` yerel Streamlit demosunun (`streamlit_tinycd.py`, `tinycd_demo.py`) varsayılan modeli yapıldı. Eski `epoch_40-cae2a604.pt` ağırlığı araştırma ve yeniden üretilebilirlik için korunur; arayüzde model seçici bulunmaz.
+- Yeni model resmi LEVIR-CD F1 skoru daha yüksek olduğu için değil (`%90,42` ile `%90,47` neredeyse aynıdır), görüntü sırasına karşı tutarlılığı (`%28,55 -> %90,81` ters doğrulama F1) ve farklı değişim senaryolarındaki gözlemler nedeniyle tercih edilmiştir. Bu tercih bağımsız bir yıkım benchmark kanıtı olarak sunulmaz.
 
 ## Doğrulanmış LEVIR-CD Karşılaştırması
 
 | Metrik | Önceki TinyCD (`epoch_40-cae2a604.pt`) | Yeni TinyCD (`epoch_40-485be246.pt`) | Kayıt / Kanıt |
 |---|---:|---:|---|
-| Resmi test F1 (128 çift, 2.048 parça) | %90,47 | %90,42 | `results/tinycd/summary.json`, `runs/stage25/official_swap/summary.json` |
-| Resmi test IoU / Precision / Recall | %82,60 / %92,28 / %88,73 | %82,51 / %91,86 / %89,03 | `results/tinycd/summary.json`, `runs/stage25/official_swap/summary.json` |
-| Duyarlılık test F1 (126 çift, `test_9` ve `test_19` hariç) | %90,50 | %90,45 | `results/tinycd/summary.json`, `runs/stage25/official_swap/summary.json` |
+| Resmi test F1 (128 çift, 2.048 parça) | %90,47 | %90,42 | `results/tinycd/summary.json`, `results/tinycd/temporal_swap/summary.json` |
+| Resmi test IoU / Precision / Recall | %82,60 / %92,28 / %88,73 | %82,51 / %91,86 / %89,03 | `results/tinycd/summary.json`, `results/tinycd/temporal_swap/summary.json` |
+| Duyarlılık test F1 (126 çift, `test_9` ve `test_19` hariç) | %90,50 | %90,45 | `results/tinycd/summary.json`, `results/tinycd/temporal_swap/summary.json` |
 | Normal doğrulama F1 (64 çift) | %90,39 | %90,87 | `runs/stage25/validation_baseline.json`, Aşama 2.5 doğrulama kaydı |
 | Ters doğrulama F1 (64 çift, B -> A) | %28,55 | %90,81 | `runs/stage25/validation_baseline.json`, Aşama 2.5 doğrulama kaydı |
 

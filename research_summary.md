@@ -1,15 +1,13 @@
 # Bina ve kentsel değişim tespiti: deney özeti
 
-## Güncel durum (TinyCD final sonucu)
+## Güncel durum (TinyCD ve Aşama 2.5 Temporal Swap)
 
-14 Kasım 2026 tarihli devir notundaki ana hedef, LEVIR-CD testinde hafif Siamese U-Net'in **%77,64 F1** sonucunu aşmaktı. Bu hedef için yayımlanmış **TinyCD** yazar mimarisi (EfficientNet-B4 omurga, ImageNet başlangıcı) projede **40 epoch** boyunca temiz şekilde eğitildi ([train_tinycd.py](train_tinycd.py), [notebooks/train_tinycd_colab.ipynb](notebooks/train_tinycd_colab.ipynb)).
+14 Kasım 2026 tarihli devir notundaki ana hedef, LEVIR-CD testinde hafif Siamese U-Net'in **%77,64 F1** sonucunu aşmaktı. Bu hedef için yayımlanmış **TinyCD** yazar mimarisi (EfficientNet-B4 omurga, ImageNet başlangıcı) projede önce standart kronolojik sırayla, ardından Aşama 2.5 kapsamında giriş sırasına karşı tutarlılığı artırmak için **%50 olasılıklı Temporal Swap Augmentation** ile **40 epoch** eğitildi ([train_tinycd.py](train_tinycd.py), [notebooks/train_tinycd_stage25_colab.ipynb](notebooks/train_tinycd_stage25_colab.ipynb), [docs/tinycd_stage25.md](docs/tinycd_stage25.md)).
 
-- Karar eşiği eğitimden önce **`p > 0,5`** olarak sabitlendi.
-- Checkpoint seçimi doğrulama bölümündeki global değişim F1 skoruyla yapıldı; **epoch 40** (`%90,39` doğrulama F1, `epoch_40-cae2a604.pt`, SHA-256 `dc5eca2b1ed9fa0a37fdf23993f111b9c6b06e71bb33bbcd1e6d5f3bdf64ba2a`) seçildi.
-- Kilitli final test ([notebooks/evaluate_tinycd_final_colab.ipynb](notebooks/evaluate_tinycd_final_colab.ipynb)) 128 resmi test çiftindeki 2.048 adet `256x256` parçada çalıştırıldı: **%90,47 F1** (`%89,51` - `%91,27` görüntü düzeyinde %95 bootstrap aralığı), **%82,60 IoU**, **%92,28 precision**, **%88,73 recall** (TP 6.067.116, FP 507.370, FN 770.288).
-- Bilinen iki kısmi coğrafi örtüşme (`test_9.png`, `test_19.png`) çıkarıldığında kalan 126 çiftte F1 **%90,50**, IoU **%82,66** oldu.
-- Doğrulanmış final test çıktıları repoda [results/tinycd/summary.json](results/tinycd/summary.json), [results/tinycd/test_results.csv](results/tinycd/test_results.csv) ve [results/tinycd/per_image.csv](results/tinycd/per_image.csv) altında saklanıyor.
-- Mac CPU üzerinde çalışan yerel Streamlit demosu hazır ([streamlit_tinycd.py](streamlit_tinycd.py), [docs/tinycd_demo.md](docs/tinycd_demo.md)); `val_56` için `%91,68` (TP 16.285, FP 1.433, FN 1.521) ve `val_39` için `%75,59` sahne F1 skorlarıyla doğrulandı.
+- **Standart TinyCD (önceki temel model, `epoch_40-cae2a604.pt`):** SHA-256 `dc5eca2b1ed9fa0a37fdf23993f111b9c6b06e71bb33bbcd1e6d5f3bdf64ba2a`. Resmi 128 çift LEVIR-CD testinde **%90,47 F1**, **%82,60 IoU**, **%92,28 precision**, **%88,73 recall** (TP 6.067.116, FP 507.370, FN 770.288; 126 çift duyarlılık F1 **%90,50**). Doğrulama bölümünde normal F1 **%90,39**, ters sıra (B -> A) F1 **%28,55** oldu ([results/tinycd/summary.json](results/tinycd/summary.json)).
+- **Temporal Swap TinyCD (nihai varsayılan uygulama modeli, `epoch_40-485be246.pt`):** SHA-256 `d449e610c97c9d222f63e5b4b7f7169f2b35d61eec46b6360d13415080622a5b`. Sabit **`p > 0,5`** eşiğiyle resmi 128 çift LEVIR-CD testinde **%90,42 F1** (`%89,48` - `%91,18` %95 bootstrap aralığı), **%82,51 IoU**, **%91,86 precision**, **%89,03 recall** (TP 6.087.003, FP 539.524, FN 750.401; 126 çift duyarlılık F1 **%90,45**). Doğrulama bölümünde normal F1 **%90,87**, ters sıra F1 **%90,81** olarak ölçüldü ([results/tinycd/temporal_swap/summary.json](results/tinycd/temporal_swap/summary.json)).
+- **Tercih gerekçesi:** Yeni model resmi LEVIR-CD test F1'inde eski modelin önünde değildir (`%90,42` ile `%90,47` arasında `-0,05` puan fark); ancak görüntü sırasına bağımlılığı neredeyse sıfırlaması (`%28,55 -> %90,81`) ve farklı dış sahnelerdeki gözlemler nedeniyle varsayılan uygulama modeli olarak seçilmiştir. Bağımsız bir yıkım benchmark kıyaslaması bu aşamada ertelenmiştir.
+- Mac CPU üzerinde çalışan yerel Streamlit demosu yeni varsayılan modele geçirildi ([streamlit_tinycd.py](streamlit_tinycd.py), [docs/tinycd_demo.md](docs/tinycd_demo.md)); `val_56` için **%91,06** (TP 16.194, FP 1.568, FN 1.612) ve `val_39` için **%76,29** (TP 65.798, FP 13.073, FN 27.829) sahne F1 skorlarıyla doğrulandı. Demo ayrıca 7 etiketsiz ve 9 proje içi manuel piksel referanslı olmak üzere toplam **16 LEVIR dışı NAIP örneği** içerir.
 
 ---
 
@@ -30,8 +28,8 @@ Yüzdeler değişim sınıfına aittir. LEVIR-CD resmi ayrımı **445 eğitim / 
 | Hafif Siamese U-Net | LEVIR test, 128 çift, 30. epoch kaydı, eşik 0,50 | %77,64 | Kendi 30 epoch koşumuz; IoU %63,45, precision %79,84, recall %75,56, 121.177 parametre |
 | Hafif Siamese U-Net (duyarlılık) | LEVIR test, iki örtüşme çıkarıldı, 126 çift | %77,86 | Aynı checkpoint ve eşik |
 | Yayımlanmış BIT checkpoint'i | LEVIR test, 128 çift, 2.048 parça, Colab Tesla T4 | %89,94 | Yayımlanmış ağırlık, bizim protokolümüzde, eğitim ve seçim geçmişi doğrulanmamış; IoU %81,72 |
-| **TinyCD (kendi 40 epoch eğitimimiz)** | **LEVIR test, 128 çift, 2.048 parça, `p > 0,5`** | **%90,47** | **IoU %82,60, precision %92,28, recall %88,73** ([summary.json](results/tinycd/summary.json)) |
-| TinyCD (duyarlılık) | LEVIR test, iki örtüşme çıkarıldı, 126 çift | %90,50 | Aynı kilitli epoch 40 ağırlığı, IoU %82,66 |
+| TinyCD (standart 40 epoch, eski temel model) | LEVIR test, 128 çift, 2.048 parça, `p > 0,5` | %90,47 | IoU %82,60, precision %92,28, recall %88,73; 126 çift: %90,50; ters val F1: %28,55 ([summary.json](results/tinycd/summary.json)) |
+| **TinyCD (Temporal Swap 40 epoch, nihai model)** | **LEVIR test, 128 çift, 2.048 parça, `p > 0,5`** | **%90,42** | **IoU %82,51, precision %91,86, recall %89,03; 126 çift: %90,45; ters val F1: %90,81** ([summary.json](results/tinycd/temporal_swap/summary.json)) |
 | RGB CVA | OSCD Abu Dabi, tek çift, geçerli pikseller | %13,96 | IoU %7,50, precision %8,12, recall %49,67 |
 | LEVIR Siamese U-Net, doğrudan aktarım | OSCD Abu Dabi, tek çift, eşik 0,50 | %0,00 | 23.437 etiketli değişim pikseli; tahmin maskesi boş |
 
@@ -55,7 +53,7 @@ Aşağıdaki dış skorlar, yazarların tablolarında bildirdiği **LEVIR-CD de�
 |---|---|
 | **Early Fusion U-Net / FC-EF** | İki RGB tarih girişte birleştirilir. Bizim küçük Early Fusion testte %69,78. BIT makalesi FC-EF için %83,40 bildirir. [FC-Siam makalesi](https://arxiv.org/abs/1810.08462) · [Yazar kodu](https://github.com/rcdaudt/fully_convolutional_change_detection) |
 | **Siamese U-Net / FC-Siam-Diff ve Conc** | Bizim model paylaşılan encoder ve mutlak özellik farkı kullanıyor. BIT makalesinde Diff %86,31, Conc %83,69 bildirilir. [Yerel mimari](early_fusion_unet.py) · [FC-Siam Diff kaynak kodu](https://github.com/rcdaudt/fully_convolutional_change_detection/blob/master/siamunet_diff.py) |
-| **TinyCD** | EfficientNet-B4 omurga ve hafif maske dikkat blokları. Projede 40 epoch temiz eğitildi ve LEVIR-CD resmi testinde **%90,47 F1** verdi. [Eğitim kodu](train_tinycd.py) · [Final test sonuçları](results/tinycd/summary.json) |
+| **TinyCD** | EfficientNet-B4 omurga ve hafif maske dikkat blokları. Standart 40 epoch eğitiminde %90,47 (ters val %28,55), Temporal Swap 40 epoch eğitiminde %90,42 F1 (ters val %90,81) verdi. [Eğitim kodu](train_tinycd.py) · [Temporal Swap sonuçları](results/tinycd/temporal_swap/summary.json) |
 | **BIT** | CNN özelliklerini token'larla işler. Makalede %89,31; yayımlanan ağırlık bizim protokolümüzde %89,94 verdi. [Makale](https://arxiv.org/abs/2103.00208) · [Resmi repo](https://github.com/justchenhao/BIT_CD) |
 | **STANet** | LEVIR'i tanıtan zaman-mekan dikkat modeli. BIT makalesinin tablosu %87,26 bildirir. Projede eğitim/test koşusu yapılmadı. [Yazar deposu](https://github.com/justchenhao/STANet) |
 | **SNUNet-CD** | Siamese, yoğun U-Net++ bağlantıları ve kanal dikkati. BIT makalesi %88,16 bildirir. Projede LEVIR koşusu doğrulanmadı. [Yazar deposu](https://github.com/likyoo/Siam-NestedUNet) |
@@ -65,7 +63,8 @@ Aşağıdaki dış skorlar, yazarların tablolarında bildirdiği **LEVIR-CD de�
 
 | Checkpoint | Konum ve doğrulama |
 |---|---|
-| **TinyCD, 40 epoch (final model)** | Yerel `artifacts/tinycd/epoch_40-cae2a604.pt`. SHA-256 `dc5eca2b1ed9fa0a37fdf23993f111b9c6b06e71bb33bbcd1e6d5f3bdf64ba2a`. Upstream commit `1696827ffb7473c448591aaaa4434d4d4934a1ba`. |
+| **TinyCD Temporal Swap, 40 epoch (nihai varsayılan model)** | Yerel `artifacts/tinycd/epoch_40-485be246.pt`. SHA-256 `d449e610c97c9d222f63e5b4b7f7169f2b35d61eec46b6360d13415080622a5b`. Upstream commit `1696827ffb7473c448591aaaa4434d4d4934a1ba`. |
+| **TinyCD standart, 40 epoch (korunan temel model)** | Yerel `artifacts/tinycd/epoch_40-cae2a604.pt`. SHA-256 `dc5eca2b1ed9fa0a37fdf23993f111b9c6b06e71bb33bbcd1e6d5f3bdf64ba2a`. Upstream commit `1696827ffb7473c448591aaaa4434d4d4934a1ba`. |
 | **Bizim hafif Siamese, 30 epoch** | Drive `change-detection-runs/siamese_v1_linear_e30/full/best.pt`, yerel `runs/reference_inputs/siamese_best.pt`. SHA-256 `9ea5ebb4ac896b708576f5e6fa169d29ac846f5b0420b421995e1a64ef1df5f9`. |
 | **Bizim Early Fusion, 9. epoch** | Drive `change-detection-runs/early_fusion_v2_linear/full/best.pt`. SHA-256 `7ac53745a9322b8c33de2e7570305c2f9a63ed26c3cd6b821b135955ad84544f`. |
 | **Resmi BIT LEVIR** | [GitHub checkpoint](https://github.com/justchenhao/BIT_CD/blob/master/checkpoints/BIT_LEVIR/best_ckpt.pt), upstream commit `adcd7aea6f234586ffffdd4e9959404f96271711`. SHA-256 `c159ba76143447f58c9f367ce8126a0014f2e4ba218cdb97cca173952c38cb3b`. |
