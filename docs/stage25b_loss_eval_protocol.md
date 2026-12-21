@@ -47,3 +47,22 @@ Bu belge, yüksek çözünürlüklü hava fotoğraflarında bina kaybı başarı
 - **Kısmi yıkım veya çatı eki:** Yalnızca bir tarihte net biçimde yok olan kanat `1`, yeni eklenen kanat `2`, sınırın belirsiz kaldığı birleşim kuşağı `255` olarak işaretlenir; sabit kalan ana gövde `0` kalır.
 - **Dikdörtgen sınırlayıcı kutular yasaktır:** Her bina çatı çokgeniyle çizilir ve düzenlenebilir GeoJSON poligon dosyası (`polygons.geojson`) sahne klasöründe ayrıca saklanır.
 - **İnsan incelemesi kuralı:** Ajanların ürettiği maskeler kesin referans sayılmaz; insan incelemesi onaylanana kadar `metadata.json` içinde `"reviewed": false` kalır ve `freeze.json` oluşturulmaz.
+- **Sahne özel kararları (onaylı):**
+  - `kansas_city_north_blue_ridge_demolition`: Güvenilir biçimde değerlendirilemeyen ağaç gölgesi altındaki yapılar veya bölümleri `255`.
+  - `denver_sun_valley_mixed`: Kuzeydoğudaki açıkça çatısız erken temel ve vinç alanı `0`.
+  - `phoenix_edison_eastlake_mixed`: Parktaki geçici etkinlik çadırları `0`.
+  - `255` sınıfı yalnızca gerçek belirsizlik durumlarında kullanılır; zor ancak değerlendirilebilir binalar dışlanmaz.
+
+## 5. Değerlendirme ve Raporlama Kuralları (İleriki Ölçüm Aşaması)
+
+`norfolk_tidewater_gardens_large_loss` dahil 9 sahnenin tamamı korunur. Değerlendirme aşamasında tek bir büyük kentsel dönüşüm sahnesinin genel tabloyu örtmesini önlemek için aşağıdaki metriklerin tamamı birlikte raporlanır:
+
+- **Global piksel F1 ve IoU** (`0` ve `1|2` değişim sınıfı, `255` hariç).
+- **Sahne bazlı makro ortalama** (tüm sahnelerin eşit ağırlıklı ortalaması).
+- **Senaryo kategorisi bazlı makro ortalama** (`small_loss`, `medium_loss`, `large_loss`, `mixed_change` ayrı ayrı).
+- **Norfolk hariç duyarlılık analizi** (8 sahne üzerinden karşılaştırmalı özet).
+- **Kaybolan bina pikselleri (`label == 1`) için ayrı recall.**
+- **Yeni bina pikselleri (`label == 2`) için ayrı recall.**
+- **Her sahnenin toplam pozitif piksel sayısına katkısı** (yüzde ve piksel olarak).
+- **İstatistiksel değerlendirme birimi:** Coğrafi sahnedir; aynı sahnedeki binalar birbirinden bağımsız deneyler gibi değerlendirilmez.
+- **Tanımsız metrik kuralı:** Paydası sıfır olan metrikler (ör. yeni binası olmayan sahnede yeni bina recall'ı) sıfıra dönüştürülmez, `null` / tanımsız bırakılır.
