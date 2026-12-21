@@ -14,7 +14,7 @@ export const SEMANTIC_COLORS = {
 export const OFFICIAL_LEVIR_TEST_BENCHMARK = [
   { method: "Piksel Farkı", rule: "Eşik 30", f1Percent: 10.22 },
   { method: "Siamese U-Net", rule: "Logit > 0", f1Percent: 77.64 },
-  { method: "TinyCD", rule: "p > 0,5", f1Percent: 90.47 },
+  { method: "TinyCD", rule: "p > 0,5", f1Percent: 90.42 },
 ] as const;
 
 export function shouldOpenInspectorByDefault(viewportWidth: number): boolean {

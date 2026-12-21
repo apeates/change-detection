@@ -23,12 +23,12 @@ from tinycd_demo_images import (
 
 
 TEST_RESULT = (
-    "LEVIR-CD resmi test F1'i · TinyCD %90,47 · IoU %82,60 · "
-    "Precision %92,28 · Recall %88,73 · karar eşiği p > 0,5"
+    "LEVIR-CD resmi test F1'i · TinyCD %90,42 · IoU %82,51 · "
+    "Precision %91,86 · Recall %89,03 · karar eşiği p > 0,5"
 )
 COMPARISON_TEST_SUMMARY = (
     "LEVIR-CD resmi test F1'i (128 çift) · Piksel Farkı %10,22 · "
-    "Siamese U-Net %77,64 · TinyCD %90,47"
+    "Siamese U-Net %77,64 · TinyCD %90,42"
 )
 PIXEL_BASELINE_THRESHOLD = 30
 MIN_REGION_PIXELS = 16
@@ -132,9 +132,18 @@ def format_custom_scene_name(scene):
 
 
 @st.cache_resource(show_spinner=False)
-def demo_model():
-    model, _ = load_model()
+def _cached_demo_model(checkpoint_path, expected_sha256):
+    model, metadata = load_model(Path(checkpoint_path))
+    if metadata["sha256"] != expected_sha256:
+        raise ValueError(
+            f"{checkpoint_path}: SHA-256 {metadata['sha256']} (expected {expected_sha256})"
+        )
     return model
+
+
+def demo_model():
+    checkpoint_path = tinycd_demo.ARTIFACTS / tinycd_demo.CHECKPOINT_NAME
+    return _cached_demo_model(str(checkpoint_path), tinycd_demo.CHECKPOINT_SHA256)
 
 
 @st.cache_resource(show_spinner=False)
@@ -507,7 +516,7 @@ def main():
         if sample in SENSITIVITY_OVERLAPS:
             st.caption(
                 "Not: Bu test çifti eğitim alanıyla kısmen örtüşür "
-                "(126 çiftlik duyarlılık analizinde dışarıda tutulur: F1 %90,50)."
+                "(126 çiftlik duyarlılık analizinde dışarıda tutulur: F1 %90,45)."
             )
         split_dir = DEFAULT_DATA_ROOT / split
         try:

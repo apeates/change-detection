@@ -22,7 +22,7 @@ describe("studio design system invariants", () => {
       fp: "#F97316",
     });
     expect(OFFICIAL_LEVIR_TEST_BENCHMARK.map((item) => item.f1Percent)).toEqual([
-      10.22, 77.64, 90.47,
+      10.22, 77.64, 90.42,
     ]);
   });
 });
