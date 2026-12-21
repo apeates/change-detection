@@ -9,10 +9,16 @@ from PIL import Image, ImageDraw, ImageFont
 
 
 PREDICTION_COLOR = (56, 189, 248)
+EXCLUDED_COLOR = (245, 158, 11)
 COMPARISON_COLORS = (
     ("Doğru yakalanan", (34, 197, 94)),
     ("Kaçırılan", (168, 85, 247)),
     ("Fazladan işaretlenen", (249, 115, 22)),
+)
+REFERENCE_CLASS_COLORS = (
+    ("Kayıp yapı (1)", (239, 68, 68)),
+    ("Yeni yapı (2)", (6, 182, 212)),
+    ("Belirsiz / hariç (255)", EXCLUDED_COLOR),
 )
 FONT = Path(matplotlib.get_data_path()) / "fonts" / "ttf" / "DejaVuSans.ttf"
 
@@ -40,26 +46,62 @@ def prediction_overlay(after, prediction, alpha=0.55):
     return color_overlay(after, [(prediction, PREDICTION_COLOR)], alpha=alpha)
 
 
-def error_overlay(after, prediction, reference, alpha=0.55):
+def reference_mask_overlay(after, label_mask, alpha=0.55):
+    """Overlay a {0, 1, 2, 255} manual reference mask onto an RGB image."""
+    labels = np.asarray(label_mask, dtype=np.uint8)
+    if after.shape[:2] != labels.shape:
+        raise ValueError("Görüntü ve referans maskesi boyutları eşleşmiyor.")
+    layers = (
+        (labels == 1, REFERENCE_CLASS_COLORS[0][1]),
+        (labels == 2, REFERENCE_CLASS_COLORS[1][1]),
+        (labels == 255, REFERENCE_CLASS_COLORS[2][1]),
+    )
+    return color_overlay(after, layers, alpha=alpha)
+
+
+def error_overlay(after, prediction, reference, alpha=0.55, valid_mask=None, show_fp=True):
     if after.shape[:2] != prediction.shape or prediction.shape != reference.shape:
         raise ValueError("Görüntü, tahmin ve referans boyutları eşleşmiyor.")
-    regions = (prediction & reference, ~prediction & reference, prediction & ~reference)
-    colors = [color for _, color in COMPARISON_COLORS]
-    return color_overlay(after, zip(regions, colors, strict=True), alpha=alpha)
+    pred = np.asarray(prediction, dtype=bool)
+    ref = np.asarray(reference, dtype=bool)
+    if valid_mask is None:
+        valid = np.ones(pred.shape, dtype=bool)
+    else:
+        valid = np.asarray(valid_mask, dtype=bool)
+        if valid.shape != pred.shape:
+            raise ValueError("Geçerlilik maskesi boyutları eşleşmiyor.")
+    layers = [
+        (pred & ref & valid, COMPARISON_COLORS[0][1]),
+        (~pred & ref & valid, COMPARISON_COLORS[1][1]),
+    ]
+    if show_fp:
+        layers.append((pred & ~ref & valid, COMPARISON_COLORS[2][1]))
+    excluded = ~valid
+    if excluded.any():
+        layers.append((excluded, EXCLUDED_COLOR))
+    return color_overlay(after, layers, alpha=alpha)
 
 
-def comparison_image(after, prediction, reference, scene, alpha=0.55):
-    overlay = error_overlay(after, prediction, reference, alpha=alpha)
+def comparison_image(after, prediction, reference, scene, alpha=0.55, valid_mask=None, show_fp=True):
+    overlay = error_overlay(after, prediction, reference, alpha=alpha, valid_mask=valid_mask, show_fp=show_fp)
     width, height = overlay.size
     canvas = Image.new("RGB", (width, height + 110), (15, 23, 42))
     canvas.paste(overlay, (0, 0))
     draw = ImageDraw.Draw(canvas)
-    heading = ImageFont.truetype(str(FONT), 27)
-    legend = ImageFont.truetype(str(FONT), 21)
+    heading = ImageFont.truetype(str(FONT), 25 if width < 900 else 27)
+    legend_items = [COMPARISON_COLORS[0], COMPARISON_COLORS[1]]
+    if show_fp:
+        legend_items.append(COMPARISON_COLORS[2])
+    if valid_mask is not None and (~np.asarray(valid_mask, dtype=bool)).any():
+        legend_items.append(("Hariç (255)", EXCLUDED_COLOR))
+    font_size = 16 if (len(legend_items) >= 4 or width < 800) else 21
+    legend = ImageFont.truetype(str(FONT), font_size)
     draw.text((24, height + 14), f"{scene} · Bina değişimi", font=heading, fill="white")
-    for x, (label, color) in zip((24, 350, 655), COMPARISON_COLORS, strict=True):
-        draw.rounded_rectangle((x, height + 65, x + 21, height + 86), radius=4, fill=color)
-        draw.text((x + 32, height + 61), label, font=legend, fill=(226, 232, 240))
+    step = max(145, (width - 48) // len(legend_items))
+    for idx, (label, color) in enumerate(legend_items):
+        x = 24 + idx * step
+        draw.rounded_rectangle((x, height + 65, x + 19, height + 84), radius=4, fill=color)
+        draw.text((x + 28, height + 63), label, font=legend, fill=(226, 232, 240))
     return canvas
 
 

@@ -10,15 +10,17 @@ import streamlit as st
 
 from baseline_diff import change_counts, metrics_from_counts, predict_change
 from levir_data import DEFAULT_DATA_ROOT, OFFICIAL_COUNTS
+import stage25b_loss_eval as s25b
 import tinycd_demo
 from tinycd_demo import (
-    DEMO_SCENES, TEST_DEMO_SCENES, THRESHOLD, count_regions,
-    load_demo_image, load_model, load_siamese_model, predict_probabilities,
+    DEMO_SCENES, TEST_DEMO_SCENES, THRESHOLD, change_counts_with_ignore,
+    count_regions, load_demo_image, load_model, load_multiclass_reference,
+    load_siamese_model, metrics_from_counts_with_ignore, predict_probabilities,
     predict_siamese_scene, tile_count_for_shape,
 )
 from tinycd_demo_images import (
     comparison_image, error_overlay, mask_png, png_bytes,
-    prediction_overlay, probability_heatmap,
+    prediction_overlay, probability_heatmap, reference_mask_overlay,
 )
 
 
@@ -40,6 +42,14 @@ CUSTOM_SCENES_ROOT = Path(
         Path(__file__).resolve().parent / "artifacts" / "custom_scenes",
     )
 )
+STAGE25B_MANIFEST = Path(__file__).resolve().parent / "stage25b_loss_eval.json"
+STAGE25B_LABELS_ROOT = Path(
+    os.environ.get(
+        "STAGE25B_LABELS_ROOT",
+        Path(__file__).resolve().parent / "runs" / "stage25" / "labels",
+    )
+)
+ALL_CATEGORIES_LABEL = "Tüm kategoriler"
 PREPARE_CUSTOM_CMD = (
     "MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl "
     ".venv/bin/python prepare_custom_scenes.py"
@@ -60,6 +70,13 @@ VIEW_MODES_WITH_REF = (
     "Hata Analizi",
     "Tahmin Katmanı",
     "Olasılık Haritası",
+    "Yöntem Kıyası",
+)
+VIEW_MODES_WITH_MANUAL_REF = (
+    "Hata Analizi",
+    "Tahmin Katmanı",
+    "Olasılık Haritası",
+    "Referans Maskesi",
     "Yöntem Kıyası",
 )
 VIEW_MODES_NO_REF = (
@@ -91,13 +108,15 @@ def fmt_extent(ground_extent_m):
 
 
 def load_custom_scenes():
-    if not CUSTOM_MANIFEST.is_file():
-        return ()
     try:
-        data = json.loads(CUSTOM_MANIFEST.read_text(encoding="utf-8"))
+        return s25b.load_external_demo_scenes(
+            custom_manifest_path=CUSTOM_MANIFEST,
+            custom_root=CUSTOM_SCENES_ROOT,
+            stage25b_manifest_path=STAGE25B_MANIFEST,
+            labels_root=STAGE25B_LABELS_ROOT,
+        )
     except (OSError, ValueError):
         return ()
-    return tuple(data.get("scenes", ()))
 
 
 def available_splits(custom_scenes=()):
@@ -172,6 +191,10 @@ def make_scene_result(
     after,
     *,
     has_reference=True,
+    reference_path=None,
+    multiclass_reference=False,
+    full_coverage=True,
+    reference_scope_note_tr="",
     before_title="Önce (T1)",
     after_title="Sonra (T2)",
 ):
@@ -193,13 +216,26 @@ def make_scene_result(
         "regions": count_regions(prediction, min_pixels=MIN_REGION_PIXELS),
         "elapsed": elapsed,
         "baseline_prediction": predict_change(before, after, PIXEL_BASELINE_THRESHOLD),
+        "label_mask": None,
+        "valid_mask": None,
+        "full_coverage": bool(full_coverage),
+        "is_manual_external_ref": bool(multiclass_reference),
+        "reference_scope_note_tr": reference_scope_note_tr,
     }
     if has_reference:
-        reference_path = DEFAULT_DATA_ROOT / split / "label" / sample
+        resolved_ref = Path(reference_path) if reference_path is not None else (DEFAULT_DATA_ROOT / split / "label" / sample)
         try:
-            result["reference"] = load_demo_image(reference_path, "L") >= 128
+            if multiclass_reference:
+                label_mask = load_multiclass_reference(resolved_ref)
+                result["label_mask"] = label_mask
+                result["reference"] = (label_mask == 1) | (label_mask == 2)
+                result["valid_mask"] = label_mask != 255
+            else:
+                result["reference"] = load_demo_image(resolved_ref, "L") >= 128
+                result["valid_mask"] = None
         except (OSError, ValueError) as error:
-            result["reference_error"] = f"Referans açılamadı ({reference_path}). {error}"
+            result["reference"] = None
+            result["reference_error"] = f"Referans açılamadı ({resolved_ref}). {error}"
     else:
         result["reference"] = None
     return result
@@ -229,16 +265,72 @@ def ensure_siamese_prediction(result, before, after):
         result["siamese_message"] = f"Siamese U-Net ağırlığı doğrulanamadı: {error}"
 
 
-def render_metrics(prediction, reference, regions, elapsed):
+def _score_mask(prediction, reference, label_mask=None, full_coverage=True):
+    if label_mask is not None:
+        counts = change_counts_with_ignore(prediction, label_mask, full_coverage=full_coverage)
+        metrics = metrics_from_counts_with_ignore(counts)
+        return counts, metrics
+    counts = change_counts(prediction, reference)
+    counts["excluded_pixels"] = 0
+    counts["change_pixels"] = int(reference.sum())
+    counts["full_coverage"] = True
+    return counts, metrics_from_counts(**counts)
+
+
+def fmt_pct_opt(value):
+    return "Tanımsız" if value is None else fmt_pct(value)
+
+
+def render_metrics(
+    prediction,
+    reference,
+    regions,
+    elapsed,
+    *,
+    label_mask=None,
+    full_coverage=True,
+    is_manual_external_ref=False,
+):
     height, width = prediction.shape
     tile_count = tile_count_for_shape(height, width)
     changed_pct = float(prediction.mean())
 
     if reference is not None:
+        counts, metrics = _score_mask(
+            prediction, reference, label_mask=label_mask, full_coverage=full_coverage
+        )
+        excluded = int(counts.get("excluded_pixels", 0))
+        if not full_coverage:
+            col1, col2, col3, col4 = st.columns(4)
+            col1.metric(
+                "Etiketli Değişim Recall",
+                fmt_pct_opt(metrics["Recall"]),
+                "Kısmi referans (FP/F1 kapalı)",
+                delta_color="off", delta_arrow="off", border=True,
+            )
+            col2.metric(
+                "Görüntü Boyutu",
+                f"{fmt_int(width)} x {fmt_int(height)} px",
+                f"Hariç (255): {fmt_int(excluded)} px",
+                delta_color="off", delta_arrow="off", border=True,
+            )
+            col3.metric(
+                "En az 16 piksellik değişim bölgeleri",
+                fmt_int(regions["count"]),
+                f"Toplam tahmin alanı: {fmt_pct(changed_pct)} ({fmt_int(regions['total_pixels'])} px)",
+                delta_color="off", delta_arrow="off", border=True,
+            )
+            col4.metric(
+                "Çıkarım Süresi",
+                f"{fmt_float(elapsed)} sn",
+                f"CPU · float32 · {fmt_int(tile_count)} parça",
+                delta_color="off", delta_arrow="off", border=True,
+            )
+            return
+
         col1, col2, col3, col4 = st.columns(4)
-        counts = change_counts(prediction, reference)
-        metrics = metrics_from_counts(**counts)
-        if not reference.any():
+        has_change = int(counts.get("change_pixels", 0)) > 0
+        if not has_change:
             fp = counts["fp"]
             col1.metric("Sahne Durumu", "Değişim yok",
                         "0 yanlış alarm" if fp == 0 else f"{fmt_int(fp)} px yanlış alarm",
@@ -247,10 +339,14 @@ def render_metrics(prediction, reference, regions, elapsed):
             col2.metric("Referans Değişim", "0 px", f"Tahmin: {fmt_int(regions['total_pixels'])} px",
                         delta_color="off", delta_arrow="off", border=True)
         else:
-            col1.metric("Sahne F1", fmt_pct(metrics["F1"]), f"IoU {fmt_pct(metrics['IoU'])}",
+            f1_label = "Sahne F1 (manuel ref.)" if is_manual_external_ref else "Sahne F1"
+            iou_delta = f"IoU {fmt_pct_opt(metrics['IoU'])}"
+            if excluded:
+                iou_delta += f" · 255 hariç {fmt_int(excluded)} px"
+            col1.metric(f1_label, fmt_pct_opt(metrics["F1"]), iou_delta,
                         delta_color="off", delta_arrow="off", border=True)
             col2.metric("Precision / Recall",
-                        f"{fmt_pct(metrics['Precision'])} / {fmt_pct(metrics['Recall'])}",
+                        f"{fmt_pct_opt(metrics['Precision'])} / {fmt_pct_opt(metrics['Recall'])}",
                         f"FP {fmt_int(counts['fp'])} · FN {fmt_int(counts['fn'])} px",
                         delta_color="off", delta_arrow="off", border=True)
         col3.metric(
@@ -316,10 +412,18 @@ def render_method_comparison(result, before, after, alpha):
     panels.append(("TinyCD", result["prediction"]))
 
     reference = result.get("reference")
+    label_mask = result.get("label_mask")
+    valid_mask = result.get("valid_mask")
+    full_coverage = bool(result.get("full_coverage", True))
     if reference is None:
         st.info(
             "Bu sahnede referans etiketi yok; F1, Precision/Recall ve hata analizi yerine "
             "tahmin katmanları gösteriliyor."
+        )
+    elif not full_coverage:
+        st.info(
+            "Bu sahnede kısmi referans etiketi bulunduğu için FP ve F1 hesaplanmaz; "
+            "yalnızca etiketli bölgelerde görsel karşılaştırma gösterilir."
         )
 
     columns = st.columns(len(panels))
@@ -332,28 +436,64 @@ def render_method_comparison(result, before, after, alpha):
             )
             continue
 
-        counts = change_counts(mask, reference)
-        metrics = metrics_from_counts(**counts)
-        if reference.any():
-            heading = f"{name} · F1 {fmt_pct(metrics['F1'])}"
+        counts, metrics = _score_mask(
+            mask, reference, label_mask=label_mask, full_coverage=full_coverage
+        )
+        if not full_coverage:
+            heading = f"{name} · Recall {fmt_pct_opt(metrics['Recall'])}"
+            caption = (
+                f"TP {fmt_int(counts['tp'])} · FN {fmt_int(counts['fn'])} px "
+                f"(kısmi referans, FP hesaplanmaz)"
+            )
+        elif int(counts.get("change_pixels", 0)) > 0:
+            heading = f"{name} · F1 {fmt_pct_opt(metrics['F1'])}"
+            caption = (
+                f"TP {fmt_int(counts['tp'])} · FP {fmt_int(counts['fp'])} · FN {fmt_int(counts['fn'])} px"
+            )
         else:
             heading = f"{name} · Yanlış alarm {fmt_int(counts['fp'])} px"
+            caption = (
+                f"TP {fmt_int(counts['tp'])} · FP {fmt_int(counts['fp'])} · FN {fmt_int(counts['fn'])} px"
+            )
         column.subheader(heading)
-        column.image(png_bytes(error_overlay(after, mask, reference, alpha=alpha)), width="stretch")
-        column.caption(
-            f"TP {fmt_int(counts['tp'])} · FP {fmt_int(counts['fp'])} · FN {fmt_int(counts['fn'])} px"
+        column.image(
+            png_bytes(
+                error_overlay(
+                    after, mask, reference, alpha=alpha,
+                    valid_mask=valid_mask, show_fp=full_coverage,
+                )
+            ),
+            width="stretch",
         )
+        column.caption(caption)
 
     if reference is not None:
-        st.caption("Renkler · Yeşil: doğru yakalanan · Mor: kaçırılan · Turuncu: fazladan işaretlenen")
+        if valid_mask is not None and (~valid_mask).any():
+            st.caption(
+                "Renkler · Yeşil: doğru yakalanan · Mor: kaçırılan · Turuncu: fazladan işaretlenen · "
+                "Sarı: belirsiz / değerlendirme dışı (255)"
+            )
+        else:
+            st.caption("Renkler · Yeşil: doğru yakalanan · Mor: kaçırılan · Turuncu: fazladan işaretlenen")
     st.caption(COMPARISON_TEST_SUMMARY)
 
 
 def show_result(result, before, after):
     st.divider()
     reference = result.get("reference")
-    view_modes = VIEW_MODES_WITH_REF if reference is not None else VIEW_MODES_NO_REF
-    view_mode_key = "view_mode_ref" if reference is not None else "view_mode_noref"
+    label_mask = result.get("label_mask")
+    valid_mask = result.get("valid_mask")
+    full_coverage = bool(result.get("full_coverage", True))
+    is_manual_external_ref = bool(result.get("is_manual_external_ref", False))
+    if reference is None:
+        view_modes = VIEW_MODES_NO_REF
+        view_mode_key = "view_mode_noref"
+    elif is_manual_external_ref:
+        view_modes = VIEW_MODES_WITH_MANUAL_REF
+        view_mode_key = "view_mode_manual_ref"
+    else:
+        view_modes = VIEW_MODES_WITH_REF
+        view_mode_key = "view_mode_ref"
     if view_mode_key in st.session_state and st.session_state[view_mode_key] not in view_modes:
         st.session_state[view_mode_key] = view_modes[0]
 
@@ -371,14 +511,24 @@ def show_result(result, before, after):
 
     if reference is None and result.get("reference_error"):
         st.info(result["reference_error"])
+    elif is_manual_external_ref and result.get("reference_scope_note_tr"):
+        st.caption(f"Referans notu: {result['reference_scope_note_tr']}")
 
-    render_metrics(prediction, reference, regions, result["elapsed"])
+    render_metrics(
+        prediction,
+        reference,
+        regions,
+        result["elapsed"],
+        label_mask=label_mask,
+        full_coverage=full_coverage,
+        is_manual_external_ref=is_manual_external_ref,
+    )
     scene = result["scene"]
 
     if mode == "Tahmin Katmanı":
         overlay = png_bytes(prediction_overlay(after, prediction, alpha=alpha))
         overlay_caption = "Mavi katman: TinyCD değişim tahmini (sabit karar eşiği p > 0,5)."
-        if reference is None:
+        if reference is None or is_manual_external_ref:
             show_side_by_side_images(
                 before,
                 before_title,
@@ -389,13 +539,47 @@ def show_result(result, before, after):
         else:
             show_centered_image(overlay, overlay_caption)
     elif mode == "Hata Analizi":
-        counts = change_counts(prediction, reference)
-        comp = png_bytes(comparison_image(after, prediction, reference, scene, alpha=alpha))
-        show_centered_image(
-            comp,
-            f"Doğru (TP): {fmt_int(counts['tp'])} px · "
-            f"Kaçırılan (FN): {fmt_int(counts['fn'])} px · "
-            f"Fazladan (FP): {fmt_int(counts['fp'])} px",
+        counts, _ = _score_mask(
+            prediction, reference, label_mask=label_mask, full_coverage=full_coverage
+        )
+        comp = png_bytes(
+            comparison_image(
+                after, prediction, reference, scene,
+                alpha=alpha, valid_mask=valid_mask, show_fp=full_coverage,
+            )
+        )
+        excluded = int(counts.get("excluded_pixels", 0))
+        if not full_coverage:
+            err_caption = (
+                f"Doğru (TP): {fmt_int(counts['tp'])} px · "
+                f"Kaçırılan (FN): {fmt_int(counts['fn'])} px · "
+                f"Kısmi referans (etiketsiz alanlar FP sayılmaz)"
+            )
+        else:
+            err_caption = (
+                f"Doğru (TP): {fmt_int(counts['tp'])} px · "
+                f"Kaçırılan (FN): {fmt_int(counts['fn'])} px · "
+                f"Fazladan (FP): {fmt_int(counts['fp'])} px"
+            )
+        if excluded:
+            err_caption += f" · Değerlendirme dışı (255): {fmt_int(excluded)} px"
+        show_centered_image(comp, err_caption)
+    elif mode == "Referans Maskesi":
+        ref_overlay = png_bytes(reference_mask_overlay(after, label_mask, alpha=alpha))
+        lost_px = int((label_mask == 1).sum())
+        new_px = int((label_mask == 2).sum())
+        unc_px = int((label_mask == 255).sum())
+        show_side_by_side_images(
+            before,
+            before_title,
+            ref_overlay,
+            f"{after_title} · Manuel Referans Maskesi",
+            (
+                f"Kırmızı: kayıp yapı (1, {fmt_int(lost_px)} px) · "
+                f"Turkuaz: yeni yapı (2, {fmt_int(new_px)} px) · "
+                f"Sarı: belirsiz / değerlendirme dışı (255, {fmt_int(unc_px)} px). "
+                "TinyCD ikili değişim tespiti yapar; yapım/yıkım ayrımı manuel referans etiketinden gelir."
+            ),
         )
     elif mode == "Olasılık Haritası":
         heat = png_bytes(probability_heatmap(after, probabilities, threshold=THRESHOLD,
@@ -404,7 +588,7 @@ def show_result(result, before, after):
             "Koyu mor, turuncu ve parlak sarı artan değişim olasılığını gösterir. "
             "Mavi çizgi sabit karar eşiğini (p > 0,5) işaretler."
         )
-        if reference is None:
+        if reference is None or is_manual_external_ref:
             show_side_by_side_images(
                 before,
                 before_title,
@@ -426,7 +610,12 @@ def show_result(result, before, after):
         )
         dl_right.download_button(
             "TinyCD karşılaştırma görselini indir (.png)",
-            png_bytes(comparison_image(after, prediction, reference, scene, alpha=alpha)),
+            png_bytes(
+                comparison_image(
+                    after, prediction, reference, scene,
+                    alpha=alpha, valid_mask=valid_mask, show_fp=full_coverage,
+                )
+            ),
             file_name=f"{scene}_karsilastirma.png", mime="image/png",
             on_click="ignore", width="stretch",
         )
@@ -456,8 +645,33 @@ def main():
         key="split", on_change=clear_scene_result,
     )
     if split == "custom":
-        scenes = tuple(custom_by_id.keys())
+        cat_counts = {}
+        for scene in custom_scenes:
+            cat = scene["category_tr"]
+            cat_counts[cat] = cat_counts.get(cat, 0) + 1
+        cat_options = (ALL_CATEGORIES_LABEL,) + tuple(
+            cat for cat in s25b.DEMO_CATEGORIES_TR if cat_counts.get(cat, 0) > 0
+        )
+        selected_category = st.selectbox(
+            "Senaryo kategorisi",
+            cat_options,
+            format_func=lambda c: (
+                f"{ALL_CATEGORIES_LABEL} ({len(custom_scenes)})"
+                if c == ALL_CATEGORIES_LABEL
+                else f"{c} ({cat_counts[c]})"
+            ),
+            key="custom_category",
+            on_change=clear_scene_result,
+        )
+        filtered = (
+            custom_scenes
+            if selected_category == ALL_CATEGORIES_LABEL
+            else tuple(s for s in custom_scenes if s["category_tr"] == selected_category)
+        )
+        scenes = tuple(scene["id"] for scene in filtered)
         scene_key = "scene_custom"
+        if scene_key in st.session_state and st.session_state[scene_key] not in scenes:
+            st.session_state[scene_key] = scenes[0]
         sample = col_scene.selectbox(
             "Yer seç", scenes,
             format_func=lambda sid: format_custom_scene_name(custom_by_id[sid]),
@@ -480,28 +694,39 @@ def main():
     )
     run_clicked = col_action.button("Değişimi göster", type="primary", width="stretch")
 
+    reference_path = None
+    multiclass_reference = False
+    full_coverage = True
+    reference_scope_note_tr = ""
     if split == "custom":
         scene_meta = custom_by_id[sample]
         resolution = f"{float(scene_meta['target_resolution_m']):g}".replace(".", ",")
+        ref_status = (
+            "Manuel piksel referansı mevcut (0/1/2/255)"
+            if scene_meta["has_reference"]
+            else "Referans maskesi yok"
+        )
         st.caption(
             f"Yer: {scene_meta['display_name_tr']} · "
+            f"Kategori: {scene_meta['category_tr']} · "
             f"Tarihler: {scene_meta['t1_date']} -> {scene_meta['t2_date']} · "
             f"Çözünürlük: {resolution} m/piksel · "
             f"Alan: {fmt_extent(scene_meta['ground_extent_m'])} "
             f"({scene_meta['width']} x {scene_meta['height']} px, {scene_meta['crs']})"
         )
         st.caption(
+            f"Açıklama: {scene_meta['short_note_tr']} · {ref_status} · "
             f"Kaynak: {scene_meta['provider']} · "
             f"Lisans: {scene_meta['license']} ({scene_meta['license_url']})"
         )
-        t1_path = CUSTOM_SCENES_ROOT / sample / "t1.png"
-        t2_path = CUSTOM_SCENES_ROOT / sample / "t2.png"
+        t1_path = Path(scene_meta["t1_path"])
+        t2_path = Path(scene_meta["t2_path"])
         if not (t1_path.is_file() and t2_path.is_file()):
             st.warning(
                 f"{scene_meta['display_name_tr']} için yerel görüntü dosyaları bulunamadı. "
                 "Hazırlamak için aşağıdaki komutu çalıştırın:"
             )
-            st.code(PREPARE_CUSTOM_CMD, language="bash")
+            st.code(scene_meta.get("prepare_cmd", PREPARE_CUSTOM_CMD), language="bash")
             return
         try:
             before = load_demo_image(t1_path)
@@ -511,7 +736,11 @@ def main():
             return
         before_title = f"Önce ({scene_meta['t1_date']})"
         after_title = f"Sonra ({scene_meta['t2_date']})"
-        has_reference = False
+        has_reference = bool(scene_meta["has_reference"])
+        reference_path = scene_meta["reference_path"]
+        multiclass_reference = has_reference
+        full_coverage = scene_meta.get("reference_coverage") == "full_frame"
+        reference_scope_note_tr = scene_meta.get("reference_scope_note_tr", "")
     else:
         if sample in SENSITIVITY_OVERLAPS:
             st.caption(
@@ -543,6 +772,10 @@ def main():
                     before,
                     after,
                     has_reference=has_reference,
+                    reference_path=reference_path,
+                    multiclass_reference=multiclass_reference,
+                    full_coverage=full_coverage,
+                    reference_scope_note_tr=reference_scope_note_tr,
                     before_title=before_title,
                     after_title=after_title,
                 )
