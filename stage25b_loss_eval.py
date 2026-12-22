@@ -482,17 +482,29 @@ def build_scene_metadata(
     src_info: dict | None = None,
     existing_meta: dict | None = None,
 ) -> dict:
-    """Build tinycd_loss_masks-compatible metadata.json while preserving existing annotations."""
+    """Build tinycd_loss_masks-compatible metadata.json while preserving existing review & annotations."""
     record = json.loads(json.dumps(scene))
     record["reviewed"] = False
-    if isinstance(existing_meta, dict):
+    if existing_meta is not None:
+        if not isinstance(existing_meta, dict):
+            raise ValueError(f"Expected existing metadata dict, got {type(existing_meta).__name__}")
+        if "reviewed" in existing_meta and existing_meta["reviewed"] is not None:
+            if not isinstance(existing_meta["reviewed"], bool):
+                raise ValueError(
+                    f"Existing metadata 'reviewed' must be bool, got {type(existing_meta['reviewed']).__name__}"
+                )
+            record["reviewed"] = existing_meta["reviewed"]
         for key in ANNOTATION_METADATA_KEYS:
             if key in existing_meta and existing_meta[key] is not None:
                 record[key] = json.loads(json.dumps(existing_meta[key]))
         if existing_meta.get("reviewer"):
+            if not isinstance(existing_meta["reviewer"], str):
+                raise ValueError("Existing metadata 'reviewer' must be str")
             record["reviewer"] = existing_meta["reviewer"]
         existing_files = existing_meta.get("files")
-        if isinstance(existing_files, dict):
+        if existing_files is not None:
+            if not isinstance(existing_files, dict):
+                raise ValueError("Existing metadata 'files' must be dict")
             files_out = record.setdefault("files", {})
             for key in ("label", "polygons"):
                 if isinstance(existing_files.get(key), dict):
@@ -656,8 +668,14 @@ def prepare_loss_eval_scenes(
             if meta_path.is_file():
                 try:
                     existing_meta = json.loads(meta_path.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    existing_meta = None
+                except (OSError, ValueError) as exc:
+                    raise RuntimeError(
+                        f"{sid}: existing metadata.json is unreadable or corrupt; refusing to overwrite: {exc}"
+                    ) from exc
+                if not isinstance(existing_meta, dict):
+                    raise RuntimeError(
+                        f"{sid}: existing metadata.json must be a JSON object; refusing to overwrite"
+                    )
             meta_record = build_scene_metadata(
                 scene,
                 t1_sha=t1_sha,

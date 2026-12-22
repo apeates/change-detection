@@ -1286,8 +1286,170 @@ def verify_annotation_package(
     return verified
 
 
+_UNLABELED_PLACEHOLDERS: dict[str, set] = {
+    "labeling_status": {None, "", "stage_25b1_imagery_selected_awaiting_approval"},
+    "labeling_method": {None, "", "pending_stage_25b2"},
+    "labeler": {None, "", "pending_stage_25b2"},
+    "qa_auditor": {None, "", "pending_independent_qa"},
+    "qa_status": {None, "", "pending_independent_qa"},
+    "reviewer": {None, "", "pending_human_review"},
+    "qa_notes": {None, ""},
+}
+_METADATA_FIELD_TYPES: dict[str, type] = {
+    "reviewed": bool,
+    "reviewer": str,
+    "qa_notes": str,
+    "qa_auditor": str,
+    "qa_status": str,
+    "labeling_status": str,
+    "labeling_method": str,
+    "labeler": str,
+    "labeled_counts": dict,
+    "label_pixel_summary": dict,
+}
+
+
+def _is_placeholder_meta_value(key: str, value) -> bool:
+    if key in _UNLABELED_PLACEHOLDERS:
+        return value in _UNLABELED_PLACEHOLDERS[key]
+    return value is None
+
+
+def _inspect_local_metadata_for_restore(
+    dst_meta: Path,
+    ann: dict,
+) -> tuple[dict | None, list[dict]]:
+    """Read and validate existing local metadata.json before any restore writes."""
+    if not dst_meta.is_file():
+        return None, []
+    try:
+        raw = json.loads(dst_meta.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return None, [
+            {
+                "file": "metadata.json",
+                "field": None,
+                "reason": "corrupt_json",
+                "detail": str(exc),
+            }
+        ]
+    if not isinstance(raw, dict):
+        return None, [
+            {
+                "file": "metadata.json",
+                "field": None,
+                "reason": "invalid_root_type",
+                "detail": f"Expected JSON object, got {type(raw).__name__}",
+            }
+        ]
+
+    conflicts: list[dict] = []
+    if "files" in raw and raw["files"] is not None and not isinstance(raw["files"], dict):
+        conflicts.append(
+            {
+                "file": "metadata.json",
+                "field": "files",
+                "reason": "invalid_field_type",
+                "detail": f"Expected dict for 'files', got {type(raw['files']).__name__}",
+            }
+        )
+
+    for key, expected_type in _METADATA_FIELD_TYPES.items():
+        if key not in raw or raw[key] is None:
+            continue
+        local_val = raw[key]
+        if expected_type is bool:
+            if not isinstance(local_val, bool):
+                conflicts.append(
+                    {
+                        "file": "metadata.json",
+                        "field": key,
+                        "reason": "invalid_field_type",
+                        "detail": f"Expected bool for '{key}', got {type(local_val).__name__}",
+                    }
+                )
+                continue
+        elif not isinstance(local_val, expected_type):
+            conflicts.append(
+                {
+                    "file": "metadata.json",
+                    "field": key,
+                    "reason": "invalid_field_type",
+                    "detail": f"Expected {expected_type.__name__} for '{key}', got {type(local_val).__name__}",
+                }
+            )
+            continue
+
+        pkg_val = ann.get(key)
+        if key == "reviewed":
+            if local_val != bool(pkg_val):
+                conflicts.append(
+                    {
+                        "file": "metadata.json",
+                        "field": key,
+                        "reason": "metadata_conflict",
+                        "local_value": local_val,
+                        "package_value": bool(pkg_val),
+                    }
+                )
+            continue
+
+        if _is_placeholder_meta_value(key, local_val):
+            continue
+        if pkg_val is None:
+            conflicts.append(
+                {
+                    "file": "metadata.json",
+                    "field": key,
+                    "reason": "metadata_conflict",
+                    "local_value": local_val,
+                    "package_value": None,
+                }
+            )
+        elif local_val != pkg_val:
+            conflicts.append(
+                {
+                    "file": "metadata.json",
+                    "field": key,
+                    "reason": "metadata_conflict",
+                    "local_value": local_val,
+                    "package_value": pkg_val,
+                }
+            )
+
+    local_files = raw.get("files") if isinstance(raw.get("files"), dict) else {}
+    for fkey in ("label", "polygons"):
+        entry = local_files.get(fkey)
+        if entry is None:
+            continue
+        if not isinstance(entry, dict):
+            conflicts.append(
+                {
+                    "file": "metadata.json",
+                    "field": f"files.{fkey}",
+                    "reason": "invalid_field_type",
+                    "detail": f"Expected dict for 'files.{fkey}', got {type(entry).__name__}",
+                }
+            )
+            continue
+        local_sha = entry.get("sha256")
+        pkg_sha = (ann.get("files") or {}).get(fkey, {}).get("sha256")
+        if local_sha and pkg_sha and str(local_sha).lower() != str(pkg_sha).lower():
+            conflicts.append(
+                {
+                    "file": "metadata.json",
+                    "field": f"files.{fkey}.sha256",
+                    "reason": "metadata_conflict",
+                    "local_value": local_sha,
+                    "package_value": pkg_sha,
+                }
+            )
+
+    return raw, conflicts
+
+
 def _merge_annotation_into_metadata(entry: dict, ann: dict, existing_meta: dict | None) -> dict:
-    """Merge portable annotation metadata into a working metadata.json dict without losing t1/t2 info."""
+    """Merge portable annotation metadata into a working metadata.json dict without overwriting local review."""
     sid = entry["id"]
     base = json.loads(json.dumps(existing_meta)) if isinstance(existing_meta, dict) else json.loads(json.dumps(entry))
     for key in (
@@ -1301,9 +1463,12 @@ def _merge_annotation_into_metadata(entry: dict, ann: dict, existing_meta: dict 
         "label_pixel_summary",
     ):
         if key in ann and ann[key] is not None:
-            base[key] = json.loads(json.dumps(ann[key]))
-    base["reviewer"] = ann.get("reviewer", "pending_human_review")
-    base["reviewed"] = False
+            if key not in base or _is_placeholder_meta_value(key, base.get(key)):
+                base[key] = json.loads(json.dumps(ann[key]))
+    if "reviewer" not in base or _is_placeholder_meta_value("reviewer", base.get("reviewer")):
+        base["reviewer"] = ann.get("reviewer", "pending_human_review")
+    if "reviewed" not in base or base.get("reviewed") is None:
+        base["reviewed"] = bool(ann.get("reviewed", False))
     rel_dir = f"runs/stage25/labels/{sid}"
     files = base.setdefault("files", {})
     files["label"] = {
@@ -1378,10 +1543,17 @@ def restore_annotations_from_package(
                             conflict["differing_pixels"] = None
                     conflicts.append(conflict)
 
+        existing_meta, meta_conflicts = _inspect_local_metadata_for_restore(dst_meta, ann)
+        conflicts.extend(meta_conflicts)
+
         if conflicts:
+            conflict_fields = [
+                c["field"] for c in conflicts if c.get("field") is not None
+            ]
             results[sid] = {
                 "status": "conflict",
                 "conflicts": conflicts,
+                "conflict_fields": conflict_fields,
                 "label_sha256": info["label_sha256"],
                 "polygons_sha256": info["polygons_sha256"],
             }
@@ -1395,9 +1567,6 @@ def restore_annotations_from_package(
             _atomic_write_bytes(dst_geo, pkg_geo_bytes)
             wrote_any = True
 
-        existing_meta = None
-        if dst_meta.is_file():
-            existing_meta = json.loads(dst_meta.read_text(encoding="utf-8"))
         merged_meta = _merge_annotation_into_metadata(entry, ann, existing_meta)
         if existing_meta != merged_meta:
             _atomic_write_text(dst_meta, json.dumps(merged_meta, indent=2, ensure_ascii=False) + "\n")
