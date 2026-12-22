@@ -1,7 +1,9 @@
 """Tests for Stage 2.5B-2 polygon GeoJSON, lossless rasterization, 6-panel review packs, and gallery."""
 
+import copy
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 
@@ -247,6 +249,173 @@ class Stage25BLabelingTests(unittest.TestCase):
             self.assertNotIn("http://", html_text)
             self.assertNotIn("https://", html_text)
             self.assertIn("reviewed=false", html_text)
+
+    def test_rfc7946_winding_and_geometry_pixel_consistency_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, meta = _make_fake_scene_dir(Path(tmp))
+            fc = s25l.build_polygons_geojson(
+                meta,
+                [
+                    {
+                        "building_id": "L01",
+                        "class_code": 1,
+                        "rings": [
+                            [[4, 4], [24, 4], [24, 24], [4, 24], [4, 4]],
+                            [[10, 10], [18, 10], [18, 18], [10, 18], [10, 10]],
+                        ],
+                    }
+                ],
+            )
+            # Start-vertex rotation on WGS84 ring still represents identical geometry
+            rotated = copy.deepcopy(fc)
+            outer = rotated["features"][0]["geometry"]["coordinates"][0][:-1]
+            rot = outer[2:] + outer[:2]
+            rotated["features"][0]["geometry"]["coordinates"][0] = rot + [rot[0]]
+            self.assertEqual(
+                s25l.validate_polygons_geojson(rotated, 64, 64, check_rfc7946=True),
+                [],
+            )
+
+            # Reversed outer winding violates RFC 7946 and normalize_geojson_rfc7946 repairs it
+            bad_winding = copy.deepcopy(fc)
+            bad_winding["features"][0]["geometry"]["coordinates"][0] = list(
+                reversed(bad_winding["features"][0]["geometry"]["coordinates"][0])
+            )
+            errs_wind = s25l.validate_polygons_geojson(bad_winding, 64, 64, check_rfc7946=True)
+            self.assertTrue(any("counter-clockwise" in e for e in errs_wind), errs_wind)
+            fixed, changed = s25l.normalize_geojson_rfc7946(bad_winding)
+            self.assertTrue(changed)
+            self.assertEqual(s25l.validate_polygons_geojson(fixed, 64, 64, check_rfc7946=True), [])
+            np.testing.assert_array_equal(
+                s25l.rasterize_polygons(fc, 64, 64),
+                s25l.rasterize_polygons(fixed, 64, 64),
+            )
+
+            # Contradiction between WGS84 geometry and pixel_rings must NEVER be silently ignored
+            contradict = copy.deepcopy(fc)
+            contradict["features"][0]["geometry"]["coordinates"][0][0][0] += 0.0005
+            contradict["features"][0]["geometry"]["coordinates"][0][-1][0] += 0.0005
+            errs_contra = s25l.validate_polygons_geojson(contradict, 64, 64, check_rfc7946=False)
+            self.assertTrue(any("geometry vs pixel_rings mismatch" in e for e in errs_contra), errs_contra)
+
+    def test_portable_package_round_trip_all_nine_scenes_into_clean_temp_dir(self):
+        pkg_root = s25l.DEFAULT_ANNOTATION_PACKAGE_ROOT
+        self.assertTrue(pkg_root.is_dir(), "Tracked data/annotations/naip package must exist")
+        manifest = json.loads(s25b.DEFAULT_EVAL_MANIFEST.read_text(encoding="utf-8"))
+        self.assertEqual(len(manifest["scenes"]), 9)
+
+        verified = s25l.verify_annotation_package(
+            package_root=pkg_root, manifest_path=s25b.DEFAULT_EVAL_MANIFEST
+        )
+        self.assertEqual(len(verified), 9)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            clean_labels = Path(tmp) / "labels"
+            first = s25l.restore_annotations_from_package(
+                package_root=pkg_root,
+                labels_root=clean_labels,
+                manifest_path=s25b.DEFAULT_EVAL_MANIFEST,
+            )
+            self.assertEqual(len(first), 9)
+            self.assertFalse((clean_labels / "freeze.json").exists())
+
+            for entry in manifest["scenes"]:
+                sid = entry["id"]
+                info = first[sid]
+                self.assertEqual(info["status"], "restored")
+                self.assertTrue(info["png_byte_identical"])
+                self.assertTrue(info["decoded_pixel_identical"])
+                self.assertEqual(info["rerasterized_pixel_diffs"], 0)
+
+                dst_dir = clean_labels / sid
+                gj = json.loads((dst_dir / "polygons.geojson").read_text(encoding="utf-8"))
+                mask = tlm.read_mask(dst_dir / "label.png", (0, 1, 2, 255))
+                self.assertEqual(mask.shape, (int(entry["height"]), int(entry["width"])))
+                reraster = s25l.rasterize_polygons(gj, int(entry["width"]), int(entry["height"]))
+                np.testing.assert_array_equal(mask, reraster)
+                meta = json.loads((dst_dir / "metadata.json").read_text(encoding="utf-8"))
+                self.assertIs(meta["reviewed"], False)
+                self.assertEqual(meta["files"]["label"]["sha256"], info["label_sha256"])
+
+            # Second restore into the same directory must be a strict no-op
+            second = s25l.restore_annotations_from_package(
+                package_root=pkg_root,
+                labels_root=clean_labels,
+                manifest_path=s25b.DEFAULT_EVAL_MANIFEST,
+            )
+            self.assertTrue(all(v["status"] == "up_to_date" for v in second.values()), second)
+
+    def test_restore_protects_diverging_local_files_and_rejects_corrupt_package(self):
+        pkg_root = s25l.DEFAULT_ANNOTATION_PACKAGE_ROOT
+        sid = "chicago_roseland_lasalle_loss"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            labels_root = tmp_path / "labels"
+            s25l.restore_annotations_from_package(
+                package_root=pkg_root,
+                labels_root=labels_root,
+                manifest_path=s25b.DEFAULT_EVAL_MANIFEST,
+                scene_ids=[sid],
+            )
+            # Mutate local label.png: restore must report conflict and NOT overwrite
+            dst_label = labels_root / sid / "label.png"
+            mutated = tlm.read_mask(dst_label, (0, 1, 2, 255)).copy()
+            mutated[0, 0] = 1 if mutated[0, 0] == 0 else 0
+            Image.fromarray(mutated, mode="L").save(dst_label, format="PNG", compress_level=6)
+            mutated_bytes = dst_label.read_bytes()
+
+            conflict_res = s25l.restore_annotations_from_package(
+                package_root=pkg_root,
+                labels_root=labels_root,
+                manifest_path=s25b.DEFAULT_EVAL_MANIFEST,
+                scene_ids=[sid],
+            )
+            self.assertEqual(conflict_res[sid]["status"], "conflict")
+            self.assertEqual(conflict_res[sid]["conflicts"][0]["differing_pixels"], 1)
+            self.assertEqual(dst_label.read_bytes(), mutated_bytes)
+
+            # Tamper with a temporary copy of the package: restore must fail before writing anything
+            bad_pkg = tmp_path / "bad_pkg"
+            shutil.copytree(pkg_root / sid, bad_pkg / sid)
+            (bad_pkg / sid / "label.png").write_bytes(mutated_bytes)
+            fresh_target = tmp_path / "fresh_target"
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                s25l.restore_annotations_from_package(
+                    package_root=bad_pkg,
+                    labels_root=fresh_target,
+                    manifest_path=s25b.DEFAULT_EVAL_MANIFEST,
+                    scene_ids=[sid],
+                )
+            self.assertFalse((fresh_target / sid / "label.png").exists())
+
+    def test_image_prep_metadata_preserves_existing_annotation_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, meta = _make_fake_scene_dir(Path(tmp))
+            existing = {
+                **meta,
+                "labeling_status": "agent_labeled_awaiting_human_review",
+                "labeling_method": "pixel_level_roof_polygons",
+                "labeler": "swarm-labeler",
+                "qa_auditor": "swarm-qa",
+                "qa_status": "qa_passed_awaiting_human_review",
+                "labeled_counts": {"lost_buildings": 3, "new_buildings": 0, "uncertain_regions": 0, "total_polygons": 3},
+                "label_pixel_summary": {"total_pixels": 4096, "evaluable_pixels": 4096},
+                "files": {
+                    **meta["files"],
+                    "label": {"path": "runs/stage25/labels/demo_scene/label.png", "sha256": "a" * 64},
+                    "polygons": {"path": "runs/stage25/labels/demo_scene/polygons.geojson", "sha256": "b" * 64},
+                },
+            }
+            updated = s25b.build_scene_metadata(
+                meta, t1_sha="1" * 64, t2_sha="2" * 64, existing_meta=existing
+            )
+            self.assertEqual(updated["files"]["t1"]["sha256"], "1" * 64)
+            self.assertEqual(updated["files"]["t2"]["sha256"], "2" * 64)
+            self.assertEqual(updated["files"]["label"]["sha256"], "a" * 64)
+            self.assertEqual(updated["files"]["polygons"]["sha256"], "b" * 64)
+            self.assertEqual(updated["labeler"], "swarm-labeler")
+            self.assertEqual(updated["qa_auditor"], "swarm-qa")
+            self.assertIs(updated["reviewed"], False)
 
 
 if __name__ == "__main__":
