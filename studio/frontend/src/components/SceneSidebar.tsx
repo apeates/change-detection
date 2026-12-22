@@ -189,10 +189,6 @@ export function SceneSidebar({
                   );
                 })}
               </div>
-
-              {catalog?.split_purpose_tr && (
-                <div className="group-context-note">{catalog.split_purpose_tr}</div>
-              )}
             </div>
           </div>
         </div>

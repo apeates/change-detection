@@ -100,10 +100,7 @@ export function InspectorPanel({
   const dateRange = scene ? formatDateRange(scene.t1_date, scene.t2_date) : null;
   const modelAligned = isBenchmarkModelAligned(benchmark, activeResult);
   const primaryMetric = resolvePrimaryMetricKind(scene, ref);
-  const splitBadgeText =
-    scene?.category_tr && scene?.split_purpose_tr
-      ? `${scene.category_tr} · ${scene.split_purpose_tr}`
-      : scene?.category_tr ?? scene?.split_purpose_tr ?? null;
+  const splitBadgeText = scene?.category_tr ?? null;
 
   return (
     <aside className="inspector-gutter" aria-label="Katmanlar ve sonuçlar">
@@ -151,10 +148,10 @@ export function InspectorPanel({
                         </span>
                       </div>
                     )}
-                    {scene.split_purpose_tr && (
+                    {scene.category_tr && (
                       <div className="kv-row">
                         <span className="kv-key">Bölüm</span>
-                        <span className="kv-val">{scene.split_purpose_tr}</span>
+                        <span className="kv-val">{scene.category_tr}</span>
                       </div>
                     )}
                   </>

@@ -142,6 +142,7 @@ export function StageCanvas({
     image: null,
   });
   const lastCenteredResultIdRef = useRef<string | null>(null);
+  const frameColorRef = useRef<string>("");
   const rafRef = useRef<number | null>(null);
 
   const [zoomPercent, setZoomPercent] = useState(100);
@@ -237,7 +238,7 @@ export function StageCanvas({
     }
 
     // Subtle 1px frame around image so light roofs in Paper theme stay crisp against #E7E6E2 mat.
-    const frameColor = getComputedStyle(document.documentElement).getPropertyValue("--stage-frame").trim();
+    const frameColor = frameColorRef.current;
     if (frameColor) {
       ctx.strokeStyle = frameColor;
       ctx.lineWidth = 1;
@@ -438,10 +439,18 @@ export function StageCanvas({
     };
   }, [result, activeLayer, scene?.id, schedulePaint, onResultExpired, onLayerError]);
 
-  // Repaint on viewMode, opacity, or theme change with ZERO network calls.
+  // Cache --stage-frame color on theme change (avoids forced style recalc inside ResizeObserver frames).
+  useEffect(() => {
+    frameColorRef.current = getComputedStyle(document.documentElement)
+      .getPropertyValue("--stage-frame")
+      .trim();
+    schedulePaint();
+  }, [theme, schedulePaint]);
+
+  // Repaint on viewMode or opacity change with ZERO network calls.
   useEffect(() => {
     schedulePaint();
-  }, [viewMode, opacityPercent, theme, schedulePaint]);
+  }, [viewMode, opacityPercent, schedulePaint]);
 
   // Release GPU/ImageBitmap memory on unmount.
   useEffect(() => {
@@ -646,12 +655,11 @@ export function StageCanvas({
 
   const dateRange = scene ? formatDateRange(scene.t1_date, scene.t2_date) : null;
   const hasOverlay = Boolean(result && result.scene_id === scene?.id && activeLayer !== "original");
+  const showFooterLegend =
+    hasOverlay && (activeLayer === "error" || activeLayer === "reference" || activeLayer === "probability");
   const showFpInLegend = result?.reference.full_coverage ?? true;
   const hasExcludedPixels = (result?.reference.counts?.excluded_pixels ?? 0) > 0;
   const infernoCss = `linear-gradient(90deg, ${INFERNO_GRADIENT_STOPS.join(", ")})`;
-
-  const dimWidth = result?.image.width ?? scene?.width;
-  const dimHeight = result?.image.height ?? scene?.height;
   const nextThemeLabel = theme === "dark" ? "Açık temaya geç (Paper)" : "Koyu temaya geç (Graphite)";
 
   return (
@@ -858,102 +866,66 @@ export function StageCanvas({
         )}
       </div>
 
-      <footer className="stage-footer">
-        <div className="legend-group">
-          {!hasOverlay && (
-            <span className="legend-note">
-              {viewMode === "swipe"
-                ? "Sol: Önce (T1) · Sağ: Sonra (T2) · Ayırıcıyı sürükleyin veya ok tuşlarını kullanın"
-                : viewMode === "before"
-                  ? "Önce (T1) görüntüsü"
-                  : "Sonra (T2) görüntüsü"}
-            </span>
-          )}
-
-          {hasOverlay && activeLayer === "prediction" && (
-            <>
-              <span className="legend-item">
-                <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.prediction }} />
-                Değişim tahmini (p &gt; 0,5)
-              </span>
-              {viewMode === "swipe" && (
-                <span className="legend-note">Sürgüde sol T1 temiz, sağ T2 katmanlı</span>
-              )}
-            </>
-          )}
-
-          {hasOverlay && activeLayer === "error" && (
-            <>
-              <span className="legend-item">
-                <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.tp }} />
-                Doğru (TP)
-              </span>
-              <span className="legend-item">
-                <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.fn }} />
-                Kaçırılan (FN)
-              </span>
-              {showFpInLegend && (
+      {showFooterLegend && (
+        <footer className="stage-footer">
+          <div className="legend-group">
+            {activeLayer === "error" && (
+              <>
                 <span className="legend-item">
-                  <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.fp }} />
-                  Fazladan (FP)
+                  <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.tp }} />
+                  Doğru (TP)
                 </span>
-              )}
-              {hasExcludedPixels && (
                 <span className="legend-item">
-                  <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.excluded }} />
-                  Hariç (255)
+                  <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.fn }} />
+                  Kaçırılan (FN)
                 </span>
-              )}
-              {viewMode === "swipe" && (
-                <span className="legend-note">Sol T1 temiz, sağ T2 katmanlı</span>
-              )}
-            </>
-          )}
+                {showFpInLegend && (
+                  <span className="legend-item">
+                    <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.fp }} />
+                    Fazladan (FP)
+                  </span>
+                )}
+                {hasExcludedPixels && (
+                  <span className="legend-item">
+                    <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.excluded }} />
+                    Hariç (255)
+                  </span>
+                )}
+              </>
+            )}
 
-          {hasOverlay && activeLayer === "reference" && (
-            <>
-              <span className="legend-item">
-                <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.refLost }} />
-                Kayıp yapı (1)
-              </span>
-              <span className="legend-item">
-                <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.refNew }} />
-                Yeni yapı (2)
-              </span>
-              {hasExcludedPixels && (
+            {activeLayer === "reference" && (
+              <>
                 <span className="legend-item">
-                  <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.excluded }} />
-                  Hariç (255)
+                  <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.refLost }} />
+                  Kayıp yapı (1)
                 </span>
-              )}
-              {viewMode === "swipe" && (
-                <span className="legend-note">Sol T1 temiz, sağ T2 katmanlı</span>
-              )}
-            </>
-          )}
+                <span className="legend-item">
+                  <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.refNew }} />
+                  Yeni yapı (2)
+                </span>
+                {hasExcludedPixels && (
+                  <span className="legend-item">
+                    <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.excluded }} />
+                    Hariç (255)
+                  </span>
+                )}
+              </>
+            )}
 
-          {hasOverlay && activeLayer === "probability" && (
-            <div className="prob-scale">
-              <span className="mono">0,00</span>
-              <div className="prob-bar-wrap" style={{ background: infernoCss }}>
-                <span className="prob-threshold-tick" title="Karar eşiği: 0,50" />
+            {activeLayer === "probability" && (
+              <div className="prob-scale">
+                <span className="mono">0,00</span>
+                <div className="prob-bar-wrap" style={{ background: infernoCss }}>
+                  <span className="prob-threshold-tick" title="Karar eşiği: 0,50" />
+                </div>
+                <span className="mono">1,00</span>
+                <span className="legend-note">Eşik 0,50</span>
               </div>
-              <span className="mono">1,00</span>
-              <span className="legend-note">Eşik 0,50</span>
-              {viewMode === "swipe" && (
-                <span className="legend-note">· Sol T1 temiz, sağ T2 katmanlı</span>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="stage-tech-meta tabular-nums">
-          {dimWidth && dimHeight ? `${dimWidth} × ${dimHeight} px` : ""}
-          {scene?.target_resolution_m
-            ? ` · ${scene.target_resolution_m.toLocaleString("tr-TR")} m/px`
-            : ""}
-        </div>
-      </footer>
+            )}
+          </div>
+        </footer>
+      )}
     </section>
   );
 }
