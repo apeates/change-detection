@@ -50,16 +50,18 @@ Terminali sunum boyunca açık tut. Kapatmak için terminalde **Ctrl+C** kullan.
 
 5. **LEVIR-CD görüntüleri:** Doğrulama görüntüleri `data/levir-cd/val/A/`, `data/levir-cd/val/B/` ve `data/levir-cd/val/label/` altında hazırdır. Yerelde `data/levir-cd/test/` klasörü de varsa üstteki **Veri bölümü** seçicisinde `Test (128)` seçeneği otomatik görünür.
 
-6. **16 adet LEVIR dışı NAIP örneği (ilk kurulumda tek seferlik):** Önce NAIP pencere indirme bağımlılıklarını (`rasterio`, `certifi`) kur, ardından iki hazır manifestteki toplam 16 ortofoto çiftini doğrula veya hazırla:
+6. **16 adet LEVIR dışı NAIP örneği (ilk kurulumda tek seferlik):** Kaynak görüntü hazırlama ile izlenen etiket geri yükleme adımları ayrıdır:
 
    ```sh
    .venv/bin/python -m pip install -r requirements-custom-scenes.txt
    MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl .venv/bin/python prepare_custom_scenes.py
    MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl .venv/bin/python stage25b_loss_eval.py
+   .venv/bin/python -B stage25b_labeling.py --restore-annotations
    ```
 
    - İlk 7 sahne (`custom_scenes.json`) `artifacts/custom_scenes/<sahne>/` altında tutulur ve referans etiketi içermez.
-   - Diğer 9 sahne (`stage25b_loss_eval.json`) tek kopya olarak `runs/stage25/labels/<sahne>/` altında tutulur; proje içinde hazırlanmış manuel piksel referans maskelerini (`label.png`, değerler `0/1/2/255`) ve düzenlenebilir `polygons.geojson` dosyalarını taşır.
+   - Diğer 9 sahnenin görüntüleri (`stage25b_loss_eval.json`) `runs/stage25/labels/<sahne>/` altında tutulur. Etiketlerin tek doğruluk kaynağı Git'te izlenen `data/annotations/naip/<sahne>/` paketidir (`polygons.geojson`, `label.png`, `annotation.json`). `--restore-annotations` komutu paketi SHA-256, RFC 7946 yönü ve yeniden rasterleştirme ile doğruladıktan sonra `runs/stage25/labels/<sahne>/` altına güvenle geri yükler; yerel dosya aynıysa işlem yapmaz, farklıysa üzerine yazmadan farkı bildirir. Görüntü hazırlığı mevcut etiket metadata alanlarını korur.
+   - Bu 9 sahne demo kataloğunda yer aldığı için proje içi manuel referans (`reviewed=false`) olarak sunulur; kör veya bağımsız benchmark değildir.
    - Tüm 16 sahne **USDA Farm Service Agency (NAIP)**, **Microsoft Planetary Computer** (`https://planetarycomputer.microsoft.com/dataset/naip`), **ABD Kamu Malı (U.S. Public Domain)** kapsamındadır (`0,6 m/piksel`). İlk kurulum tamamlandıktan sonra demo dış ağ isteği yapmadan tamamen çevrimdışı çalışır.
 
 7. **İsteğe bağlı Siamese U-Net ağırlığı (üçlü Yöntem Kıyası için):** Kilitli 30 epoch hafif Siamese U-Net ağırlığı doğrudan `runs/reference_inputs/siamese_best.pt` yolundan okunur (beklenen SHA-256 `9ea5ebb4ac896b708576f5e6fa169d29ac846f5b0420b421995e1a64ef1df5f9`). Yalnızca **Yöntem Kıyası** ilk kez açıldığında yüklenir. Dosya yoksa veya hash uyuşmazsa uygulama kapanmaz; Piksel Farkı ve TinyCD panelleri kullanılabilir kalır.

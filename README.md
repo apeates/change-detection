@@ -41,7 +41,7 @@ Gerçek 10 m çözünürlüklü Sentinel-2 görüntüleri üzerinde bir keşif p
 Uygulamadaki **LEVIR dışı örnekler** bölümü, Teksas dışındaki farklı ABD eyaletlerinden **USDA Farm Service Agency (NAIP)** ortofoto çiftlerinden oluşan toplam **16 hazır sahneyi** 5 kategori altında sunar (`0,6 m/piksel`, Microsoft Planetary Computer, ABD Kamu Malı).
 
 - **7 etiketsiz sahne** ([custom_scenes.json](custom_scenes.json), `artifacts/custom_scenes/`): Irvine, Commerce City, Meridian, South Jordan (Daybreak), Sacramento (Twin Rivers), South Jordan (Founders Park), Fargo (River Drive South). Bu sahnelerde yer gerçeği yoktur; yalnızca görsel inceleme ve tahmin alanı gösterilir.
-- **9 manuel piksel referanslı sahne** ([stage25b_loss_eval.json](stage25b_loss_eval.json), `runs/stage25/labels/`): Chicago, Kansas City, Cincinnati, Louisville, Atlanta, Richmond, Norfolk, Phoenix, Denver. Tüm karede üretilmiş proje içi manuel referans maskeleri (`0` sabit, `1` kayıp yapı, `2` yeni yapı, `255` belirsiz / değerlendirme dışı) ve GeoJSON çatı poligonları içerir ([docs/stage25b_loss_eval_protocol.md](docs/stage25b_loss_eval_protocol.md), [docs/stage25b_qa_report.md](docs/stage25b_qa_report.md)).
+- **9 manuel piksel referanslı sahne** ([stage25b_loss_eval.json](stage25b_loss_eval.json), kaynak etiket paketi `data/annotations/naip/`, yerel çalışma kopyası `runs/stage25/labels/`): Chicago, Kansas City, Cincinnati, Louisville, Atlanta, Richmond, Norfolk, Phoenix, Denver. Tüm karede üretilmiş proje içi manuel referans maskeleri (`0` sabit, `1` kayıp yapı, `2` yeni yapı, `255` belirsiz / değerlendirme dışı; `reviewed=false`) ve RFC 7946 uyumlu GeoJSON çatı poligonları içerir ([docs/stage25b_loss_eval_protocol.md](docs/stage25b_loss_eval_protocol.md), [docs/stage25b_qa_report.md](docs/stage25b_qa_report.md)).
 
 | Kategori | Sahneler (toplam 16) | Referans durumu |
 |---|---|---|
@@ -90,21 +90,36 @@ Demo ilk kurulum tamamlandıktan sonra çevrimdışı çalışır. Doğrulama g�
 
 5. İsteğe bağlı üçlü **Yöntem Kıyası** için kilitli hafif Siamese U-Net ağırlığını `runs/reference_inputs/siamese_best.pt` yolunda tut (SHA-256 `9ea5ebb4ac896b708576f5e6fa169d29ac846f5b0420b421995e1a64ef1df5f9`).
 
-6. **LEVIR dışı örnekler** (16 sahne) için NAIP bağımlılıklarını kur ve yerel görüntüleri hazırla/doğrula:
+6. **LEVIR dışı örnekler (16 sahne):** Kaynak görüntü hazırlama ve izlenen etiket geri yükleme adımları ayrıdır:
 
-   ```sh
-   .venv/bin/python -m pip install -r requirements-custom-scenes.txt
-   MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl .venv/bin/python prepare_custom_scenes.py
-   MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl .venv/bin/python stage25b_loss_eval.py
-   ```
+   - Kaynak NAIP görüntü çiftlerini hazırla veya doğrula (`rasterio`, `certifi` gerekir):
 
-7. Demoyu başlat ve tarayıcıda **http://127.0.0.1:8501** adresini aç:
+     ```sh
+     .venv/bin/python -m pip install -r requirements-custom-scenes.txt
+     MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl .venv/bin/python prepare_custom_scenes.py
+     MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl .venv/bin/python stage25b_loss_eval.py
+     ```
+
+   - 9 sahnenin izlenen etiket paketini (`data/annotations/naip/<id>/` -> `runs/stage25/labels/<id>/`) geri yükle ve doğrula (aynı dosyalar değişmez, yerelde farklı dosya varsa üzerine yazılmaz ve fark bildirilir):
+
+     ```sh
+     .venv/bin/python -B stage25b_labeling.py --verify-annotations
+     .venv/bin/python -B stage25b_labeling.py --restore-annotations
+     ```
+
+7. **Canlı demo:** Kurulum sonrası çevrimdışı olarak başlat ve tarayıcıda **http://127.0.0.1:8501** adresini aç:
 
    ```sh
    ./run_tinycd_demo.sh
    ```
 
-Ayrıntılı sunum adımları için [docs/tinycd_demo.md](docs/tinycd_demo.md) dosyasına bak.
+Ayrıntılı sunum adımları için [docs/tinycd_demo.md](docs/tinycd_demo.md) dosyasına, geçmiş deney kayıtları ve araçları için [research_summary.md](research_summary.md) ile [docs/tinycd_models.md](docs/tinycd_models.md) dosyalarına bak.
+
+## Komut Ayrımı (Demo, Hazırlama, Araştırma)
+
+- **Demo:** `./run_tinycd_demo.sh` (varsayılan `epoch_40-485be246.pt`, çevrimdışı).
+- **Veri hazırlama ve etiket kurtarma:** `prepare_custom_scenes.py`, `stage25b_loss_eval.py` (NAIP görüntüleri), `stage25b_labeling.py --restore-annotations` (izlenen 9 sahne etiketi).
+- **Geçmiş deneyler ve denetim (tarihsel / araştırma):** `results/tinycd/` arşivleri, `tinycd_direction_audit.py` (açıkça eski `epoch_40-cae2a604.pt` doğrulama kaydı için sabitlenmiştir), `train_tinycd.py`, `train_unet.py`, `evaluate_test.py`, `benchmark_levir.py`, `levir_bit_crosscheck.py`, `oscd_pilot.py`.
 
 ## Testleri Çalıştırma
 
@@ -117,7 +132,8 @@ MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl PYTHONPATH=artifacts/tinycd/str
 
 - `streamlit_tinycd.py`, `tinycd_demo.py`, `tinycd_demo_images.py`, `run_tinycd_demo.sh`: Yerel Temporal Swap TinyCD çıkarım (`64-2048 px` yansıtmalı parçalama), 255-hariç hata analizi ve Streamlit demo uygulaması.
 - `prepare_custom_scenes.py`, `custom_scenes.json`: 7 etiketsiz LEVIR dışı NAIP sahnesi hazırlık betiği ve kataloğu.
-- `stage25b_loss_eval.py`, `stage25b_loss_eval.json`, `stage25b_labeling.py`: 9 manuel piksel referanslı NAIP sahnesi, birleşik 16 sahnelik demo yükleyicisi ve çatı poligonu araçları.
+- `data/annotations/naip/`: 9 NAIP sahnesi için Git'te izlenen taşınabilir etiket kaynak paketi (`polygons.geojson`, `label.png`, `annotation.json`; tek doğruluk kaynağı).
+- `stage25b_loss_eval.py`, `stage25b_loss_eval.json`, `stage25b_labeling.py`: 9 manuel piksel referanslı NAIP sahnesi, hafif 16 sahnelik demo katalog yükleyicisi ve çatı poligonu / geri yükleme araçları.
 - `train_tinycd.py`, `tinycd_data.py`, `build_temporal_notebook.py`, `tinycd_direction_audit.py`, `tinycd_loss_masks.py`: Standart ve Temporal Swap TinyCD eğitim, yön denetimi ve maske araçları.
 - `results/tinycd/`: Standart model (`summary.json`, `per_image.csv`, `test_results.csv`) ve Temporal Swap nihai model (`temporal_swap/summary.json`, `temporal_swap/per_image.csv`) doğrulanmış LEVIR-CD test kayıtları.
 - `baseline_diff.py`, `early_fusion_unet.py`, `train_unet.py`, `evaluate_test.py`, `benchmark_levir.py`: Klasik yöntemler ve küçük U-Net deneyleri.
