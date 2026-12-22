@@ -65,7 +65,7 @@ BUCKET_TO_DEMO_CATEGORY = {
 ALLOWED_DEMO_ROLES = frozenset({
     "visual_demo_with_manual_reference_not_blind_benchmark",
 })
-ALLOWED_REFERENCE_COVERAGES = frozenset({"full_frame", "partial"})
+ALLOWED_REFERENCE_COVERAGES = frozenset({"full_frame", "partial", "unknown"})
 ALLOWED_EVIDENCE_TYPES = frozenset({
     "verified_demolition",
     "missing_structures_observed",
@@ -355,8 +355,13 @@ def load_external_demo_scenes(
                         ".venv/bin/python prepare_custom_scenes.py"
                     ),
                     "has_reference": False,
+                    "reference_expected": False,
+                    "reference_file_exists": False,
                     "reference_path": None,
+                    "reference_expected_sha256": None,
                     "reference_coverage": "none",
+                    "reference_source": "none",
+                    "reference_reviewed": False,
                     "reference_scope_note_tr": "Referans maskesi yok (yalnızca görsel inceleme).",
                 }
             )
@@ -374,8 +379,50 @@ def load_external_demo_scenes(
             cat = demo_cfg.get("category_tr") or BUCKET_TO_DEMO_CATEGORY[scene["scenario_bucket"]]
             scene_dir = Path(labels_root) / sid
             ref_path = scene_dir / "label.png"
-            coverage = str(demo_cfg.get("reference_coverage", "full_frame"))
-            has_ref = ref_path.is_file()
+            ref_exists = ref_path.is_file()
+
+            # Read local scene metadata if available to obtain recorded label SHA-256 and review state
+            local_meta = {}
+            local_meta_path = scene_dir / "metadata.json"
+            if local_meta_path.is_file():
+                try:
+                    local_meta = json.loads(local_meta_path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    local_meta = {}
+
+            raw_cov = demo_cfg.get("reference_coverage")
+            coverage = raw_cov if raw_cov in ALLOWED_REFERENCE_COVERAGES else "unknown"
+            ref_sha = (
+                (scene.get("files") or {}).get("label", {}).get("sha256")
+                or (local_meta.get("files") or {}).get("label", {}).get("sha256")
+            )
+            reviewed = bool(local_meta.get("reviewed", scene.get("reviewed", False)))
+            ref_source = (
+                "project_agent_qa_unreviewed" if not reviewed else "project_human_reviewed"
+            )
+            ref_expected = bool(ref_exists or ref_sha or raw_cov in ALLOWED_REFERENCE_COVERAGES)
+            if coverage == "full_frame":
+                review_suffix = (
+                    "İnsan incelemesi tamamlanmamıştır (reviewed=false, ajan + bağımsız QA referansı); "
+                    "resmi LEVIR-CD test sonucu değildir."
+                    if not reviewed
+                    else "Proje içi tam kare referansı (resmi LEVIR-CD test sonucu değildir)."
+                )
+                scope_note = (
+                    "Proje kapsamında tüm karede üretilmiş manuel piksel referansı "
+                    f"(0 sabit, 1 kayıp yapı, 2 yeni yapı, 255 belirsiz / hariç). {review_suffix}"
+                )
+            elif coverage == "partial":
+                scope_note = (
+                    "Kısmi proje referansı; etiketsiz alanlar yanlış alarm sayılmaz, "
+                    "FP/Precision/F1/IoU kapatılmıştır."
+                )
+            else:
+                scope_note = (
+                    "Kapsamı doğrulanmamış proje referansı (coverage=unknown); "
+                    "etiketsiz alanlar yanlış alarm sayılmaz, FP/Precision/F1/IoU kapatılmıştır."
+                )
+
             unified.append(
                 {
                     "id": sid,
@@ -402,16 +449,15 @@ def load_external_demo_scenes(
                         "MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl "
                         ".venv/bin/python stage25b_loss_eval.py"
                     ),
-                    "has_reference": has_ref,
-                    "reference_path": ref_path if has_ref else None,
-                    "reference_coverage": coverage if has_ref else "none",
-                    "reference_scope_note_tr": (
-                        "Proje kapsamında tüm karede üretilmiş manuel piksel referansı "
-                        "(0 sabit, 1 kayıp yapı, 2 yeni yapı, 255 belirsiz / değerlendirme dışı; "
-                        "resmi LEVIR-CD test sonucu değildir)."
-                        if coverage == "full_frame"
-                        else "Kısmi manuel piksel referansı; yalnızca etiketli bölgelerde görsel inceleme yapılır."
-                    ),
+                    "has_reference": ref_exists,
+                    "reference_expected": ref_expected,
+                    "reference_file_exists": ref_exists,
+                    "reference_path": ref_path if ref_expected else None,
+                    "reference_expected_sha256": ref_sha,
+                    "reference_coverage": coverage if ref_expected else "none",
+                    "reference_source": ref_source if ref_expected else "none",
+                    "reference_reviewed": reviewed,
+                    "reference_scope_note_tr": scope_note,
                 }
             )
 

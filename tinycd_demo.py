@@ -291,16 +291,24 @@ def load_demo_image(path, mode="RGB"):
         return np.asarray(image.convert(mode))
 
 
-def load_multiclass_reference(path):
-    """Load a single-channel 8-bit manual reference mask with codes {0, 1, 2, 255}."""
-    with Image.open(path) as image:
+def load_multiclass_reference(path, expected_shape=None, expected_sha256=None):
+    """Load and verify a single-channel 8-bit manual reference mask with codes {0, 1, 2, 255}."""
+    ref_path = Path(path)
+    if expected_sha256 is not None:
+        with ref_path.open("rb") as stream:
+            verify_sha256(stream, ref_path, str(expected_sha256).lower())
+    with Image.open(ref_path) as image:
         if image.mode != "L":
-            raise ValueError(f"{path}: expected 8-bit grayscale ('L') mask, got {image.mode!r}.")
+            raise ValueError(f"{ref_path}: expected 8-bit grayscale ('L') mask, got {image.mode!r}.")
         mask = np.asarray(image, dtype=np.uint8)
+    if expected_shape is not None and mask.shape != tuple(expected_shape):
+        raise ValueError(
+            f"{ref_path}: reference mask dimensions {mask.shape} do not match image {tuple(expected_shape)}."
+        )
     valid_codes = (0, 1, 2, 255)
     if not np.isin(mask, valid_codes).all():
         unexpected = sorted(int(v) for v in np.unique(mask) if int(v) not in valid_codes)
-        raise ValueError(f"{path}: unexpected reference mask codes {unexpected}.")
+        raise ValueError(f"{ref_path}: unexpected reference mask codes {unexpected}.")
     return mask
 
 
@@ -309,21 +317,23 @@ def change_counts_with_ignore(prediction, label_mask, *, full_coverage=True):
 
     - Classes 1 (lost building) and 2 (new building) are unioned into binary change.
     - Class 255 pixels are strictly excluded from TP, FP, FN and all metrics.
-    - When ``full_coverage`` is False, unlabeled 0 pixels are NOT treated as true negatives,
-      so ``fp`` is reported as ``None`` to prevent misleading precision/F1/IoU metrics.
+    - When ``full_coverage`` is False (partial or unknown coverage) or when every pixel
+      is 255 (``valid_pixels == 0``), ``fp`` is reported as ``None`` to prevent misleading
+      precision/F1/IoU or false 'no change' reporting.
     """
     pred = np.asarray(prediction, dtype=bool)
     labels = np.asarray(label_mask, dtype=np.uint8)
     if pred.shape != labels.shape or pred.ndim != 2:
         raise ValueError(f"Prediction {pred.shape} and label mask {labels.shape} must match as 2D arrays.")
     valid = labels != 255
+    valid_pixels = int(valid.sum())
     lost = (labels == 1) & valid
     added = (labels == 2) & valid
     change = lost | added
     eval_pred = pred & valid
     tp = int((eval_pred & change).sum())
     fn = int((~eval_pred & change).sum())
-    fp = int((eval_pred & (labels == 0)).sum()) if full_coverage else None
+    fp = int((eval_pred & (labels == 0)).sum()) if (full_coverage and valid_pixels > 0) else None
     return {
         "tp": tp,
         "fp": fp,
@@ -333,8 +343,9 @@ def change_counts_with_ignore(prediction, label_mask, *, full_coverage=True):
         "new_hits": int((eval_pred & added).sum()),
         "new_pixels": int(added.sum()),
         "change_pixels": int(change.sum()),
-        "valid_pixels": int(valid.sum()),
+        "valid_pixels": valid_pixels,
         "excluded_pixels": int((~valid).sum()),
+        "all_excluded": valid_pixels == 0,
         "full_coverage": bool(full_coverage),
     }
 
@@ -343,6 +354,16 @@ def metrics_from_counts_with_ignore(counts):
     """Compute binary change metrics from ``change_counts_with_ignore`` without turning undefined ratios into 0."""
     def _ratio(num, den):
         return (num / den) if (num is not None and den) else None
+
+    if counts.get("all_excluded") or counts.get("valid_pixels", 1) == 0:
+        return {
+            "Precision": None,
+            "Recall": None,
+            "F1": None,
+            "IoU": None,
+            "lost_recall": None,
+            "new_recall": None,
+        }
 
     tp = counts["tp"]
     fp = counts["fp"]
@@ -356,6 +377,23 @@ def metrics_from_counts_with_ignore(counts):
         "lost_recall": _ratio(counts["lost_hits"], counts["lost_pixels"]),
         "new_recall": _ratio(counts["new_hits"], counts["new_pixels"]),
     }
+
+
+def score_prediction(prediction, reference, *, label_mask=None, full_coverage=True):
+    """Unified demo scoring helper for binary LEVIR and {0,1,2,255} manual references."""
+    if label_mask is not None:
+        counts = change_counts_with_ignore(prediction, label_mask, full_coverage=full_coverage)
+        return counts, metrics_from_counts_with_ignore(counts)
+    from baseline_diff import change_counts, metrics_from_counts
+
+    counts = change_counts(prediction, reference)
+    metrics = metrics_from_counts(**counts)
+    counts["excluded_pixels"] = 0
+    counts["valid_pixels"] = int(np.asarray(reference).size)
+    counts["all_excluded"] = False
+    counts["change_pixels"] = int(np.count_nonzero(reference))
+    counts["full_coverage"] = True
+    return counts, metrics
 
 
 def check_validation_scenes(model, metadata, load_seconds):

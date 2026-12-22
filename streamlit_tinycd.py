@@ -8,15 +8,15 @@ from time import perf_counter
 
 import streamlit as st
 
-from baseline_diff import change_counts, metrics_from_counts, predict_change
+from baseline_diff import predict_change
 from levir_data import DEFAULT_DATA_ROOT, OFFICIAL_COUNTS
 import stage25b_loss_eval as s25b
 import tinycd_demo
 from tinycd_demo import (
-    DEMO_SCENES, TEST_DEMO_SCENES, THRESHOLD, change_counts_with_ignore,
-    count_regions, load_demo_image, load_model, load_multiclass_reference,
-    load_siamese_model, metrics_from_counts_with_ignore, predict_probabilities,
-    predict_siamese_scene, tile_count_for_shape,
+    DEMO_SCENES, TEST_DEMO_SCENES, THRESHOLD, count_regions,
+    load_demo_image, load_model, load_multiclass_reference,
+    load_siamese_model, predict_probabilities, predict_siamese_scene,
+    score_prediction, tile_count_for_shape,
 )
 from tinycd_demo_images import (
     comparison_image, error_overlay, mask_png, png_bytes,
@@ -192,9 +192,12 @@ def make_scene_result(
     *,
     has_reference=True,
     reference_path=None,
+    reference_expected_sha256=None,
     multiclass_reference=False,
-    full_coverage=True,
+    reference_coverage="full_frame",
+    reference_reviewed=True,
     reference_scope_note_tr="",
+    display_title=None,
     before_title="Önce (T1)",
     after_title="Sonra (T2)",
 ):
@@ -203,10 +206,12 @@ def make_scene_result(
     elapsed = perf_counter() - started
     prediction = probabilities > THRESHOLD
     scene = Path(sample).stem
+    full_coverage = (not multiclass_reference) or (reference_coverage == "full_frame")
     result = {
         "key": f"{split}/{sample}",
         "split": split,
         "scene": scene,
+        "display_title": display_title or scene,
         "sample": sample,
         "before_title": before_title,
         "after_title": after_title,
@@ -218,7 +223,9 @@ def make_scene_result(
         "baseline_prediction": predict_change(before, after, PIXEL_BASELINE_THRESHOLD),
         "label_mask": None,
         "valid_mask": None,
+        "reference_coverage": reference_coverage if has_reference else "none",
         "full_coverage": bool(full_coverage),
+        "reference_reviewed": bool(reference_reviewed),
         "is_manual_external_ref": bool(multiclass_reference),
         "reference_scope_note_tr": reference_scope_note_tr,
     }
@@ -226,16 +233,30 @@ def make_scene_result(
         resolved_ref = Path(reference_path) if reference_path is not None else (DEFAULT_DATA_ROOT / split / "label" / sample)
         try:
             if multiclass_reference:
-                label_mask = load_multiclass_reference(resolved_ref)
+                label_mask = load_multiclass_reference(
+                    resolved_ref,
+                    expected_shape=before.shape[:2],
+                    expected_sha256=reference_expected_sha256,
+                )
                 result["label_mask"] = label_mask
                 result["reference"] = (label_mask == 1) | (label_mask == 2)
                 result["valid_mask"] = label_mask != 255
             else:
-                result["reference"] = load_demo_image(resolved_ref, "L") >= 128
+                ref = load_demo_image(resolved_ref, "L") >= 128
+                if ref.shape != before.shape[:2]:
+                    raise ValueError(
+                        f"Referans boyutu {ref.shape} görüntü boyutu {before.shape[:2]} ile uyuşmuyor."
+                    )
+                result["reference"] = ref
                 result["valid_mask"] = None
         except (OSError, ValueError) as error:
             result["reference"] = None
-            result["reference_error"] = f"Referans açılamadı ({resolved_ref}). {error}"
+            result["label_mask"] = None
+            result["valid_mask"] = None
+            result["reference_error"] = (
+                f"Referans maskesi doğrulanamadı ({resolved_ref}): {error} "
+                "Karşılaştırma ve metrikler durduruldu; yalnızca tahmin gösteriliyor."
+            )
     else:
         result["reference"] = None
     return result
@@ -266,16 +287,9 @@ def ensure_siamese_prediction(result, before, after):
 
 
 def _score_mask(prediction, reference, label_mask=None, full_coverage=True):
-    if label_mask is not None:
-        counts = change_counts_with_ignore(prediction, label_mask, full_coverage=full_coverage)
-        metrics = metrics_from_counts_with_ignore(counts)
-        return counts, metrics
-    counts = change_counts(prediction, reference)
-    metrics = metrics_from_counts(**counts)
-    counts["excluded_pixels"] = 0
-    counts["change_pixels"] = int(reference.sum())
-    counts["full_coverage"] = True
-    return counts, metrics
+    return score_prediction(
+        prediction, reference, label_mask=label_mask, full_coverage=full_coverage
+    )
 
 
 def fmt_pct_opt(value):
@@ -290,6 +304,7 @@ def render_metrics(
     *,
     label_mask=None,
     full_coverage=True,
+    reference_coverage="full_frame",
     is_manual_external_ref=False,
 ):
     height, width = prediction.shape
@@ -301,18 +316,51 @@ def render_metrics(
             prediction, reference, label_mask=label_mask, full_coverage=full_coverage
         )
         excluded = int(counts.get("excluded_pixels", 0))
-        if not full_coverage:
+        if counts.get("all_excluded"):
             col1, col2, col3, col4 = st.columns(4)
             col1.metric(
-                "Etiketli Değişim Recall",
-                fmt_pct_opt(metrics["Recall"]),
-                "Kısmi referans (FP/F1 kapalı)",
+                "Referans Durumu",
+                "Değerlendirilemez",
+                f"Tümü değerlendirme dışı (255: {fmt_int(excluded)} px)",
                 delta_color="off", delta_arrow="off", border=True,
             )
             col2.metric(
                 "Görüntü Boyutu",
                 f"{fmt_int(width)} x {fmt_int(height)} px",
-                f"Hariç (255): {fmt_int(excluded)} px",
+                f"Geçerli piksel: 0 px",
+                delta_color="off", delta_arrow="off", border=True,
+            )
+            col3.metric(
+                "En az 16 piksellik değişim bölgeleri",
+                fmt_int(regions["count"]),
+                f"Toplam tahmin alanı: {fmt_pct(changed_pct)} ({fmt_int(regions['total_pixels'])} px)",
+                delta_color="off", delta_arrow="off", border=True,
+            )
+            col4.metric(
+                "Çıkarım Süresi",
+                f"{fmt_float(elapsed)} sn",
+                f"CPU · float32 · {fmt_int(tile_count)} parça",
+                delta_color="off", delta_arrow="off", border=True,
+            )
+            return
+
+        if not full_coverage:
+            cov_note = (
+                "Kapsamı belirsiz referans (FP/F1 kapalı)"
+                if reference_coverage == "unknown"
+                else "Kısmi referans (FP/F1 kapalı)"
+            )
+            col1, col2, col3, col4 = st.columns(4)
+            col1.metric(
+                "Etiketli Değişim Recall",
+                fmt_pct_opt(metrics["Recall"]),
+                cov_note,
+                delta_color="off", delta_arrow="off", border=True,
+            )
+            col2.metric(
+                "Görüntü Boyutu",
+                f"{fmt_int(width)} x {fmt_int(height)} px",
+                f"Hariç (255): {fmt_int(excluded)} px" if excluded else f"{fmt_int(tile_count)} parça (256 x 256)",
                 delta_color="off", delta_arrow="off", border=True,
             )
             col3.metric(
@@ -418,13 +466,18 @@ def render_method_comparison(result, before, after, alpha):
     full_coverage = bool(result.get("full_coverage", True))
     if reference is None:
         st.info(
-            "Bu sahnede referans etiketi yok; F1, Precision/Recall ve hata analizi yerine "
+            "Bu sahnede kullanılabilir referans etiketi yok; F1, Precision/Recall ve hata analizi yerine "
             "tahmin katmanları gösteriliyor."
+        )
+    elif valid_mask is not None and not valid_mask.any():
+        st.info(
+            "Bu sahnedeki tüm pikseller değerlendirme dışı (255) işaretlidir; "
+            "metrik hesaplanmaz ve sahne 'değişim yok' olarak yorumlanmaz."
         )
     elif not full_coverage:
         st.info(
-            "Bu sahnede kısmi referans etiketi bulunduğu için FP ve F1 hesaplanmaz; "
-            "yalnızca etiketli bölgelerde görsel karşılaştırma gösterilir."
+            "Bu sahnede tam kapsamı doğrulanmamış veya kısmi referans etiketi bulunduğu için "
+            "FP, Precision, F1 ve IoU hesaplanmaz; yalnızca etiketli bölgelerde görsel karşılaştırma gösterilir."
         )
 
     columns = st.columns(len(panels))
@@ -440,11 +493,14 @@ def render_method_comparison(result, before, after, alpha):
         counts, metrics = _score_mask(
             mask, reference, label_mask=label_mask, full_coverage=full_coverage
         )
-        if not full_coverage:
-            heading = f"{name} · Recall {fmt_pct_opt(metrics['Recall'])}"
+        if counts.get("all_excluded"):
+            heading = f"{name} · Değerlendirilemez"
+            caption = f"Geçerli piksel yok (tümü 255: {fmt_int(counts['excluded_pixels'])} px)"
+        elif not full_coverage:
+            heading = f"{name} · Etiketli Recall {fmt_pct_opt(metrics['Recall'])}"
             caption = (
                 f"TP {fmt_int(counts['tp'])} · FN {fmt_int(counts['fn'])} px "
-                f"(kısmi referans, FP hesaplanmaz)"
+                f"(kısmi/belirsiz kapsam, FP kapalı)"
             )
         elif int(counts.get("change_pixels", 0)) > 0:
             heading = f"{name} · F1 {fmt_pct_opt(metrics['F1'])}"
@@ -511,9 +567,15 @@ def show_result(result, before, after):
     after_title = result.get("after_title", "Sonra (T2)")
 
     if reference is None and result.get("reference_error"):
-        st.info(result["reference_error"])
-    elif is_manual_external_ref and result.get("reference_scope_note_tr"):
-        st.caption(f"Referans notu: {result['reference_scope_note_tr']}")
+        st.warning(result["reference_error"])
+    elif is_manual_external_ref:
+        if not result.get("reference_reviewed", False):
+            st.info(
+                "Proje içi manuel referans uyarısı (reviewed=false): Bu etiketler ajan + bağımsız QA ile "
+                "üretilmiştir, insan onayı tamamlanmamıştır ve resmi LEVIR-CD test skoru değildir."
+            )
+        if result.get("reference_scope_note_tr"):
+            st.caption(f"Referans notu: {result['reference_scope_note_tr']}")
 
     render_metrics(
         prediction,
@@ -522,6 +584,7 @@ def show_result(result, before, after):
         result["elapsed"],
         label_mask=label_mask,
         full_coverage=full_coverage,
+        reference_coverage=result.get("reference_coverage", "full_frame"),
         is_manual_external_ref=is_manual_external_ref,
     )
     scene = result["scene"]
@@ -550,20 +613,27 @@ def show_result(result, before, after):
             )
         )
         excluded = int(counts.get("excluded_pixels", 0))
-        if not full_coverage:
+        if counts.get("all_excluded"):
+            err_caption = (
+                f"Değerlendirilebilir piksel yok (tümü 255: {fmt_int(excluded)} px); "
+                "sahne 'değişim yok' olarak yorumlanmaz."
+            )
+        elif not full_coverage:
             err_caption = (
                 f"Doğru (TP): {fmt_int(counts['tp'])} px · "
                 f"Kaçırılan (FN): {fmt_int(counts['fn'])} px · "
-                f"Kısmi referans (etiketsiz alanlar FP sayılmaz)"
+                f"Kısmi/belirsiz kapsam (etiketsiz alanlar FP sayılmaz)"
             )
+            if excluded:
+                err_caption += f" · Değerlendirme dışı (255): {fmt_int(excluded)} px"
         else:
             err_caption = (
                 f"Doğru (TP): {fmt_int(counts['tp'])} px · "
                 f"Kaçırılan (FN): {fmt_int(counts['fn'])} px · "
                 f"Fazladan (FP): {fmt_int(counts['fp'])} px"
             )
-        if excluded:
-            err_caption += f" · Değerlendirme dışı (255): {fmt_int(excluded)} px"
+            if excluded:
+                err_caption += f" · Değerlendirme dışı (255): {fmt_int(excluded)} px"
         show_centered_image(comp, err_caption)
     elif mode == "Referans Maskesi":
         ref_overlay = png_bytes(reference_mask_overlay(after, label_mask, alpha=alpha))
@@ -696,17 +766,27 @@ def main():
     run_clicked = col_action.button("Değişimi göster", type="primary", width="stretch")
 
     reference_path = None
+    reference_expected_sha256 = None
     multiclass_reference = False
-    full_coverage = True
+    reference_coverage = "full_frame"
+    reference_reviewed = True
     reference_scope_note_tr = ""
+    display_title = None
     if split == "custom":
         scene_meta = custom_by_id[sample]
+        display_title = scene_meta["display_name_tr"]
         resolution = f"{float(scene_meta['target_resolution_m']):g}".replace(".", ",")
-        ref_status = (
-            "Manuel piksel referansı mevcut (0/1/2/255)"
-            if scene_meta["has_reference"]
-            else "Referans maskesi yok"
-        )
+        if scene_meta.get("reference_expected"):
+            if not scene_meta.get("reference_file_exists"):
+                ref_status = "Referans dosyası eksik"
+            elif scene_meta.get("reference_reviewed"):
+                ref_status = f"Proje piksel referansı ({scene_meta['reference_coverage']})"
+            else:
+                ref_status = (
+                    f"Proje piksel referansı ({scene_meta['reference_coverage']}, reviewed=false)"
+                )
+        else:
+            ref_status = "Referans maskesi yok"
         st.caption(
             f"Yer: {scene_meta['display_name_tr']} · "
             f"Kategori: {scene_meta['category_tr']} · "
@@ -737,10 +817,12 @@ def main():
             return
         before_title = f"Önce ({scene_meta['t1_date']})"
         after_title = f"Sonra ({scene_meta['t2_date']})"
-        has_reference = bool(scene_meta["has_reference"])
+        has_reference = bool(scene_meta.get("reference_expected", scene_meta["has_reference"]))
         reference_path = scene_meta["reference_path"]
+        reference_expected_sha256 = scene_meta.get("reference_expected_sha256")
         multiclass_reference = has_reference
-        full_coverage = scene_meta.get("reference_coverage") == "full_frame"
+        reference_coverage = str(scene_meta.get("reference_coverage", "unknown"))
+        reference_reviewed = bool(scene_meta.get("reference_reviewed", False))
         reference_scope_note_tr = scene_meta.get("reference_scope_note_tr", "")
     else:
         if sample in SENSITIVITY_OVERLAPS:
@@ -774,9 +856,12 @@ def main():
                     after,
                     has_reference=has_reference,
                     reference_path=reference_path,
+                    reference_expected_sha256=reference_expected_sha256,
                     multiclass_reference=multiclass_reference,
-                    full_coverage=full_coverage,
+                    reference_coverage=reference_coverage,
+                    reference_reviewed=reference_reviewed,
                     reference_scope_note_tr=reference_scope_note_tr,
+                    display_title=display_title,
                     before_title=before_title,
                     after_title=after_title,
                 )
