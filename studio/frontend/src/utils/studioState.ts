@@ -8,12 +8,49 @@ export type PrimaryMetricKind = "scene_f1" | "changed_area";
 export const DEFAULT_CATALOG_GROUP: SceneGroupId = "external_all";
 export const DEFAULT_LEVIR_SUBGROUP: LevirSubGroup = "levir_val";
 
+const REDUNDANT_LEVIR_SUBTITLES = new Set([
+  "LEVIR-CD eğitim sahnesi",
+  "LEVIR-CD doğrulama sahnesi",
+  "LEVIR-CD test sahnesi",
+]);
+
 export function isLevirGroup(group: SceneGroupId | null | undefined): group is LevirSubGroup {
   return group === "levir_train" || group === "levir_val" || group === "levir_test";
 }
 
 export function topModeForGroup(group: SceneGroupId): TopCatalogMode {
   return isLevirGroup(group) ? "levir" : "external";
+}
+
+/**
+ * Return the visible subtitle for a scene card in the left sidebar.
+ * Strips repetitive generic LEVIR split labels while preserving meaningful external
+ * descriptions and notable LEVIR validation notes.
+ */
+export function getSceneCardSubtitle(scene: Pick<SceneItem, "group" | "scenario_tr">): string | null {
+  const text = (scene.scenario_tr || "").trim();
+  if (!text) return null;
+  if (isLevirGroup(scene.group) && REDUNDANT_LEVIR_SUBTITLES.has(text)) {
+    return null;
+  }
+  return text;
+}
+
+/**
+ * Resolve which scene should remain active after loading a catalog group.
+ * - On initial boot (currentScene === null): pick the first ready scene.
+ * - When switching categories with an open scene: keep the open scene untouched
+ *   (updating its object reference only if the exact same ID exists in the new list).
+ */
+export function resolveSceneAfterCatalogLoad(
+  currentScene: SceneItem | null,
+  loadedScenes: readonly SceneItem[],
+): SceneItem | null {
+  if (!currentScene) {
+    return loadedScenes.find((s) => s.ready) ?? loadedScenes[0] ?? null;
+  }
+  const sameInList = loadedScenes.find((s) => s.id === currentScene.id);
+  return sameInList ?? currentScene;
 }
 
 /**

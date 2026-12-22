@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
+import type { SceneItem } from "../types/studio";
 import { formatPercent } from "./formatters";
 import {
   DEFAULT_CATALOG_GROUP,
   DEFAULT_LEVIR_SUBGROUP,
+  getSceneCardSubtitle,
   isLevirGroup,
   resolveGroupForTopMode,
   resolvePredictionReveal,
   resolvePrimaryMetricKind,
+  resolveSceneAfterCatalogLoad,
   topModeForGroup,
 } from "./studioState";
 
@@ -88,5 +91,61 @@ describe("studio state rules (reveal, catalog groups, and metric priority)", () 
     // Valid zero F1 stays %0,00 while undefined null F1 renders Tanımsız.
     expect(formatPercent(0)).toBe("%0,00");
     expect(formatPercent(null)).toBe("Tanımsız");
+  });
+
+  it("preserves the currently open scene when switching catalog categories", () => {
+    const denver = {
+      id: "denver_sun_valley_mixed",
+      group: "external_all",
+      display_name_tr: "Denver, Colorado (Sun Valley)",
+      scenario_tr: "Yapım ve kayıp birlikte",
+      ready: true,
+    } as SceneItem;
+    const irvine = {
+      id: "irvine_great_park_construction",
+      group: "external_all",
+      display_name_tr: "Irvine, Kaliforniya (Great Park)",
+      scenario_tr: "Yeni yapılaşma, referans yok",
+      ready: true,
+    } as SceneItem;
+    const val56 = {
+      id: "val_56",
+      group: "levir_val",
+      display_name_tr: "LEVIR-CD val_56",
+      scenario_tr: "Temiz doğrulama örneği",
+      ready: true,
+    } as SceneItem;
+    const train1 = {
+      id: "train_1",
+      group: "levir_train",
+      display_name_tr: "LEVIR-CD train_1",
+      scenario_tr: "LEVIR-CD eğitim sahnesi",
+      ready: true,
+    } as SceneItem;
+
+    // Initial boot picks first ready scene.
+    expect(resolveSceneAfterCatalogLoad(null, [irvine, denver])?.id).toBe(
+      "irvine_great_park_construction",
+    );
+
+    // Switching from external (Denver open) to LEVIR-CD val or train MUST keep Denver active!
+    expect(resolveSceneAfterCatalogLoad(denver, [val56])?.id).toBe("denver_sun_valley_mixed");
+    expect(resolveSceneAfterCatalogLoad(denver, [train1])?.id).toBe("denver_sun_valley_mixed");
+    expect(resolveSceneAfterCatalogLoad(denver, [])?.id).toBe("denver_sun_valley_mixed");
+
+    // Switching from LEVIR val (val_56 open) to external keeps val_56 active!
+    expect(resolveSceneAfterCatalogLoad(val56, [irvine, denver])?.id).toBe("val_56");
+  });
+
+  it("strips repetitive LEVIR split subtitles while keeping external descriptions and notable notes", () => {
+    expect(getSceneCardSubtitle({ group: "levir_val", scenario_tr: "LEVIR-CD doğrulama sahnesi" })).toBeNull();
+    expect(getSceneCardSubtitle({ group: "levir_train", scenario_tr: "LEVIR-CD eğitim sahnesi" })).toBeNull();
+    expect(getSceneCardSubtitle({ group: "levir_test", scenario_tr: "LEVIR-CD test sahnesi" })).toBeNull();
+    expect(getSceneCardSubtitle({ group: "levir_val", scenario_tr: "Temiz doğrulama örneği" })).toBe(
+      "Temiz doğrulama örneği",
+    );
+    expect(
+      getSceneCardSubtitle({ group: "external_all", scenario_tr: "Yapım ve kayıp birlikte" }),
+    ).toBe("Yapım ve kayıp birlikte");
   });
 });

@@ -325,43 +325,12 @@
   text-overflow: ellipsis;
 }
 
-.scene-row-details {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding-top: 6px;
-  margin-top: 2px;
-  border-top: 1px solid var(--border-subtle);
-  font-size: 11.5px;
-  color: var(--text-secondary);
-}
-
-.scene-detail-line {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.scene-detail-val {
-  text-align: right;
+.scene-row-date {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 155px;
-  color: var(--text-primary);
-}
-
-.scene-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--bg-badge);
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: 500;
-  width: fit-content;
 }
 
 .sidebar-empty {

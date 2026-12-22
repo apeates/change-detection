@@ -30,6 +30,7 @@ import {
   DEFAULT_CATALOG_GROUP,
   DEFAULT_LEVIR_SUBGROUP,
   resolveGroupForTopMode,
+  resolveSceneAfterCatalogLoad,
   type LevirSubGroup,
   type TopCatalogMode,
 } from "./utils/studioState";
@@ -73,8 +74,8 @@ export function App() {
 
   const predictAbortRef = useRef<AbortController | null>(null);
   const predictTokenRef = useRef<number>(0);
-  const selectedSceneIdRef = useRef<string | null>(null);
-  selectedSceneIdRef.current = selectedScene?.id ?? null;
+  const selectedSceneRef = useRef<SceneItem | null>(null);
+  selectedSceneRef.current = selectedScene;
 
   // Sync Graphite/Paper theme to document and localStorage; listen across tabs.
   useEffect(() => {
@@ -147,7 +148,7 @@ export function App() {
     setBannerError((prev) => (prev?.isWarning ? prev : null));
   }, []);
 
-  // Load scenes whenever activeGroup changes; keep scene/title/image consistent with active group.
+  // Load scenes whenever activeGroup changes; preserve any already-open scene and its analysis!
   useEffect(() => {
     const controller = new AbortController();
     setCatalogLoading(true);
@@ -159,19 +160,10 @@ export function App() {
         setCatalog(resp);
         setCatalogLoading(false);
 
-        const currentId = selectedSceneIdRef.current;
-        const matchInGroup = currentId
-          ? resp.scenes.find((s) => s.id === currentId)
-          : undefined;
-        if (matchInGroup) {
-          setSelectedScene(matchInGroup);
-          return;
+        const nextScene = resolveSceneAfterCatalogLoad(selectedSceneRef.current, resp.scenes);
+        if (nextScene !== selectedSceneRef.current) {
+          setSelectedScene(nextScene);
         }
-        const nextScene = resp.scenes.find((s) => s.ready) ?? resp.scenes[0] ?? null;
-        if (nextScene?.id !== currentId) {
-          resetSceneAnalysisState();
-        }
-        setSelectedScene(nextScene);
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
@@ -185,7 +177,7 @@ export function App() {
       });
 
     return () => controller.abort();
-  }, [activeGroup, resetSceneAnalysisState]);
+  }, [activeGroup]);
 
   const handleSelectTopCatalogMode = useCallback(
     (mode: TopCatalogMode) => {
@@ -281,7 +273,7 @@ export function App() {
             catalog={catalog}
             catalogLoading={catalogLoading}
             catalogError={catalogError}
-            selectedSceneId={selectedScene?.id ?? null}
+            selectedScene={selectedScene}
             onSelectScene={handleSelectScene}
             predicting={predicting}
             hasActiveResult={Boolean(activeSceneResult)}

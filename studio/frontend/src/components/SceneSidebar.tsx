@@ -19,6 +19,8 @@ import {
   formatSeconds,
 } from "../utils/formatters";
 import {
+  getSceneCardSubtitle,
+  isLevirGroup,
   topModeForGroup,
   type LevirSubGroup,
   type TopCatalogMode,
@@ -40,7 +42,7 @@ interface SceneSidebarProps {
   catalog: ScenesResponse | null;
   catalogLoading: boolean;
   catalogError: string | null;
-  selectedSceneId: string | null;
+  selectedScene: SceneItem | null;
   onSelectScene: (scene: SceneItem) => void;
   predicting: boolean;
   hasActiveResult: boolean;
@@ -58,7 +60,7 @@ export function SceneSidebar({
   catalog,
   catalogLoading,
   catalogError,
-  selectedSceneId,
+  selectedScene,
   onSelectScene,
   predicting,
   hasActiveResult,
@@ -82,7 +84,9 @@ export function SceneSidebar({
     [catalog?.scenes, query],
   );
 
-  // Ensure selected scene is always inside the visible slice (e.g. after random selection).
+  const selectedSceneId = selectedScene?.id ?? null;
+
+  // Ensure selected scene is always inside the visible slice when present in this group.
   useEffect(() => {
     if (!selectedSceneId) return;
     const idx = filteredScenes.findIndex((s) => s.id === selectedSceneId);
@@ -96,10 +100,6 @@ export function SceneSidebar({
   }, [selectedSceneId]);
 
   const visibleScenes = filteredScenes.slice(0, visibleCount);
-  const selectedScene =
-    filteredScenes.find((s) => s.id === selectedSceneId) ??
-    (catalog?.scenes ?? []).find((s) => s.id === selectedSceneId) ??
-    null;
 
   const canPickRandom = filteredScenes.length >= 2 && !catalogLoading;
 
@@ -259,7 +259,10 @@ export function SceneSidebar({
         {!catalogLoading &&
           visibleScenes.map((scene) => {
             const isSelected = scene.id === selectedSceneId;
-            const dateRange = formatDateRange(scene.t1_date, scene.t2_date);
+            const subtitle = getSceneCardSubtitle(scene);
+            const dateRange = !isLevirGroup(scene.group)
+              ? formatDateRange(scene.t1_date, scene.t2_date)
+              : null;
             return (
               <button
                 key={scene.id}
@@ -281,47 +284,15 @@ export function SceneSidebar({
                     height={44}
                   />
                   <div className="scene-row-text">
-                    <span className="scene-row-title">{scene.display_name_tr}</span>
-                    <span className="scene-row-note">{scene.scenario_tr}</span>
+                    <span className="scene-row-title" title={scene.display_name_tr}>
+                      {scene.display_name_tr}
+                    </span>
+                    {subtitle && <span className="scene-row-note">{subtitle}</span>}
+                    {dateRange && (
+                      <span className="scene-row-date tabular-nums">{dateRange}</span>
+                    )}
                   </div>
                 </div>
-
-                {isSelected && (
-                  <div className="scene-row-details">
-                    {dateRange && (
-                      <div className="scene-detail-line">
-                        <span>Tarihler</span>
-                        <span className="scene-detail-val tabular-nums">{dateRange}</span>
-                      </div>
-                    )}
-                    {scene.provider && (
-                      <div className="scene-detail-line">
-                        <span>Kaynak</span>
-                        <span className="scene-detail-val" title={scene.provider}>
-                          {scene.provider}
-                        </span>
-                      </div>
-                    )}
-                    {scene.width && scene.height && (
-                      <div className="scene-detail-line">
-                        <span>Boyut</span>
-                        <span className="scene-detail-val tabular-nums">
-                          {scene.width} × {scene.height}
-                          {scene.target_resolution_m
-                            ? ` · ${scene.target_resolution_m.toLocaleString("tr-TR")} m/px`
-                            : ""}
-                        </span>
-                      </div>
-                    )}
-                    <span className="scene-tag">
-                      {scene.reference.available
-                        ? scene.reference.reviewed
-                          ? "Referans mevcut"
-                          : "Manuel referans · Onay bekliyor"
-                        : "Referans yok"}
-                    </span>
-                  </div>
-                )}
               </button>
             );
           })}
