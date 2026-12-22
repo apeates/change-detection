@@ -3,9 +3,12 @@ import {
   ArrowCounterClockwise,
   ArrowsHorizontal,
   Minus,
+  Moon,
   Play,
   Plus,
+  SidebarSimple,
   SlidersHorizontal,
+  Sun,
   Warning,
 } from "@phosphor-icons/react";
 import { fetchImageBlob, rawLayerUrl, sceneImageUrl, StudioApiError } from "../api/studioClient";
@@ -76,6 +79,7 @@ async function decodeBlob(blob: Blob): Promise<DecodedImage> {
 
 interface StageCanvasProps {
   theme: "dark" | "light";
+  onToggleTheme: () => void;
   scene: SceneItem | null;
   result: PredictResponse | null;
   viewMode: ViewMode;
@@ -84,8 +88,9 @@ interface StageCanvasProps {
   opacityPercent: number;
   predicting: boolean;
   sidebarOpen: boolean;
+  onOpenSidebar: () => void;
   inspectorOpen: boolean;
-  onOpenInspector: () => void;
+  onToggleInspector: () => void;
   healthReady: boolean;
   onRunPrediction: () => void;
   bannerError: { message: string; isExpired?: boolean; isWarning?: boolean } | null;
@@ -96,6 +101,7 @@ interface StageCanvasProps {
 
 export function StageCanvas({
   theme,
+  onToggleTheme,
   scene,
   result,
   viewMode,
@@ -104,8 +110,9 @@ export function StageCanvas({
   opacityPercent,
   predicting,
   sidebarOpen,
+  onOpenSidebar,
   inspectorOpen,
-  onOpenInspector,
+  onToggleInspector,
   healthReady,
   onRunPrediction,
   bannerError,
@@ -645,17 +652,32 @@ export function StageCanvas({
 
   const dimWidth = result?.image.width ?? scene?.width;
   const dimHeight = result?.image.height ?? scene?.height;
+  const nextThemeLabel = theme === "dark" ? "Açık temaya geç (Paper)" : "Koyu temaya geç (Graphite)";
 
   return (
     <section className="stage-column" aria-label="Görüntü inceleme alanı">
       <div className="stage-bar">
-        <div className="stage-scene-meta">
-          <span className="stage-scene-title">
-            {scene ? scene.display_name_tr : "Sahne seçilmedi"}
-          </span>
-          <span className="stage-scene-dates tabular-nums">
-            {dateRange ?? "Önce / Sonra"}
-          </span>
+        <div className="stage-bar-left">
+          {!sidebarOpen && (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Sahne listesini aç"
+              title="Sahne listesini aç"
+              onClick={onOpenSidebar}
+            >
+              <SidebarSimple size={18} weight="regular" aria-hidden="true" />
+            </button>
+          )}
+
+          <div className="stage-scene-meta">
+            <span className="stage-scene-title">
+              {scene ? scene.display_name_tr : "Sahne seçilmedi"}
+            </span>
+            <span className="stage-scene-dates tabular-nums">
+              {dateRange ?? "Önce / Sonra"}
+            </span>
+          </div>
         </div>
 
         <div className="segmented-control" role="group" aria-label="Görüntüleme modu">
@@ -722,16 +744,44 @@ export function StageCanvas({
             </button>
           )}
 
-          {!inspectorOpen && (
-            <button
-              type="button"
-              className="stage-open-inspector-btn"
-              onClick={onOpenInspector}
-            >
-              <SlidersHorizontal size={15} weight={result ? "duotone" : "regular"} aria-hidden="true" />
-              <span>{result ? "Katmanlar ve sonuçlar" : "Panel"}</span>
-            </button>
-          )}
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={nextThemeLabel}
+            title={nextThemeLabel}
+            onClick={onToggleTheme}
+          >
+            {theme === "dark" ? (
+              <Sun size={18} weight="regular" aria-hidden="true" />
+            ) : (
+              <Moon size={18} weight="regular" aria-hidden="true" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="stage-inspector-toggle"
+            aria-pressed={inspectorOpen}
+            aria-label={
+              inspectorOpen
+                ? "Katmanlar ve sonuçlar panelini kapat"
+                : "Katmanlar ve sonuçlar panelini aç"
+            }
+            title={
+              inspectorOpen
+                ? "Katmanlar ve sonuçlar panelini kapat"
+                : "Katmanlar ve sonuçlar panelini aç"
+            }
+            onClick={onToggleInspector}
+          >
+            <SlidersHorizontal
+              size={16}
+              weight={inspectorOpen ? "duotone" : "regular"}
+              aria-hidden="true"
+            />
+            <span>{result && !inspectorOpen ? "Sonuçlar" : "Panel"}</span>
+            {result && !inspectorOpen && <span className="icon-btn-dot" aria-hidden="true" />}
+          </button>
         </div>
       </div>
 

@@ -7,6 +7,8 @@ import {
   MagnifyingGlass,
   Play,
   Shuffle,
+  SidebarSimple,
+  Stack,
   X,
 } from "@phosphor-icons/react";
 import { sceneImageUrl } from "../api/studioClient";
@@ -46,6 +48,7 @@ interface SceneSidebarProps {
   resultExpired: boolean;
   healthReady: boolean;
   onRunPrediction: () => void;
+  onCloseSidebar: () => void;
 }
 
 export function SceneSidebar({
@@ -63,6 +66,7 @@ export function SceneSidebar({
   resultExpired,
   healthReady,
   onRunPrediction,
+  onCloseSidebar,
 }: SceneSidebarProps) {
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE_CHUNK);
@@ -110,6 +114,24 @@ export function SceneSidebar({
 
   return (
     <aside className="scene-sidebar" aria-label="Sahne kataloğu">
+      <div className="sidebar-brand-header">
+        <div className="brand-mark">
+          <span className="brand-icon" aria-hidden="true">
+            <Stack size={18} weight="duotone" />
+          </span>
+          <span className="brand-title" lang="en">Building Change Detection</span>
+        </div>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Sahne listesini kapat"
+          title="Sahne listesini kapat"
+          onClick={onCloseSidebar}
+        >
+          <SidebarSimple size={18} weight="duotone" aria-hidden="true" />
+        </button>
+      </div>
+
       <div className="sidebar-controls">
         <div className="group-grid" role="group" aria-label="Sahne grupları">
           <div className="group-row-two">

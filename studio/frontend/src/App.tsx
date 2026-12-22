@@ -9,7 +9,6 @@ import {
 import { InspectorPanel } from "./components/InspectorPanel";
 import { SceneSidebar } from "./components/SceneSidebar";
 import { StageCanvas } from "./components/StageCanvas";
-import { TopBar } from "./components/TopBar";
 import {
   applyDocumentTheme,
   readStoredTheme,
@@ -51,7 +50,6 @@ export function App() {
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(() =>
     typeof window !== "undefined" ? shouldOpenInspectorByDefault(window.innerWidth) : true,
   );
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
   const [healthReady, setHealthReady] = useState<boolean>(true);
   const [benchmark, setBenchmark] = useState<BenchmarkResponse | null>(null);
@@ -90,12 +88,9 @@ export function App() {
         setTheme(e.newValue);
       }
     };
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     window.addEventListener("storage", onStorage);
-    document.addEventListener("fullscreenchange", onFsChange);
     return () => {
       window.removeEventListener("storage", onStorage);
-      document.removeEventListener("fullscreenchange", onFsChange);
     };
   }, []);
 
@@ -272,36 +267,11 @@ export function App() {
     setBannerError({ message });
   }, []);
 
-  const handleToggleFullscreen = () => {
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-    } else {
-      document.documentElement.requestFullscreen?.().catch(() => {
-        setBannerError({
-          message: "Tarayıcı tam ekran isteğini engelledi; tarayıcı menüsünden tam ekran açabilirsiniz.",
-          isWarning: true,
-        });
-      });
-    }
-  };
-
   const activeSceneResult =
     result && selectedScene && result.scene_id === selectedScene.id ? result : null;
 
   return (
     <div className="studio-shell">
-      <TopBar
-        theme={theme}
-        onToggleTheme={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
-        sidebarOpen={sidebarOpen}
-        onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
-        inspectorOpen={inspectorOpen}
-        onToggleInspector={() => setInspectorOpen((prev) => !prev)}
-        hasReadyResult={Boolean(activeSceneResult)}
-        isFullscreen={isFullscreen}
-        onToggleFullscreen={handleToggleFullscreen}
-      />
-
       <main className="workspace-body">
         {sidebarOpen && (
           <SceneSidebar
@@ -319,11 +289,13 @@ export function App() {
             resultExpired={resultExpired}
             healthReady={healthReady}
             onRunPrediction={handleRunPrediction}
+            onCloseSidebar={() => setSidebarOpen(false)}
           />
         )}
 
         <StageCanvas
           theme={theme}
+          onToggleTheme={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
           scene={selectedScene}
           result={activeSceneResult}
           viewMode={viewMode}
@@ -332,8 +304,9 @@ export function App() {
           opacityPercent={opacityPercent}
           predicting={predicting}
           sidebarOpen={sidebarOpen}
+          onOpenSidebar={() => setSidebarOpen(true)}
           inspectorOpen={inspectorOpen}
-          onOpenInspector={() => setInspectorOpen(true)}
+          onToggleInspector={() => setInspectorOpen((prev) => !prev)}
           healthReady={healthReady}
           onRunPrediction={handleRunPrediction}
           bannerError={bannerError}
