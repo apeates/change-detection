@@ -45,6 +45,7 @@ SAFE_FILENAME_RE = re.compile(r"[^a-zA-Z0-9_-]+")
 DEFAULT_ALPHA = 0.55
 MIN_ALPHA = 0.20
 MAX_ALPHA = 0.90
+ALLOWED_LAYER_FORMATS = ("blended", "rgba")
 
 
 class PredictSceneRequest(BaseModel):
@@ -219,8 +220,20 @@ def _validate_alpha(alpha: float) -> float:
     return float(alpha)
 
 
-def _render_layer_png(record: StoredResult, layer: str, alpha: float) -> bytes:
-    cache_key = (layer, int(round(alpha * 100)))
+def _render_layer_png(
+    record: StoredResult,
+    layer: str,
+    alpha: float | None,
+    *,
+    fmt: str = "blended",
+) -> bytes:
+    if fmt not in ALLOWED_LAYER_FORMATS:
+        raise ValueError(f"Desteklenmeyen katman biçimi: {fmt!r}")
+    if fmt == "rgba":
+        cache_key = ("rgba", layer, 100)
+    else:
+        alpha_val = DEFAULT_ALPHA if alpha is None else float(alpha)
+        cache_key = ("blended", layer, int(round(alpha_val * 100)))
     cached = record.layer_cache.get(cache_key)
     if cached is not None:
         return cached
@@ -231,44 +244,83 @@ def _render_layer_png(record: StoredResult, layer: str, alpha: float) -> bytes:
     valid_mask = raw.get("valid_mask")
     full_cov = bool(raw.get("full_coverage", True))
 
-    if layer == "prediction":
-        img = tdi.prediction_overlay(after, raw["prediction"], alpha=alpha)
-    elif layer == "probability":
-        img = tdi.probability_heatmap(
-            after, raw["probabilities"], threshold=td.THRESHOLD, alpha=min(0.95, max(alpha, 0.45))
-        )
-    elif layer == "reference":
-        if raw.get("label_mask") is None:
-            raise LookupError("reference_layer_unavailable")
-        img = tdi.reference_mask_overlay(after, raw["label_mask"], alpha=alpha)
-    elif layer == "error":
-        if ref is None:
-            raise LookupError("error_layer_unavailable")
-        img = tdi.error_overlay(
-            after, raw["prediction"], ref, alpha=alpha, valid_mask=valid_mask, show_fp=full_cov
-        )
-    elif layer == "pixel_diff_prediction":
-        img = tdi.prediction_overlay(after, raw["baseline_prediction"], alpha=alpha)
-    elif layer == "pixel_diff_error":
-        if ref is None:
-            raise LookupError("error_layer_unavailable")
-        img = tdi.error_overlay(
-            after, raw["baseline_prediction"], ref, alpha=alpha, valid_mask=valid_mask, show_fp=full_cov
-        )
-    elif layer == "siamese_prediction":
-        siam_pred = raw.get("siamese_prediction")
-        if siam_pred is None:
-            raise LookupError("siamese_layer_unavailable")
-        img = tdi.prediction_overlay(after, siam_pred, alpha=alpha)
-    elif layer == "siamese_error":
-        siam_pred = raw.get("siamese_prediction")
-        if siam_pred is None or ref is None:
-            raise LookupError("siamese_layer_unavailable")
-        img = tdi.error_overlay(
-            after, siam_pred, ref, alpha=alpha, valid_mask=valid_mask, show_fp=full_cov
-        )
+    if fmt == "rgba":
+        if layer == "prediction":
+            img = tdi.prediction_rgba_overlay(raw["prediction"])
+        elif layer == "probability":
+            img = tdi.probability_rgba_overlay(raw["probabilities"])
+        elif layer == "reference":
+            if raw.get("label_mask") is None:
+                raise LookupError("reference_layer_unavailable")
+            img = tdi.reference_mask_rgba_overlay(raw["label_mask"])
+        elif layer == "error":
+            if ref is None:
+                raise LookupError("error_layer_unavailable")
+            img = tdi.error_rgba_overlay(
+                raw["prediction"], ref, valid_mask=valid_mask, show_fp=full_cov
+            )
+        elif layer == "pixel_diff_prediction":
+            img = tdi.prediction_rgba_overlay(raw["baseline_prediction"])
+        elif layer == "pixel_diff_error":
+            if ref is None:
+                raise LookupError("error_layer_unavailable")
+            img = tdi.error_rgba_overlay(
+                raw["baseline_prediction"], ref, valid_mask=valid_mask, show_fp=full_cov
+            )
+        elif layer == "siamese_prediction":
+            siam_pred = raw.get("siamese_prediction")
+            if siam_pred is None:
+                raise LookupError("siamese_layer_unavailable")
+            img = tdi.prediction_rgba_overlay(siam_pred)
+        elif layer == "siamese_error":
+            siam_pred = raw.get("siamese_prediction")
+            if siam_pred is None or ref is None:
+                raise LookupError("siamese_layer_unavailable")
+            img = tdi.error_rgba_overlay(
+                siam_pred, ref, valid_mask=valid_mask, show_fp=full_cov
+            )
+        else:
+            raise ValueError(f"Desteklenmeyen katman türü: {layer!r}")
     else:
-        raise ValueError(f"Desteklenmeyen katman türü: {layer!r}")
+        alpha_val = DEFAULT_ALPHA if alpha is None else float(alpha)
+        if layer == "prediction":
+            img = tdi.prediction_overlay(after, raw["prediction"], alpha=alpha_val)
+        elif layer == "probability":
+            img = tdi.probability_heatmap(
+                after, raw["probabilities"], threshold=td.THRESHOLD, alpha=min(0.95, max(alpha_val, 0.45))
+            )
+        elif layer == "reference":
+            if raw.get("label_mask") is None:
+                raise LookupError("reference_layer_unavailable")
+            img = tdi.reference_mask_overlay(after, raw["label_mask"], alpha=alpha_val)
+        elif layer == "error":
+            if ref is None:
+                raise LookupError("error_layer_unavailable")
+            img = tdi.error_overlay(
+                after, raw["prediction"], ref, alpha=alpha_val, valid_mask=valid_mask, show_fp=full_cov
+            )
+        elif layer == "pixel_diff_prediction":
+            img = tdi.prediction_overlay(after, raw["baseline_prediction"], alpha=alpha_val)
+        elif layer == "pixel_diff_error":
+            if ref is None:
+                raise LookupError("error_layer_unavailable")
+            img = tdi.error_overlay(
+                after, raw["baseline_prediction"], ref, alpha=alpha_val, valid_mask=valid_mask, show_fp=full_cov
+            )
+        elif layer == "siamese_prediction":
+            siam_pred = raw.get("siamese_prediction")
+            if siam_pred is None:
+                raise LookupError("siamese_layer_unavailable")
+            img = tdi.prediction_overlay(after, siam_pred, alpha=alpha_val)
+        elif layer == "siamese_error":
+            siam_pred = raw.get("siamese_prediction")
+            if siam_pred is None or ref is None:
+                raise LookupError("siamese_layer_unavailable")
+            img = tdi.error_overlay(
+                after, siam_pred, ref, alpha=alpha_val, valid_mask=valid_mask, show_fp=full_cov
+            )
+        else:
+            raise ValueError(f"Desteklenmeyen katman türü: {layer!r}")
 
     data = tdi.png_bytes(img)
     record.layer_cache[cache_key] = data
@@ -524,21 +576,30 @@ def create_app(runtime: StudioRuntime | None = None) -> FastAPI:
     async def get_result_layer(
         result_id: str,
         layer: str,
-        alpha: float = Query(default=DEFAULT_ALPHA),
+        alpha: float | None = Query(default=None),
+        format: str = Query(default="blended"),
     ):
         record, err = _get_record_or_error(result_id)
         if err is not None:
             return err
-        try:
-            clean_alpha = _validate_alpha(alpha)
-        except ValueError:
+        if format not in ALLOWED_LAYER_FORMATS:
             return _error_response(
                 400,
-                "invalid_alpha",
-                f"alpha parametresi {MIN_ALPHA} ile {MAX_ALPHA} arasında olmalıdır.",
+                "invalid_layer_format",
+                "Geçersiz katman biçimi. Desteklenen değerler: blended, rgba.",
             )
+        clean_alpha: float | None = None
+        if format == "blended":
+            try:
+                clean_alpha = _validate_alpha(DEFAULT_ALPHA if alpha is None else alpha)
+            except ValueError:
+                return _error_response(
+                    400,
+                    "invalid_alpha",
+                    f"alpha parametresi {MIN_ALPHA} ile {MAX_ALPHA} arasında olmalıdır.",
+                )
         try:
-            png = await asyncio.to_thread(_render_layer_png, record, layer, clean_alpha)
+            png = await asyncio.to_thread(_render_layer_png, record, layer, clean_alpha, fmt=format)
         except LookupError as exc:
             return _error_response(
                 404,

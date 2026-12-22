@@ -33,7 +33,7 @@ class StoredResult:
     after: np.ndarray
     raw_result: dict
     comparison_methods: list[dict] | None = None
-    layer_cache: dict[tuple[str, int], bytes] = field(default_factory=dict)
+    layer_cache: dict[tuple[str, str, int], bytes] = field(default_factory=dict)
     comparison_png_cache: bytes | None = None
 
 

@@ -598,6 +598,128 @@ class StudioAPIContractTests(unittest.TestCase):
                 out["atlanta_forest_cove_med_loss"]["result_id"],
             )
 
+    def test_raw_rgba_layers_square_and_rectangular_alignment_and_parity(self):
+        from fastapi.testclient import TestClient
+        from studio.backend.app import create_app
+        from studio.backend.runtime import StudioRuntime
+        import tinycd_demo_images as tdi
+
+        def _composite_rgba(after_rgb: np.ndarray, rgba_arr: np.ndarray, client_opacity: float) -> np.ndarray:
+            eff_alpha = (rgba_arr[..., 3:4].astype(np.float32) / 255.0) * float(client_opacity)
+            out = after_rgb.astype(np.float32) * (1.0 - eff_alpha) + rgba_arr[..., :3].astype(np.float32) * eff_alpha
+            return np.rint(out).clip(0, 255).astype(np.uint8)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cfg = self._build_temp_catalog(tmp_path)
+            tiny = _CountingTinyModel()
+            rt = StudioRuntime(
+                catalog_config=cfg,
+                tinycd_loader=lambda: (tiny, {"epoch": 40, "sha256": td.CHECKPOINT_SHA256}),
+                max_results=4,
+            )
+            client = TestClient(create_app(rt))
+
+            # 1) Square 64x64 labeled scene (full_frame)
+            r_pred = client.post("/api/predict", json={"scene_id": "atlanta_forest_cove_med_loss"})
+            self.assertEqual(r_pred.status_code, 200)
+            rid = r_pred.json()["result_id"]
+            record = rt.store.get(rid)
+            after_sq = record.after
+
+            # Invalid format rejected cleanly
+            r_bad_fmt = client.get(f"/api/results/{rid}/layers/prediction?format=webp")
+            self.assertEqual(r_bad_fmt.status_code, 400)
+            self.assertEqual(r_bad_fmt.json()["error"]["code"], "invalid_layer_format")
+
+            for layer, eff_alpha in (("prediction", 0.55), ("reference", 0.55), ("error", 0.55), ("probability", 0.75)):
+                r_rgba = client.get(f"/api/results/{rid}/layers/{layer}?format=rgba")
+                self.assertEqual(r_rgba.status_code, 200, layer)
+                with Image.open(BytesIO(r_rgba.content)) as im_rgba:
+                    self.assertEqual(im_rgba.mode, "RGBA", layer)
+                    self.assertEqual(im_rgba.size, (64, 64), layer)
+                    rgba_arr = np.asarray(im_rgba, dtype=np.uint8)
+
+                r_blend = client.get(f"/api/results/{rid}/layers/{layer}?alpha={eff_alpha}")
+                self.assertEqual(r_blend.status_code, 200, layer)
+                with Image.open(BytesIO(r_blend.content)) as im_blend:
+                    self.assertEqual(im_blend.mode, "RGB", layer)
+                    blend_arr = np.asarray(im_blend, dtype=np.uint8)
+                if layer == "probability":
+                    # Legacy blended probability retains 104 px footer; raw RGBA stays exact W x H.
+                    self.assertEqual(blend_arr.shape[:2], (64 + 104, 64))
+                    blend_crop = blend_arr[:64, :, :]
+                else:
+                    self.assertEqual(blend_arr.shape[:2], (64, 64))
+                    blend_crop = blend_arr
+
+                comp = _composite_rgba(after_sq, rgba_arr, eff_alpha)
+                max_diff = int(np.max(np.abs(comp.astype(np.int16) - blend_crop.astype(np.int16))))
+                self.assertLessEqual(max_diff, 1, f"{layer} blended vs RGBA parity exceeded 1 level ({max_diff})")
+
+            # Cache isolation: blended and rgba entries coexist without collision and never re-run model
+            self.assertIn(("rgba", "prediction", 100), record.layer_cache)
+            self.assertIn(("blended", "prediction", 55), record.layer_cache)
+            self.assertEqual(tiny.calls, 1)
+
+            # 2) Rectangular 112x80 (W=112, H=80) corner alignment and exact scientific RGB colors
+            h, w = 80, 112
+            rect_a = np.full((h, w, 3), 30, dtype=np.uint8)
+            rect_b = np.full((h, w, 3), 30, dtype=np.uint8)
+            # Four distinct corner markers (0,0), (0,w-1), (h-1,0), (h-1,w-1)
+            rect_a[0:4, 0:4, 0] = 240  # TP corner
+            rect_a[h - 4 : h, w - 4 : w, 0] = 240  # FP corner
+            rect_lbl = np.zeros((h, w), dtype=np.uint8)
+            rect_lbl[0:4, 0:4] = 1  # lost -> TP
+            rect_lbl[0:4, w - 4 : w] = 2  # new -> FN
+            rect_lbl[h - 4 : h, 0:4] = 255  # excluded -> 255
+
+            # Test direct RGBA helpers for exact corner colors & partial-coverage show_fp=False
+            pred_rect = (np.abs(rect_a[:, :, 0].astype(np.int16) - rect_b[:, :, 0].astype(np.int16)) > 128)
+            pred_rgba = np.asarray(tdi.prediction_rgba_overlay(pred_rect), dtype=np.uint8)
+            self.assertEqual(pred_rgba.shape, (h, w, 4))
+            self.assertEqual(tuple(pred_rgba[0, 0]), (*tdi.PREDICTION_COLOR, 255))
+            self.assertEqual(tuple(pred_rgba[h - 1, w - 1]), (*tdi.PREDICTION_COLOR, 255))
+            self.assertEqual(int(pred_rgba[0, w - 1, 3]), 0)
+            self.assertEqual(int(pred_rgba[h - 1, 0, 3]), 0)
+
+            ref_rgba = np.asarray(tdi.reference_mask_rgba_overlay(rect_lbl), dtype=np.uint8)
+            self.assertEqual(ref_rgba.shape, (h, w, 4))
+            self.assertEqual(tuple(ref_rgba[0, 0]), (*tdi.REFERENCE_CLASS_COLORS[0][1], 255))
+            self.assertEqual(tuple(ref_rgba[0, w - 1]), (*tdi.REFERENCE_CLASS_COLORS[1][1], 255))
+            self.assertEqual(tuple(ref_rgba[h - 1, 0]), (*tdi.EXCLUDED_COLOR, 255))
+            self.assertEqual(int(ref_rgba[h - 1, w - 1, 3]), 0)
+
+            err_full = np.asarray(
+                tdi.error_rgba_overlay(pred_rect, (rect_lbl == 1) | (rect_lbl == 2), valid_mask=rect_lbl != 255, show_fp=True),
+                dtype=np.uint8,
+            )
+            self.assertEqual(err_full.shape, (h, w, 4))
+            self.assertEqual(tuple(err_full[0, 0]), (*tdi.COMPARISON_COLORS[0][1], 255))  # TP green
+            self.assertEqual(tuple(err_full[0, w - 1]), (*tdi.COMPARISON_COLORS[1][1], 255))  # FN purple
+            self.assertEqual(tuple(err_full[h - 1, w - 1]), (*tdi.COMPARISON_COLORS[2][1], 255))  # FP orange
+            self.assertEqual(tuple(err_full[h - 1, 0]), (*tdi.EXCLUDED_COLOR, 255))  # 255 amber
+
+            err_partial = np.asarray(
+                tdi.error_rgba_overlay(pred_rect, (rect_lbl == 1) | (rect_lbl == 2), valid_mask=rect_lbl != 255, show_fp=False),
+                dtype=np.uint8,
+            )
+            self.assertEqual(int(err_partial[h - 1, w - 1, 3]), 0)  # FP hidden when show_fp=False
+
+            # Rectangular upload via API returns exact W x H raw RGBA layers
+            r_up = client.post(
+                "/api/predict/upload",
+                files={"t1": ("a.png", _encode_image(rect_a)), "t2": ("b.png", _encode_image(rect_b))},
+            )
+            self.assertEqual(r_up.status_code, 200)
+            up_rid = r_up.json()["result_id"]
+            for layer in ("prediction", "probability"):
+                r_lay = client.get(f"/api/results/{up_rid}/layers/{layer}?format=rgba")
+                self.assertEqual(r_lay.status_code, 200)
+                with Image.open(BytesIO(r_lay.content)) as im:
+                    self.assertEqual(im.mode, "RGBA")
+                    self.assertEqual(im.size, (w, h))
+
 
 @unittest.skipUnless(
     _fastapi_available() and _real_models_and_featured_ready(),
