@@ -65,7 +65,7 @@ curl -s -X POST http://127.0.0.1:8000/api/predict \
   "image": { "width": 720, "height": 720, "tile_size": 256, "tiles": 9 },
   "model": { "name": "TinyCD", "role": "default_temporal_swap", "epoch": 40, "threshold": 0.5, "decision": "p > 0.5", "direction": "T1 -> T2" },
   "elapsed_seconds": 0.9,
-  "summary": { "changed_pixels": 59958, "total_pixels": 518400, "changed_ratio": 0.1157, "regions_min_pixels": 16, "region_count": 32, "filtered_region_pixels": 59915 },
+  "summary": { "changed_pixels": 145802, "total_pixels": 518400, "changed_ratio": 0.2813, "regions_min_pixels": 16, "region_count": 89, "filtered_region_pixels": 145714 },
   "reference": { "status": "none", "available": false, "coverage": "none", "reviewed": false, "is_official_benchmark": false, "scoring_state": null, "counts": null, "metrics": null },
   "available_views": ["prediction", "probability", "compare"],
   "layers": {
