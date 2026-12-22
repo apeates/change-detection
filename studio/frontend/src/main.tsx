@@ -11,6 +11,7 @@ import "@fontsource/source-code-pro/latin-ext-400.css";
 import "@fontsource/source-code-pro/latin-500.css";
 import "@fontsource/source-code-pro/latin-ext-500.css";
 import "./styles/tokens.css";
+import "./styles/studio.css";
 import { App } from "./App";
 
 const rootEl = document.getElementById("root");
