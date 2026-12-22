@@ -3,7 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Bina Değişimi Analiz Stüdyosu</title>
+    <meta name="color-scheme" content="dark" />
+    <script>
+      try {
+        var t = localStorage.getItem("bcd-studio-theme");
+        var theme = t === "light" || t === "dark" ? t : "dark";
+        document.documentElement.dataset.theme = theme;
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.setAttribute("content", theme);
+      } catch (_e) {}
+    </script>
+    <title>Building Change Detection</title>
   </head>
   <body>
     <div id="root"></div>
