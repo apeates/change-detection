@@ -931,6 +931,102 @@ class TinyCDDemoTests(unittest.TestCase):
             self.assertIn("doğrulanamadı", res_bad["reference_error"])
             self.assertEqual(res_bad["prediction"].shape, (64, 64))
 
+    def test_binary_and_manual_scoring_parity_and_state_classification(self):
+        # Verify identical counts & metrics between binary LEVIR and manual {0,1,2,255} formats
+        # across: (1) normal overlap, (2) empty pred + positive ref, (3) empty pred + empty ref,
+        # (4) positive pred + empty ref, (5) partial coverage, (6) all-255 excluded.
+        cases = [
+            (
+                "normal",
+                np.array([[1, 0, 1, 0], [0, 0, 0, 0]], dtype=bool),
+                np.array([[1, 1, 0, 0], [0, 0, 0, 0]], dtype=bool),
+                np.array([[1, 2, 0, 0], [0, 0, 0, 0]], dtype=np.uint8),
+                "has_change",
+            ),
+            (
+                "zero_pred_pos_ref",
+                np.zeros((2, 4), dtype=bool),
+                np.array([[1, 1, 0, 0], [0, 0, 0, 0]], dtype=bool),
+                np.array([[1, 2, 0, 0], [0, 0, 0, 0]], dtype=np.uint8),
+                "has_change",
+            ),
+            (
+                "zero_pred_zero_ref",
+                np.zeros((2, 4), dtype=bool),
+                np.zeros((2, 4), dtype=bool),
+                np.zeros((2, 4), dtype=np.uint8),
+                "no_change",
+            ),
+            (
+                "pos_pred_zero_ref",
+                np.array([[1, 0, 0, 0], [0, 0, 0, 0]], dtype=bool),
+                np.zeros((2, 4), dtype=bool),
+                np.zeros((2, 4), dtype=np.uint8),
+                "no_change",
+            ),
+        ]
+        for label, pred, ref_bin, ref_mc, expected_state in cases:
+            c_bin, m_bin = tinycd_demo.score_prediction(pred, ref_bin, full_coverage=True)
+            c_mc, m_mc = tinycd_demo.score_prediction(pred, ref_bin, label_mask=ref_mc, full_coverage=True)
+            for key in ("tp", "fp", "fn", "change_pixels", "valid_pixels", "excluded_pixels", "all_excluded"):
+                self.assertEqual(c_bin[key], c_mc[key], f"{label}:{key}")
+            for key in ("Precision", "Recall", "F1", "IoU"):
+                self.assertEqual(m_bin[key], m_mc[key], f"{label}:{key}")
+                if m_bin[key] is not None:
+                    self.assertTrue(0.0 <= m_bin[key] <= 1.0, f"{label}:{key}={m_bin[key]}")
+            self.assertEqual(tinycd_demo.classify_reference_scoring_state(c_bin), expected_state, label)
+            self.assertEqual(tinycd_demo.classify_reference_scoring_state(c_mc), expected_state, label)
+
+        # Explicit check for zero pred + positive ref: Precision is None, Recall/F1/IoU are 0.0
+        _, m_z = tinycd_demo.score_prediction(
+            np.zeros((2, 4), dtype=bool), np.array([[1, 0, 0, 0], [0, 0, 0, 0]], dtype=bool)
+        )
+        self.assertIsNone(m_z["Precision"])
+        self.assertEqual(m_z["Recall"], 0.0)
+        self.assertEqual(m_z["F1"], 0.0)
+        self.assertEqual(m_z["IoU"], 0.0)
+
+        # Partial coverage: classify_reference_scoring_state(counts) works WITHOUT extra args!
+        pred = np.array([[1, 0, 1, 0], [0, 0, 0, 0]], dtype=bool)
+        ref_mc = np.array([[1, 1, 0, 0], [0, 0, 0, 255]], dtype=np.uint8)
+        c_part, m_part = tinycd_demo.score_prediction(
+            pred, (ref_mc == 1) | (ref_mc == 2), label_mask=ref_mc, full_coverage=False
+        )
+        self.assertIsNone(c_part["fp"])
+        self.assertIsNone(m_part["Precision"])
+        self.assertIsNone(m_part["F1"])
+        self.assertIsNone(m_part["IoU"])
+        self.assertAlmostEqual(m_part["Recall"], 0.5)
+        self.assertEqual(tinycd_demo.classify_reference_scoring_state(c_part), "partial_or_unknown")
+
+        # All-255 excluded -> state is "all_excluded" (distinct from "no_change")
+        all255 = np.full((2, 4), 255, dtype=np.uint8)
+        c_excl, m_excl = tinycd_demo.score_prediction(
+            pred, np.zeros((2, 4), dtype=bool), label_mask=all255, full_coverage=True
+        )
+        self.assertEqual(tinycd_demo.classify_reference_scoring_state(c_excl), "all_excluded")
+        self.assertTrue(all(v is None for v in m_excl.values()))
+
+        # build_scene_result with multiclass_reference=True never defaults to full_frame or reviewed=True
+        with tempfile.TemporaryDirectory() as folder:
+            tmp = Path(folder)
+            before = np.full((64, 64, 3), 20, dtype=np.uint8)
+            after = np.full((64, 64, 3), 40, dtype=np.uint8)
+            lbl = np.zeros((64, 64), dtype=np.uint8)
+            lbl[0:10, 0:10] = 1
+            lbl_path = tmp / "label.png"
+            Image.fromarray(lbl, mode="L").save(lbl_path)
+            import hashlib
+            sha = hashlib.sha256(lbl_path.read_bytes()).hexdigest()
+            res_default = tinycd_demo.build_scene_result(
+                _TileSignalModel(), "custom", "s_def", before, after,
+                has_reference=True, reference_path=lbl_path,
+                reference_expected_sha256=sha, multiclass_reference=True,
+            )
+            self.assertEqual(res_default["reference_coverage"], "unknown")
+            self.assertFalse(res_default["full_coverage"])
+            self.assertFalse(res_default["reference_reviewed"])
+
     @unittest.skipUnless(_local_checkpoint_ready(),
                          "Local TinyCD checkpoint, pinned model sources, or val scenes not found")
     def test_local_tinycd_matches_recorded_val56_and_val39_counts(self):
