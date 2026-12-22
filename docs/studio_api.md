@@ -26,8 +26,8 @@ Bu belge, MacBook üzerinde tek süreçle yerel olarak çalışan FastAPI arka u
 | Yöntem ve yol | Açıklama |
 |---|---|
 | `GET /api/health` | Model ve kaynak dosyalarının hazır olma durumu (çıkarım yapmaz; model eksikse `503`). |
-| `GET /api/scenes?group=featured` | Varsayılan `featured` grubu 5 seçili dış örneği sıralı döndürür (`levir_val` doğrulama listesi, `external_all` tüm 16 dış örnek; resmi LEVIR test dizini taranmaz). |
-| `GET /api/scenes/{id}/images/{date}` | İzinli sahnenin `t1` veya `t2` ham RGB PNG görüntüsü. |
+| `GET /api/scenes?group=featured` | Varsayılan `featured` grubu 5 seçili dış örneği sıralı döndürür (`external_all` tüm 16 dış örnek; `levir_train`, `levir_val` ve `levir_test` izinli LEVIR-CD bölümleri). Varsayılan katalog, sağlık, eğitim, doğrulama ve benchmark uçları `test` dizinini taramaz. |
+| `GET /api/scenes/{id}/images/{date}?max_size=112` | İzinli sahnenin `t1` veya `t2` ham RGB PNG görüntüsü. İsteğe bağlı `max_size` (`48-256` px) liste önizlemeleri için oran koruyarak küçültülmüş PNG döndürür. |
 | `GET /api/benchmark` | `results/tinycd/` arşivinden okunan resmi 128 çiftlik LEVIR-CD test özeti (test görüntüleri okunmaz). |
 | `POST /api/predict` | `{"scene_id": "..."}` ile elle başlatılan TinyCD tahmini (`p > 0,5`, kronolojik `T1 -> T2`). |
 | `POST /api/predict/upload` | İki `multipart/form-data` görüntüsü (`t1`, `t2`, isteğe bağlı `title`) ile etiketsiz tahmin akışı. |
