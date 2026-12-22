@@ -89,19 +89,25 @@ def model_class():
         sys.path.remove(str(root))
 
 
-def load_model(checkpoint=None):
-    path = checkpoint if checkpoint is not None else ARTIFACTS / CHECKPOINT_NAME
+def load_verified_model(checkpoint, expected_sha256, expected_epoch=EPOCH):
+    """Verify SHA-256, pinned model sources, epoch, and strict TinyCD weights on CPU."""
+    path = Path(checkpoint)
     with path.open("rb") as stream:
-        digest = verify_sha256(stream, path, CHECKPOINT_SHA256)
+        digest = verify_sha256(stream, path, expected_sha256)
         stream.seek(0)
         saved = torch.load(stream, map_location="cpu", weights_only=True)
-    if saved.get("epoch") != EPOCH:
-        raise ValueError(f"{path}: expected epoch {EPOCH}.")
+    if saved.get("epoch") != expected_epoch:
+        raise ValueError(f"{path}: expected epoch {expected_epoch}, got {saved.get('epoch')}.")
     model = model_class()(bkbn_name="efficientnet_b4", pretrained=False,
                           output_layer_bkbn="3", freeze_backbone=False)
     model.load_state_dict(saved["model"], strict=True)
     model = model.to(device="cpu", dtype=torch.float32).eval()
-    return model, {"epoch": EPOCH, "sha256": digest, "path": str(path)}
+    return model, {"epoch": expected_epoch, "sha256": digest, "path": str(path)}
+
+
+def load_model(checkpoint=None):
+    path = Path(checkpoint) if checkpoint is not None else ARTIFACTS / CHECKPOINT_NAME
+    return load_verified_model(path, CHECKPOINT_SHA256, expected_epoch=EPOCH)
 
 
 def normalized_batch(image, regions):

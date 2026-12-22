@@ -20,7 +20,6 @@ import numpy as np
 from PIL import Image, ImageDraw
 from rasterio.crs import CRS
 from rasterio.warp import transform_bounds
-import torch
 
 import prepare_custom_scenes as pcs
 import tinycd_demo as td
@@ -100,24 +99,11 @@ def bboxes_overlap(box_a: list[float] | tuple[float, ...], box_b: list[float] | 
 def verify_primary_checkpoint_safe(checkpoint: Path | None = None) -> dict:
     """Verify SHA-256, epoch 40, and strict TinyCD architecture load without running inference."""
     path = Path(checkpoint) if checkpoint is not None else STAGE25_PRIMARY_CHECKPOINT
-    with path.open("rb") as stream:
-        digest = td.verify_sha256(stream, path, STAGE25_PRIMARY_SHA256)
-        stream.seek(0)
-        saved = torch.load(stream, map_location="cpu", weights_only=True)
-    if saved.get("epoch") != STAGE25_PRIMARY_EPOCH:
-        raise ValueError(f"{path}: expected epoch {STAGE25_PRIMARY_EPOCH}, got {saved.get('epoch')}")
-    model = td.model_class()(
-        bkbn_name="efficientnet_b4",
-        pretrained=False,
-        output_layer_bkbn="3",
-        freeze_backbone=False,
+    model, metadata = td.load_verified_model(
+        path, STAGE25_PRIMARY_SHA256, expected_epoch=STAGE25_PRIMARY_EPOCH
     )
-    model.load_state_dict(saved["model"], strict=True)
-    model.to(device="cpu", dtype=torch.float32).eval()
     return {
-        "path": str(path),
-        "epoch": STAGE25_PRIMARY_EPOCH,
-        "sha256": digest,
+        **metadata,
         "param_count": int(sum(p.numel() for p in model.parameters())),
     }
 
