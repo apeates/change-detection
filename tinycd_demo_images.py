@@ -82,26 +82,136 @@ def error_overlay(after, prediction, reference, alpha=0.55, valid_mask=None, sho
     return color_overlay(after, layers, alpha=alpha)
 
 
-def comparison_image(after, prediction, reference, scene, alpha=0.55, valid_mask=None, show_fp=True):
+def error_legend_items(*, show_fp=True, has_excluded=False):
+    """Return consistent (label, rgb) legend entries for error overlays and PNG exports."""
+    items = [COMPARISON_COLORS[0], COMPARISON_COLORS[1]]
+    if show_fp:
+        items.append(COMPARISON_COLORS[2])
+    if has_excluded:
+        items.append(("Belirsiz / hariç (255)", EXCLUDED_COLOR))
+    return tuple(items)
+
+
+def error_legend_caption(*, show_fp=True, has_excluded=False):
+    """Return consistent Turkish caption text matching ``error_legend_items``."""
+    parts = ["Yeşil: doğru yakalanan", "Mor: kaçırılan"]
+    if show_fp:
+        parts.append("Turuncu: fazladan işaretlenen")
+    if has_excluded:
+        parts.append("Sarı: belirsiz / değerlendirme dışı (255)")
+    return "Renkler · " + " · ".join(parts)
+
+
+def _measure_text(draw, text, font):
+    left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
+    return right - left, bottom - top
+
+
+def _fit_text(draw, text, max_width, start_size, min_size=11):
+    """Pick the largest font size in [min_size, start_size] that fits within max_width; ellipsize if still wider."""
+    for size in range(start_size, min_size - 1, -1):
+        font = ImageFont.truetype(str(FONT), size)
+        w, h = _measure_text(draw, text, font)
+        if w <= max_width:
+            return text, font, w, h
+    font = ImageFont.truetype(str(FONT), min_size)
+    ellipsis = "…"
+    trimmed = text
+    while trimmed and _measure_text(draw, trimmed + ellipsis, font)[0] > max_width:
+        trimmed = trimmed[:-1]
+    final_text = (trimmed + ellipsis) if trimmed else ellipsis
+    w, h = _measure_text(draw, final_text, font)
+    return final_text, font, w, h
+
+
+def _layout_comparison_footer(width, title_text, legend_items):
+    """Compute non-clipping heading and wrapped legend positions using measured text boxes."""
+    probe = ImageDraw.Draw(Image.new("RGB", (max(1, width), 1)))
+    margin = min(24, max(6, width // 16))
+    avail_w = max(16, width - 2 * margin)
+
+    heading_start = 27 if width >= 900 else (23 if width >= 600 else 18)
+    fitted_title, heading_font, title_w, title_h = _fit_text(
+        probe, title_text, avail_w, heading_start, min_size=10
+    )
+
+    legend_start = 21 if (width >= 900 and len(legend_items) <= 3) else (17 if width >= 640 else 14)
+    legend_font = None
+    rows = None
+    swatch = 18 if width >= 480 else 12
+    swatch_gap = 8 if width >= 480 else 5
+    item_gap = 20 if width >= 480 else 10
+
+    for size in range(legend_start, 9, -1):
+        cand_font = ImageFont.truetype(str(FONT), size)
+        cur_rows = [[]]
+        cur_x = margin
+        fits_single = True
+        for label, color in legend_items:
+            lbl_text, _, tw, th = _fit_text(probe, label, max(12, avail_w - swatch - swatch_gap), size, min_size=size)
+            item_w = swatch + swatch_gap + tw
+            if cur_rows[-1] and (cur_x + item_w > width - margin):
+                fits_single = False
+                cur_rows.append([])
+                cur_x = margin
+            cur_rows[-1].append((cur_x, lbl_text, color, tw, th, item_w))
+            cur_x += item_w + item_gap
+        legend_font = cand_font
+        rows = cur_rows
+        if fits_single or size == 10:
+            break
+
+    title_y = 14 if width >= 400 else 8
+    legend_start_y = max(56 if width >= 400 else 28, title_y + title_h + (16 if width >= 400 else 8))
+    row_h = max(swatch, max((it[4] for row in rows for it in row), default=14)) + (10 if width >= 400 else 6)
+    footer_h = max(110, legend_start_y + len(rows) * row_h + (10 if width >= 400 else 6))
+    return {
+        "margin": margin,
+        "footer_height": footer_h,
+        "title_text": fitted_title,
+        "title_font": heading_font,
+        "title_pos": (margin, title_y),
+        "title_width": title_w,
+        "legend_font": legend_font,
+        "swatch": swatch,
+        "swatch_gap": swatch_gap,
+        "legend_start_y": legend_start_y,
+        "row_height": row_h,
+        "rows": rows,
+    }
+
+
+def comparison_image(
+    after,
+    prediction,
+    reference,
+    scene,
+    alpha=0.55,
+    valid_mask=None,
+    show_fp=True,
+    title=None,
+):
     overlay = error_overlay(after, prediction, reference, alpha=alpha, valid_mask=valid_mask, show_fp=show_fp)
     width, height = overlay.size
-    canvas = Image.new("RGB", (width, height + 110), (15, 23, 42))
+    has_excluded = valid_mask is not None and bool((~np.asarray(valid_mask, dtype=bool)).any())
+    legend_items = error_legend_items(show_fp=show_fp, has_excluded=has_excluded)
+    heading_label = f"{title or scene} · Bina değişimi"
+    layout = _layout_comparison_footer(width, heading_label, legend_items)
+
+    canvas = Image.new("RGB", (width, height + layout["footer_height"]), (15, 23, 42))
     canvas.paste(overlay, (0, 0))
     draw = ImageDraw.Draw(canvas)
-    heading = ImageFont.truetype(str(FONT), 25 if width < 900 else 27)
-    legend_items = [COMPARISON_COLORS[0], COMPARISON_COLORS[1]]
-    if show_fp:
-        legend_items.append(COMPARISON_COLORS[2])
-    if valid_mask is not None and (~np.asarray(valid_mask, dtype=bool)).any():
-        legend_items.append(("Hariç (255)", EXCLUDED_COLOR))
-    font_size = 16 if (len(legend_items) >= 4 or width < 800) else 21
-    legend = ImageFont.truetype(str(FONT), font_size)
-    draw.text((24, height + 14), f"{scene} · Bina değişimi", font=heading, fill="white")
-    step = max(145, (width - 48) // len(legend_items))
-    for idx, (label, color) in enumerate(legend_items):
-        x = 24 + idx * step
-        draw.rounded_rectangle((x, height + 65, x + 19, height + 84), radius=4, fill=color)
-        draw.text((x + 28, height + 63), label, font=legend, fill=(226, 232, 240))
+    tx, ty = layout["title_pos"]
+    draw.text((tx, height + ty), layout["title_text"], font=layout["title_font"], fill="white")
+
+    swatch = layout["swatch"]
+    swatch_gap = layout["swatch_gap"]
+    for row_idx, row in enumerate(layout["rows"]):
+        ry = height + layout["legend_start_y"] + row_idx * layout["row_height"]
+        for x, lbl_text, color, _tw, th, _iw in row:
+            draw.rounded_rectangle((x, ry, x + swatch, ry + swatch), radius=3, fill=color)
+            text_y = ry + max(0, (swatch - th) // 2) - 1
+            draw.text((x + swatch + swatch_gap, text_y), lbl_text, font=layout["legend_font"], fill=(226, 232, 240))
     return canvas
 
 

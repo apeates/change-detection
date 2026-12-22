@@ -19,7 +19,7 @@ from tinycd_demo import (
     score_prediction, tile_count_for_shape,
 )
 from tinycd_demo_images import (
-    comparison_image, error_overlay, mask_png, png_bytes,
+    comparison_image, error_legend_caption, error_overlay, mask_png, png_bytes,
     prediction_overlay, probability_heatmap, reference_mask_overlay,
 )
 
@@ -525,13 +525,8 @@ def render_method_comparison(result, before, after, alpha):
         column.caption(caption)
 
     if reference is not None:
-        if valid_mask is not None and (~valid_mask).any():
-            st.caption(
-                "Renkler · Yeşil: doğru yakalanan · Mor: kaçırılan · Turuncu: fazladan işaretlenen · "
-                "Sarı: belirsiz / değerlendirme dışı (255)"
-            )
-        else:
-            st.caption("Renkler · Yeşil: doğru yakalanan · Mor: kaçırılan · Turuncu: fazladan işaretlenen")
+        has_excluded = valid_mask is not None and bool((~valid_mask).any())
+        st.caption(error_legend_caption(show_fp=full_coverage, has_excluded=has_excluded))
     st.caption(COMPARISON_TEST_SUMMARY)
 
 
@@ -606,10 +601,12 @@ def show_result(result, before, after):
         counts, _ = _score_mask(
             prediction, reference, label_mask=label_mask, full_coverage=full_coverage
         )
+        has_excluded = valid_mask is not None and bool((~valid_mask).any())
         comp = png_bytes(
             comparison_image(
                 after, prediction, reference, scene,
                 alpha=alpha, valid_mask=valid_mask, show_fp=full_coverage,
+                title=result.get("display_title"),
             )
         )
         excluded = int(counts.get("excluded_pixels", 0))
@@ -634,7 +631,10 @@ def show_result(result, before, after):
             )
             if excluded:
                 err_caption += f" · Değerlendirme dışı (255): {fmt_int(excluded)} px"
-        show_centered_image(comp, err_caption)
+        show_centered_image(
+            comp,
+            f"{err_caption} · {error_legend_caption(show_fp=full_coverage, has_excluded=has_excluded)}",
+        )
     elif mode == "Referans Maskesi":
         ref_overlay = png_bytes(reference_mask_overlay(after, label_mask, alpha=alpha))
         lost_px = int((label_mask == 1).sum())
@@ -685,6 +685,7 @@ def show_result(result, before, after):
                 comparison_image(
                     after, prediction, reference, scene,
                     alpha=alpha, valid_mask=valid_mask, show_fp=full_coverage,
+                    title=result.get("display_title"),
                 )
             ),
             file_name=f"{scene}_karsilastirma.png", mime="image/png",
