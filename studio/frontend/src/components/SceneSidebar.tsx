@@ -7,7 +7,6 @@ import {
   MagnifyingGlass,
   Play,
   Shuffle,
-  StarFour,
   X,
 } from "@phosphor-icons/react";
 import { sceneImageUrl } from "../api/studioClient";
@@ -17,32 +16,25 @@ import {
   formatDateRange,
   formatSeconds,
 } from "../utils/formatters";
+import {
+  topModeForGroup,
+  type LevirSubGroup,
+  type TopCatalogMode,
+} from "../utils/studioState";
 import { pickRandomOther } from "../utils/swipeCamera";
 
 const PAGE_CHUNK = 40;
 
-const EXTERNAL_TABS: Array<{ id: SceneGroupId; label: string }> = [
-  { id: "featured", label: "Öne çıkanlar" },
-  { id: "external_all", label: "Tüm dış" },
-];
-
-const LEVIR_TABS: Array<{ id: SceneGroupId; label: string; fullLabel: string }> = [
+const LEVIR_TABS: Array<{ id: LevirSubGroup; label: string; fullLabel: string }> = [
   { id: "levir_train", label: "Eğitim", fullLabel: "LEVIR-CD Eğitim" },
   { id: "levir_val", label: "Doğrulama", fullLabel: "LEVIR-CD Doğrulama" },
   { id: "levir_test", label: "Test", fullLabel: "LEVIR-CD Test" },
 ];
 
-function groupIcon(id: SceneGroupId, active: boolean) {
-  const weight = active ? "duotone" : "regular";
-  if (id === "featured") {
-    return <StarFour size={15} weight={weight} aria-hidden="true" />;
-  }
-  return <GlobeHemisphereWest size={15} weight={weight} aria-hidden="true" />;
-}
-
 interface SceneSidebarProps {
   activeGroup: SceneGroupId;
-  onSelectGroup: (group: SceneGroupId) => void;
+  onSelectTopMode: (mode: TopCatalogMode) => void;
+  onSelectLevirSubGroup: (group: LevirSubGroup) => void;
   catalog: ScenesResponse | null;
   catalogLoading: boolean;
   catalogError: string | null;
@@ -58,7 +50,8 @@ interface SceneSidebarProps {
 
 export function SceneSidebar({
   activeGroup,
-  onSelectGroup,
+  onSelectTopMode,
+  onSelectLevirSubGroup,
   catalog,
   catalogLoading,
   catalogError,
@@ -113,49 +106,62 @@ export function SceneSidebar({
     }
   };
 
+  const activeTopMode = topModeForGroup(activeGroup);
+
   return (
     <aside className="scene-sidebar" aria-label="Sahne kataloğu">
       <div className="sidebar-controls">
         <div className="group-grid" role="group" aria-label="Sahne grupları">
           <div className="group-row-two">
-            {EXTERNAL_TABS.map((tab) => {
-              const active = activeGroup === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  className="group-pill"
-                  aria-pressed={active}
-                  onClick={() => onSelectGroup(tab.id)}
-                >
-                  {groupIcon(tab.id, active)}
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              className="group-pill"
+              aria-pressed={activeTopMode === "external"}
+              onClick={() => onSelectTopMode("external")}
+            >
+              <GlobeHemisphereWest
+                size={15}
+                weight={activeTopMode === "external" ? "duotone" : "regular"}
+                aria-hidden="true"
+              />
+              <span>Tüm dış</span>
+            </button>
+
+            <button
+              type="button"
+              className="group-pill"
+              aria-pressed={activeTopMode === "levir"}
+              onClick={() => onSelectTopMode("levir")}
+            >
+              <GraduationCap
+                size={15}
+                weight={activeTopMode === "levir" ? "duotone" : "regular"}
+                aria-hidden="true"
+              />
+              <span>LEVIR-CD</span>
+            </button>
           </div>
-          <div className="group-section-label" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-            <GraduationCap size={13} aria-hidden="true" />
-            <span>LEVIR-CD</span>
-          </div>
-          <div className="group-row-three">
-            {LEVIR_TABS.map((tab) => {
-              const active = activeGroup === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  className="group-pill"
-                  aria-pressed={active}
-                  aria-label={tab.fullLabel}
-                  title={tab.fullLabel}
-                  onClick={() => onSelectGroup(tab.id)}
-                >
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
+
+          {activeTopMode === "levir" && (
+            <div className="group-row-three" role="group" aria-label="LEVIR-CD bölümleri">
+              {LEVIR_TABS.map((tab) => {
+                const active = activeGroup === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    className="group-pill group-pill-sub"
+                    aria-pressed={active}
+                    aria-label={tab.fullLabel}
+                    title={tab.fullLabel}
+                    onClick={() => onSelectLevirSubGroup(tab.id)}
+                  >
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {catalog?.split_purpose_tr && (

@@ -27,6 +27,13 @@ import type {
   ScenesResponse,
   ViewMode,
 } from "./types/studio";
+import {
+  DEFAULT_CATALOG_GROUP,
+  DEFAULT_LEVIR_SUBGROUP,
+  resolveGroupForTopMode,
+  type LevirSubGroup,
+  type TopCatalogMode,
+} from "./utils/studioState";
 
 interface BannerNotice {
   message: string;
@@ -50,7 +57,8 @@ export function App() {
   const [benchmark, setBenchmark] = useState<BenchmarkResponse | null>(null);
   const [benchmarkError, setBenchmarkError] = useState<string | null>(null);
 
-  const [activeGroup, setActiveGroup] = useState<SceneGroupId>("featured");
+  const [activeGroup, setActiveGroup] = useState<SceneGroupId>(DEFAULT_CATALOG_GROUP);
+  const [lastLevirSubGroup, setLastLevirSubGroup] = useState<LevirSubGroup>(DEFAULT_LEVIR_SUBGROUP);
   const [catalog, setCatalog] = useState<ScenesResponse | null>(null);
   const [catalogLoading, setCatalogLoading] = useState<boolean>(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -184,6 +192,18 @@ export function App() {
     return () => controller.abort();
   }, [activeGroup, resetSceneAnalysisState]);
 
+  const handleSelectTopCatalogMode = useCallback(
+    (mode: TopCatalogMode) => {
+      setActiveGroup(resolveGroupForTopMode(mode, lastLevirSubGroup));
+    },
+    [lastLevirSubGroup],
+  );
+
+  const handleSelectLevirSubGroup = useCallback((group: LevirSubGroup) => {
+    setLastLevirSubGroup(group);
+    setActiveGroup(group);
+  }, []);
+
   const handleSelectScene = useCallback(
     (scene: SceneItem) => {
       if (scene.id === selectedScene?.id) return;
@@ -286,7 +306,8 @@ export function App() {
         {sidebarOpen && (
           <SceneSidebar
             activeGroup={activeGroup}
-            onSelectGroup={setActiveGroup}
+            onSelectTopMode={handleSelectTopCatalogMode}
+            onSelectLevirSubGroup={handleSelectLevirSubGroup}
             catalog={catalog}
             catalogLoading={catalogLoading}
             catalogError={catalogError}
