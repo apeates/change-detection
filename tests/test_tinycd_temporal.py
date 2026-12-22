@@ -1,3 +1,4 @@
+import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -6,6 +7,8 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
+import tinycd_demo as demo
+import tinycd_direction_audit as audit
 from tinycd_direction_audit import predict_directions
 
 try:
@@ -32,6 +35,109 @@ class TestDirections(unittest.TestCase):
             ba = predict_directions(None, b, a)
         np.testing.assert_array_equal(ab["union"], [True, True, False])
         np.testing.assert_array_equal(ab["union"], ba["union"])
+
+    def test_audit_pins_legacy_weights_and_protects_existing_report_on_failure(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dest = root / "validation_baseline.json"
+            original_bytes = b'{"sentinel": "must-stay-intact"}\n'
+            dest.write_bytes(original_bytes)
+
+            seen_args = []
+
+            def fake_load(ckpt, sha, expected_epoch=demo.EPOCH):
+                seen_args.append((Path(ckpt), sha, expected_epoch))
+                return object(), {"epoch": expected_epoch, "sha256": sha, "path": str(ckpt)}
+
+            fake_pair = (
+                np.zeros((4, 4, 3), dtype=np.uint8),
+                np.zeros((4, 4, 3), dtype=np.uint8),
+                np.ones((4, 4), dtype=bool),
+            )
+            fake_masks = {
+                "forward": np.zeros((4, 4), dtype=bool),
+                "reverse": np.zeros((4, 4), dtype=bool),
+                "union": np.zeros((4, 4), dtype=bool),
+            }
+            with (
+                patch.object(audit, "official_samples", return_value=["val_1.png"]),
+                patch.object(audit, "split_fingerprint", return_value="abc123"),
+                patch.object(audit, "load_pair", return_value=fake_pair),
+                patch.object(audit, "predict_directions", return_value=fake_masks),
+                patch.object(demo, "load_verified_model", side_effect=fake_load),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "Validation baseline drift"):
+                    audit.run_audit(root=root, dest=dest)
+
+            # Must pin legacy checkpoint & hash, never default Temporal Swap checkpoint.
+            self.assertEqual(len(seen_args), 1)
+            self.assertEqual(seen_args[0][0].name, demo.LEGACY_CHECKPOINT_NAME)
+            self.assertEqual(seen_args[0][1], demo.LEGACY_CHECKPOINT_SHA256)
+            self.assertNotEqual(seen_args[0][1], demo.CHECKPOINT_SHA256)
+            # Existing report bytes must stay untouched and no temp file left behind.
+            self.assertEqual(dest.read_bytes(), original_bytes)
+            self.assertEqual([p.name for p in root.iterdir() if ".tmp." in p.name], [])
+
+    def test_audit_publishes_verified_report_atomically_and_guards_write_error(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dest = root / "validation_baseline.json"
+            original_bytes = b'{"sentinel": "before"}\n'
+            dest.write_bytes(original_bytes)
+
+            def fake_load(ckpt, sha, expected_epoch=demo.EPOCH):
+                return object(), {"epoch": expected_epoch, "sha256": sha, "path": str(ckpt)}
+
+            # Synthetic 1-scene expected matching counts: tp=2, fp=1, fn=1 for all directions
+            label = np.array([[True, True], [True, False]], dtype=bool)
+            pred = np.array([[True, True], [False, True]], dtype=bool)
+            fake_pair = (np.zeros((2, 2, 3), dtype=np.uint8), np.zeros((2, 2, 3), dtype=np.uint8), label)
+            fake_masks = {"forward": pred, "reverse": pred, "union": pred}
+            synthetic_expected = {"forward": (2, 1, 1), "reverse": (2, 1, 1), "union": (2, 1, 1)}
+
+            # 1) Write failure (OSError on replace) preserves original bytes & cleans temp file.
+            with (
+                patch.object(audit, "EXPECTED", synthetic_expected),
+                patch.object(audit, "official_samples", return_value=["val_1.png"]),
+                patch.object(audit, "split_fingerprint", return_value="fp123"),
+                patch.object(audit, "load_pair", return_value=fake_pair),
+                patch.object(audit, "predict_directions", return_value=fake_masks),
+                patch.object(demo, "load_verified_model", side_effect=fake_load),
+                patch.object(Path, "replace", side_effect=OSError("disk full")),
+            ):
+                with self.assertRaisesRegex(OSError, "disk full"):
+                    audit.run_audit(root=root, dest=dest)
+            self.assertEqual(dest.read_bytes(), original_bytes)
+            self.assertEqual([p.name for p in root.iterdir() if ".tmp." in p.name], [])
+
+            # 2) Verified run publishes complete JSON with actually-loaded weights SHA-256.
+            with (
+                patch.object(audit, "EXPECTED", synthetic_expected),
+                patch.object(audit, "official_samples", return_value=["val_1.png"]),
+                patch.object(audit, "split_fingerprint", return_value="fp123"),
+                patch.object(audit, "load_pair", return_value=fake_pair),
+                patch.object(audit, "predict_directions", return_value=fake_masks),
+                patch.object(demo, "load_verified_model", side_effect=fake_load),
+            ):
+                report = audit.run_audit(root=root, dest=dest)
+            written = json.loads(dest.read_text(encoding="utf-8"))
+            self.assertEqual(written["weights_sha256"], demo.LEGACY_CHECKPOINT_SHA256)
+            self.assertEqual(written["global"]["forward"]["verified"], True)
+            self.assertEqual(report["global"]["union"]["tp"], 2)
+            self.assertEqual([p.name for p in root.iterdir() if ".tmp." in p.name], [])
+
+    def test_load_verified_model_loads_legacy_only_when_explicitly_selected(self):
+        legacy_path = demo.ARTIFACTS / demo.LEGACY_CHECKPOINT_NAME
+        if not legacy_path.is_file():
+            self.skipTest("Local legacy checkpoint not present")
+        # Default loader must still reject legacy weights.
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            demo.load_model(legacy_path)
+        # Explicit legacy verification succeeds and reports exact legacy SHA-256.
+        model, metadata = demo.load_verified_model(legacy_path, demo.LEGACY_CHECKPOINT_SHA256)
+        self.assertEqual(metadata["sha256"], demo.LEGACY_CHECKPOINT_SHA256)
+        self.assertEqual(metadata["epoch"], demo.EPOCH)
+        self.assertFalse(model.training)
 
 
 @unittest.skipIf(data is None, "Install requirements-tinycd.txt for training tests")
