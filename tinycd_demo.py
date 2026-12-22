@@ -385,32 +385,49 @@ def metrics_from_counts_with_ignore(counts):
     tp = counts["tp"]
     fp = counts["fp"]
     fn = counts["fn"]
-    full = bool(counts.get("full_coverage", fp is not None))
+    full = bool(counts.get("full_coverage", fp is not None)) and (fp is not None)
     return {
-        "Precision": _ratio(tp, tp + fp) if full and fp is not None else None,
+        "Precision": _ratio(tp, tp + fp) if full else None,
         "Recall": _ratio(tp, tp + fn),
-        "F1": _ratio(2 * tp, 2 * tp + fp + fn) if full and fp is not None else None,
-        "IoU": _ratio(tp, tp + fp + fn) if full and fp is not None else None,
-        "lost_recall": _ratio(counts["lost_hits"], counts["lost_pixels"]),
-        "new_recall": _ratio(counts["new_hits"], counts["new_pixels"]),
+        "F1": _ratio(2 * tp, 2 * tp + fp + fn) if full else None,
+        "IoU": _ratio(tp, tp + fp + fn) if full else None,
+        "lost_recall": _ratio(counts.get("lost_hits"), counts.get("lost_pixels")),
+        "new_recall": _ratio(counts.get("new_hits"), counts.get("new_pixels")),
     }
 
 
 def score_prediction(prediction, reference, *, label_mask=None, full_coverage=True):
-    """Unified demo scoring helper for binary LEVIR and {0,1,2,255} manual references."""
+    """Unified demo/API scoring helper for binary LEVIR and {0,1,2,255} manual references.
+
+    Undefined ratios (0/0) are always returned as ``None`` (JSON ``null``), never NaN/Infinity/fake 0.
+    Historical ``baseline_diff.metrics_from_counts`` stays untouched for archived benchmark scripts.
+    """
     if label_mask is not None:
         counts = change_counts_with_ignore(prediction, label_mask, full_coverage=full_coverage)
         return counts, metrics_from_counts_with_ignore(counts)
-    from baseline_diff import change_counts, metrics_from_counts
 
-    counts = change_counts(prediction, reference)
-    metrics = metrics_from_counts(**counts)
-    counts["excluded_pixels"] = 0
-    counts["valid_pixels"] = int(np.asarray(reference).size)
-    counts["all_excluded"] = False
-    counts["change_pixels"] = int(np.count_nonzero(reference))
-    counts["full_coverage"] = True
-    return counts, metrics
+    pred = np.asarray(prediction, dtype=bool)
+    ref = np.asarray(reference, dtype=bool)
+    if pred.shape != ref.shape or pred.ndim != 2:
+        raise ValueError(f"Prediction {pred.shape} and reference {ref.shape} must match as 2D arrays.")
+    tp = int(np.count_nonzero(pred & ref))
+    fn = int(np.count_nonzero(~pred & ref))
+    fp = int(np.count_nonzero(pred & ~ref)) if full_coverage else None
+    counts = {
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
+        "lost_hits": None,
+        "lost_pixels": None,
+        "new_hits": None,
+        "new_pixels": None,
+        "change_pixels": int(np.count_nonzero(ref)),
+        "valid_pixels": int(ref.size),
+        "excluded_pixels": 0,
+        "all_excluded": int(ref.size) == 0,
+        "full_coverage": bool(full_coverage),
+    }
+    return counts, metrics_from_counts_with_ignore(counts)
 
 
 def build_scene_result(
@@ -553,11 +570,16 @@ def build_scene_result(
     return result
 
 
-def classify_reference_scoring_state(counts, *, full_coverage=True):
-    """Return canonical UI-independent scoring mode for a scored mask."""
-    if counts.get("all_excluded"):
+def classify_reference_scoring_state(counts, *, full_coverage=None):
+    """Return canonical UI-independent scoring mode derived from ``counts``."""
+    if counts.get("all_excluded") or counts.get("valid_pixels", 1) == 0:
         return "all_excluded"
-    if not full_coverage:
+    effective_full = (
+        bool(counts.get("full_coverage", counts.get("fp") is not None))
+        if full_coverage is None
+        else (bool(full_coverage) and bool(counts.get("full_coverage", True)))
+    )
+    if (not effective_full) or (counts.get("fp") is None):
         return "partial_or_unknown"
     if int(counts.get("change_pixels", 0)) > 0:
         return "has_change"
