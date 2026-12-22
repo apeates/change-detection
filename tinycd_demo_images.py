@@ -42,8 +42,45 @@ def color_overlay(after, layers, alpha=0.55):
     return result
 
 
+def rgba_color_overlay(shape, layers):
+    """Render transparent W x H RGBA overlay pixels with full native layer alpha."""
+    if len(shape) != 2:
+        raise ValueError("Katman şekli 2 boyutlu (yükseklik, genişlik) olmalıdır.")
+    height, width = int(shape[0]), int(shape[1])
+    rgba = np.zeros((height, width, 4), dtype=np.uint8)
+    for mask, color in layers:
+        mask_arr = np.asarray(mask, dtype=bool)
+        if mask_arr.shape != (height, width):
+            raise ValueError("Maske boyutu katman boyutuyla eşleşmiyor.")
+        if mask_arr.any():
+            rgba[mask_arr, 0] = int(color[0])
+            rgba[mask_arr, 1] = int(color[1])
+            rgba[mask_arr, 2] = int(color[2])
+            rgba[mask_arr, 3] = 255
+    return Image.fromarray(rgba, mode="RGBA")
+
+
 def prediction_overlay(after, prediction, alpha=0.55):
     return color_overlay(after, [(prediction, PREDICTION_COLOR)], alpha=alpha)
+
+
+def prediction_rgba_overlay(prediction):
+    """Render a raw W x H RGBA prediction layer without T2 background."""
+    pred = np.asarray(prediction, dtype=bool)
+    if pred.ndim != 2:
+        raise ValueError("Tahmin maskesi 2 boyutlu olmalıdır.")
+    return rgba_color_overlay(pred.shape, [(pred, PREDICTION_COLOR)])
+
+
+def _reference_mask_layers(label_mask):
+    labels = np.asarray(label_mask, dtype=np.uint8)
+    if labels.ndim != 2:
+        raise ValueError("Referans maskesi 2 boyutlu olmalıdır.")
+    return (
+        (labels == 1, REFERENCE_CLASS_COLORS[0][1]),
+        (labels == 2, REFERENCE_CLASS_COLORS[1][1]),
+        (labels == 255, REFERENCE_CLASS_COLORS[2][1]),
+    )
 
 
 def reference_mask_overlay(after, label_mask, alpha=0.55):
@@ -51,19 +88,20 @@ def reference_mask_overlay(after, label_mask, alpha=0.55):
     labels = np.asarray(label_mask, dtype=np.uint8)
     if after.shape[:2] != labels.shape:
         raise ValueError("Görüntü ve referans maskesi boyutları eşleşmiyor.")
-    layers = (
-        (labels == 1, REFERENCE_CLASS_COLORS[0][1]),
-        (labels == 2, REFERENCE_CLASS_COLORS[1][1]),
-        (labels == 255, REFERENCE_CLASS_COLORS[2][1]),
-    )
-    return color_overlay(after, layers, alpha=alpha)
+    return color_overlay(after, _reference_mask_layers(labels), alpha=alpha)
 
 
-def error_overlay(after, prediction, reference, alpha=0.55, valid_mask=None, show_fp=True):
-    if after.shape[:2] != prediction.shape or prediction.shape != reference.shape:
-        raise ValueError("Görüntü, tahmin ve referans boyutları eşleşmiyor.")
+def reference_mask_rgba_overlay(label_mask):
+    """Render a raw W x H RGBA {0, 1, 2, 255} reference layer without T2 background."""
+    labels = np.asarray(label_mask, dtype=np.uint8)
+    return rgba_color_overlay(labels.shape, _reference_mask_layers(labels))
+
+
+def _error_mask_layers(prediction, reference, *, valid_mask=None, show_fp=True):
     pred = np.asarray(prediction, dtype=bool)
     ref = np.asarray(reference, dtype=bool)
+    if pred.ndim != 2 or pred.shape != ref.shape:
+        raise ValueError("Tahmin ve referans boyutları eşleşmiyor.")
     if valid_mask is None:
         valid = np.ones(pred.shape, dtype=bool)
     else:
@@ -79,7 +117,21 @@ def error_overlay(after, prediction, reference, alpha=0.55, valid_mask=None, sho
     excluded = ~valid
     if excluded.any():
         layers.append((excluded, EXCLUDED_COLOR))
+    return layers
+
+
+def error_overlay(after, prediction, reference, alpha=0.55, valid_mask=None, show_fp=True):
+    if after.shape[:2] != prediction.shape or prediction.shape != reference.shape:
+        raise ValueError("Görüntü, tahmin ve referans boyutları eşleşmiyor.")
+    layers = _error_mask_layers(prediction, reference, valid_mask=valid_mask, show_fp=show_fp)
     return color_overlay(after, layers, alpha=alpha)
+
+
+def error_rgba_overlay(prediction, reference, *, valid_mask=None, show_fp=True):
+    """Render a raw W x H RGBA error-analysis layer without T2 background."""
+    pred = np.asarray(prediction, dtype=bool)
+    layers = _error_mask_layers(pred, reference, valid_mask=valid_mask, show_fp=show_fp)
+    return rgba_color_overlay(pred.shape, layers)
 
 
 def error_legend_items(*, show_fp=True, has_excluded=False):
@@ -215,15 +267,32 @@ def comparison_image(
     return canvas
 
 
+def _probability_heat_and_weight(probabilities):
+    probs = np.clip(np.asarray(probabilities, dtype=np.float32), 0.0, 1.0)
+    if probs.ndim != 2:
+        raise ValueError("Olasılık haritası 2 boyutlu olmalıdır.")
+    cmap = matplotlib.colormaps["inferno"]
+    heat_rgb = (cmap(probs)[..., :3] * 255.0).astype(np.float32)
+    # Keep near-zero background crisp while highlighting uncertain and changed regions.
+    weight = np.clip((probs - 0.05) / 0.45, 0.0, 1.0).astype(np.float32)
+    return heat_rgb, weight, cmap
+
+
+def probability_rgba_overlay(probabilities):
+    """Render a raw W x H RGBA probability layer without T2 background or embedded colorbar."""
+    heat_rgb, weight, _cmap = _probability_heat_and_weight(probabilities)
+    rgba = np.empty((heat_rgb.shape[0], heat_rgb.shape[1], 4), dtype=np.uint8)
+    rgba[..., :3] = np.rint(heat_rgb).clip(0, 255).astype(np.uint8)
+    rgba[..., 3] = np.rint(weight * 255.0).clip(0, 255).astype(np.uint8)
+    return Image.fromarray(rgba, mode="RGBA")
+
+
 def probability_heatmap(after, probabilities, threshold=0.5, alpha=0.75):
     if after.shape[:2] != probabilities.shape:
         raise ValueError("Görüntü ve olasılık haritası boyutları eşleşmiyor.")
-    probs = np.clip(probabilities, 0.0, 1.0)
-    cmap = matplotlib.colormaps["inferno"]
-    heat_rgb = (cmap(probs)[..., :3] * 255.0).astype(np.float32)
+    heat_rgb, weight, cmap = _probability_heat_and_weight(probabilities)
     base = after.astype(np.float32)
-    # Keep near-zero background crisp while highlighting uncertain and changed regions.
-    blend = np.clip((probs - 0.05) / 0.45, 0.0, 1.0)[..., None] * float(alpha)
+    blend = weight[..., None] * float(alpha)
     blended = np.rint(base * (1.0 - blend) + heat_rgb * blend).clip(0, 255).astype(np.uint8)
     overlay = Image.fromarray(blended)
 
