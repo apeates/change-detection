@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "source_of_truth": "data/annotations/naip/phoenix_edison_eastlake_mixed",
+  "target_working_dir": "runs/stage25/labels/phoenix_edison_eastlake_mixed",
+  "scene_id": "phoenix_edison_eastlake_mixed",
+  "display_name_tr": "Phoenix, Arizona (Edison-Eastlake)",
+  "city": "Phoenix",
+  "state": "Arizona",
+  "country": "USA",
+  "group": "phoenix_edison_eastlake",
+  "scenario_bucket": "mixed_change",
+  "evidence_type": "mixed_missing_and_new_observed",
+  "source": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+  "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+  "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+  "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+  "t1_date": "2019-06-14",
+  "t2_date": "2025-06-07",
+  "t1_stac_item_id": "az_m_3311240_ne_12_060_20190614_20191019",
+  "t2_stac_item_id": "az_m_3311240_NE_12_060_20250607",
+  "crs": "EPSG:26912",
+  "utm_bbox": [
+    403020.0,
+    3702354.0,
+    403452.0,
+    3702786.0
+  ],
+  "bbox": [
+    -112.043582,
+    33.456235,
+    -112.038887,
+    33.46017
+  ],
+  "target_resolution_m": 0.6,
+  "width": 720,
+  "height": 720,
+  "classes": {
+    "0": "unchanged_or_non_target",
+    "1": "lost_building",
+    "2": "new_building",
+    "255": "uncertain_excluded"
+  },
+  "demo_usage": {
+    "included_in_demo_catalog": true,
+    "blind_benchmark_eligible": false,
+    "reference_coverage": "full_frame"
+  },
+  "labeling_status": "agent_labeled_awaiting_human_review",
+  "labeling_method": "pixel_level_roof_polygons_4x_visual_tracing",
+  "labeler": "swarm-labeler-largemixed",
+  "qa_auditor": "swarm-qa-largemixed",
+  "qa_status": "qa_fixes_applied_awaiting_human_review",
+  "reviewer": "pending_human_review",
+  "reviewed": false,
+  "labeled_counts": {
+    "lost_buildings": 26,
+    "new_buildings": 10,
+    "uncertain_regions": 3,
+    "total_polygons": 39
+  },
+  "label_pixel_summary": {
+    "total_pixels": 518400,
+    "evaluable_pixels": 517397,
+    "class_pixels": {
+      "0": 466134,
+      "1": 35847,
+      "2": 15416,
+      "255": 1003
+    },
+    "uncertain_ratio": 0.0019347993827160495,
+    "uncertain_percent": 0.1935
+  },
+  "files": {
+    "label": {
+      "path": "data/annotations/naip/phoenix_edison_eastlake_mixed/label.png",
+      "sha256": "2ad515665229d4e2032165a58bc79940d6e97acfb687fa960faec6cb5abf0dca",
+      "source_sha256": "2ad515665229d4e2032165a58bc79940d6e97acfb687fa960faec6cb5abf0dca",
+      "pixel_identical_to_source": true
+    },
+    "polygons": {
+      "path": "data/annotations/naip/phoenix_edison_eastlake_mixed/polygons.geojson",
+      "sha256": "a55a0f1c6fce9571a213b77d8587f4405637f788c440b0b10b6c60913ece2493",
+      "source_sha256": "a55a0f1c6fce9571a213b77d8587f4405637f788c440b0b10b6c60913ece2493",
+      "rfc7946_normalized": false
+    }
+  },
+  "qa_notes": "Bagimsiz QA bulgulari uygulandi: bati kenardaki kaybolan ev (L26) ve kuzeydogudaki ayni parsel yeniden yapim alani (U03, 255) eklendi; gecici park cadirlari 0 korundu; U01 insan incelemesine not edildi."
+}

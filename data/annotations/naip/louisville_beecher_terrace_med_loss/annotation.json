@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "source_of_truth": "data/annotations/naip/louisville_beecher_terrace_med_loss",
+  "target_working_dir": "runs/stage25/labels/louisville_beecher_terrace_med_loss",
+  "scene_id": "louisville_beecher_terrace_med_loss",
+  "display_name_tr": "Louisville, Kentucky (Beecher Terrace)",
+  "city": "Louisville",
+  "state": "Kentucky",
+  "country": "USA",
+  "group": "louisville_beecher_terrace",
+  "scenario_bucket": "medium_loss",
+  "evidence_type": "verified_demolition",
+  "source": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+  "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+  "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+  "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+  "t1_date": "2016-06-18",
+  "t2_date": "2020-06-12",
+  "t1_stac_item_id": "in_m_3808542_se_16_h_20160618",
+  "t2_stac_item_id": "ky_m_3808542_se_16_060_20200612",
+  "crs": "EPSG:26916",
+  "utm_bbox": [
+    607281.0,
+    4234455.0,
+    607713.0,
+    4234887.0
+  ],
+  "bbox": [
+    -85.773903,
+    38.251666,
+    -85.768901,
+    38.255611
+  ],
+  "target_resolution_m": 0.6,
+  "width": 720,
+  "height": 720,
+  "classes": {
+    "0": "unchanged_or_non_target",
+    "1": "lost_building",
+    "2": "new_building",
+    "255": "uncertain_excluded"
+  },
+  "demo_usage": {
+    "included_in_demo_catalog": true,
+    "blind_benchmark_eligible": false,
+    "reference_coverage": "full_frame"
+  },
+  "labeling_status": "agent_labeled_awaiting_human_review",
+  "labeling_method": "pixel_level_roof_polygons_4x_visual_tracing",
+  "labeler": "swarm-labeler-medlarge",
+  "qa_auditor": "swarm-qa-medlarge",
+  "qa_status": "qa_passed_with_notes_awaiting_human_review",
+  "reviewer": "pending_human_review",
+  "reviewed": false,
+  "labeled_counts": {
+    "lost_buildings": 12,
+    "new_buildings": 0,
+    "uncertain_regions": 0,
+    "total_polygons": 12
+  },
+  "label_pixel_summary": {
+    "total_pixels": 518400,
+    "evaluable_pixels": 518400,
+    "class_pixels": {
+      "0": 503830,
+      "1": 14570,
+      "2": 0,
+      "255": 0
+    },
+    "uncertain_ratio": 0.0,
+    "uncertain_percent": 0.0
+  },
+  "files": {
+    "label": {
+      "path": "data/annotations/naip/louisville_beecher_terrace_med_loss/label.png",
+      "sha256": "c3bb7b3d4af91d79997284f4f100133c65747da8cbc5dc5a6b1ae64d6b4daa50",
+      "source_sha256": "c3bb7b3d4af91d79997284f4f100133c65747da8cbc5dc5a6b1ae64d6b4daa50",
+      "pixel_identical_to_source": true
+    },
+    "polygons": {
+      "path": "data/annotations/naip/louisville_beecher_terrace_med_loss/polygons.geojson",
+      "sha256": "0a9f93d6dcd8ead0630b864dd3958e1122718c4075de836a7eac742c2017b21f",
+      "source_sha256": "0a9f93d6dcd8ead0630b864dd3958e1122718c4075de836a7eac742c2017b21f",
+      "rfc7946_normalized": false
+    }
+  },
+  "qa_notes": "Bagimsiz QA 12 kaybolan binayi dogruladi (0 must_fix); L04 ve L10'un kismen agac altindaki kenarlari (1 vs 255) insan incelemesine not edildi."
+}

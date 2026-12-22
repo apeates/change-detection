@@ -1,0 +1,866 @@
+{
+  "type": "FeatureCollection",
+  "properties": {
+    "scene_id": "kansas_city_north_blue_ridge_demolition",
+    "crs": "EPSG:26915",
+    "utm_bbox": [
+      371703.0,
+      4329198.0,
+      372135.0,
+      4329630.0
+    ],
+    "target_resolution_m": 0.6,
+    "width": 720,
+    "height": 720,
+    "pixel_space_note": "properties.pixel_rings holds exact [x, y] image-pixel coordinates used for lossless mask rasterization; geometry holds RFC 7946 WGS84 coordinates."
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "id": "L01",
+      "properties": {
+        "building_id": "L01",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "8600 Thompson Ave: open-sky residential roof clearly visible in T1, replaced by open grass lot in T2.",
+        "pixel_rings": [
+          [
+            [
+              270.0,
+              169.0
+            ],
+            [
+              283.0,
+              169.0
+            ],
+            [
+              283.0,
+              191.0
+            ],
+            [
+              269.0,
+              191.0
+            ],
+            [
+              269.0,
+              179.0
+            ],
+            [
+              270.0,
+              177.0
+            ],
+            [
+              270.0,
+              169.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -94.4819288,
+              39.1054922
+            ],
+            [
+              -94.4819279,
+              39.1054489
+            ],
+            [
+              -94.4819346,
+              39.105438
+            ],
+            [
+              -94.4819333,
+              39.1053732
+            ],
+            [
+              -94.4818361,
+              39.1053744
+            ],
+            [
+              -94.4818386,
+              39.1054933
+            ],
+            [
+              -94.4819288,
+              39.1054922
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L02",
+      "properties": {
+        "building_id": "L02",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "8606 Thompson Ave: open-sky white residential roof clearly visible in T1 (excluding northern concrete driveway), replaced by open grass lot in T2.",
+        "pixel_rings": [
+          [
+            [
+              322.0,
+              174.0
+            ],
+            [
+              338.0,
+              174.0
+            ],
+            [
+              338.0,
+              181.0
+            ],
+            [
+              336.0,
+              184.0
+            ],
+            [
+              337.0,
+              197.0
+            ],
+            [
+              332.0,
+              197.0
+            ],
+            [
+              331.0,
+              199.0
+            ],
+            [
+              328.0,
+              199.0
+            ],
+            [
+              327.0,
+              197.0
+            ],
+            [
+              323.0,
+              197.0
+            ],
+            [
+              321.0,
+              194.0
+            ],
+            [
+              321.0,
+              182.0
+            ],
+            [
+              322.0,
+              174.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -94.4815675,
+              39.1054697
+            ],
+            [
+              -94.4815736,
+              39.1054264
+            ],
+            [
+              -94.4815722,
+              39.1053616
+            ],
+            [
+              -94.481558,
+              39.1053455
+            ],
+            [
+              -94.4815302,
+              39.1053459
+            ],
+            [
+              -94.4815231,
+              39.1053351
+            ],
+            [
+              -94.4815023,
+              39.1053354
+            ],
+            [
+              -94.4814956,
+              39.1053463
+            ],
+            [
+              -94.4814609,
+              39.1053467
+            ],
+            [
+              -94.4814693,
+              39.1054169
+            ],
+            [
+              -94.4814557,
+              39.1054333
+            ],
+            [
+              -94.4814565,
+              39.1054711
+            ],
+            [
+              -94.4815675,
+              39.1054697
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L03",
+      "properties": {
+        "building_id": "L03",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "8609 Thompson Ave: residential roof visible in T1 behind front lawn, absent in T2 and replaced by open concrete parking pad.",
+        "pixel_rings": [
+          [
+            [
+              321.0,
+              96.0
+            ],
+            [
+              325.0,
+              96.0
+            ],
+            [
+              325.0,
+              125.0
+            ],
+            [
+              313.0,
+              125.0
+            ],
+            [
+              313.0,
+              114.0
+            ],
+            [
+              317.0,
+              104.0
+            ],
+            [
+              321.0,
+              102.0
+            ],
+            [
+              321.0,
+              96.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -94.4815833,
+              39.1058912
+            ],
+            [
+              -94.4815826,
+              39.1058588
+            ],
+            [
+              -94.4816101,
+              39.1058476
+            ],
+            [
+              -94.4816367,
+              39.1057932
+            ],
+            [
+              -94.4816355,
+              39.1057338
+            ],
+            [
+              -94.4815523,
+              39.1057348
+            ],
+            [
+              -94.4815555,
+              39.1058916
+            ],
+            [
+              -94.4815833,
+              39.1058912
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L04",
+      "properties": {
+        "building_id": "L04",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "490 Booth Ave: white residential roof clearly visible in T1 (traced tight around SW tree overhang), absent in T2 and replaced by dirt/grass.",
+        "pixel_rings": [
+          [
+            [
+              171.0,
+              417.0
+            ],
+            [
+              197.0,
+              418.0
+            ],
+            [
+              197.0,
+              435.0
+            ],
+            [
+              193.0,
+              436.0
+            ],
+            [
+              184.0,
+              432.0
+            ],
+            [
+              178.0,
+              429.0
+            ],
+            [
+              170.0,
+              425.0
+            ],
+            [
+              170.0,
+              420.0
+            ],
+            [
+              171.0,
+              417.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -94.4825875,
+              39.104143
+            ],
+            [
+              -94.4825941,
+              39.1041267
+            ],
+            [
+              -94.4825935,
+              39.1040997
+            ],
+            [
+              -94.4825376,
+              39.1040788
+            ],
+            [
+              -94.4824956,
+              39.1040631
+            ],
+            [
+              -94.4824327,
+              39.1040423
+            ],
+            [
+              -94.4824051,
+              39.104048
+            ],
+            [
+              -94.482407,
+              39.1041399
+            ],
+            [
+              -94.4825875,
+              39.104143
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "U01",
+      "properties": {
+        "building_id": "U01",
+        "class_code": 255,
+        "label_name": "uncertain",
+        "note": "8621 Smart Ave: grey roof visible in T1; heavily obscured by deep tree shadow and overhanging canopy in T2 (except sunlit north edge), marked uncertain per scene rule.",
+        "pixel_rings": [
+          [
+            [
+              384.0,
+              428.0
+            ],
+            [
+              398.0,
+              428.0
+            ],
+            [
+              398.0,
+              457.0
+            ],
+            [
+              384.0,
+              457.0
+            ],
+            [
+              384.0,
+              428.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -94.4811087,
+              39.1041024
+            ],
+            [
+              -94.4811054,
+              39.1039456
+            ],
+            [
+              -94.4810083,
+              39.1039468
+            ],
+            [
+              -94.4810116,
+              39.1041036
+            ],
+            [
+              -94.4811087,
+              39.1041024
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "U02",
+      "properties": {
+        "building_id": "U02",
+        "class_code": 255,
+        "label_name": "uncertain",
+        "note": "503 Blue Ridge Blvd (east structure): roof visible in T1; heavily obscured by dense tree canopy and deep shadow in T2, marked uncertain per scene rule.",
+        "pixel_rings": [
+          [
+            [
+              606.0,
+              148.0
+            ],
+            [
+              620.0,
+              148.0
+            ],
+            [
+              620.0,
+              172.0
+            ],
+            [
+              606.0,
+              172.0
+            ],
+            [
+              606.0,
+              148.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -94.4796003,
+              39.1056353
+            ],
+            [
+              -94.4795976,
+              39.1055056
+            ],
+            [
+              -94.4795005,
+              39.1055068
+            ],
+            [
+              -94.4795032,
+              39.1056365
+            ],
+            [
+              -94.4796003,
+              39.1056353
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "U03",
+      "properties": {
+        "building_id": "U03",
+        "class_code": 255,
+        "label_name": "uncertain",
+        "note": "503 Blue Ridge Blvd (west white-roofed structure): roof visible in T1; buried under dense dark tree shadow in T2, marked uncertain per scene rule.",
+        "pixel_rings": [
+          [
+            [
+              590.0,
+              155.0
+            ],
+            [
+              596.0,
+              155.0
+            ],
+            [
+              596.0,
+              163.0
+            ],
+            [
+              591.0,
+              169.0
+            ],
+            [
+              587.0,
+              168.0
+            ],
+            [
+              585.0,
+              161.0
+            ],
+            [
+              590.0,
+              155.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -94.4797105,
+              39.105596
+            ],
+            [
+              -94.4797445,
+              39.1055632
+            ],
+            [
+              -94.4797299,
+              39.1055255
+            ],
+            [
+              -94.479702,
+              39.1055205
+            ],
+            [
+              -94.479668,
+              39.1055533
+            ],
+            [
+              -94.4796689,
+              39.1055966
+            ],
+            [
+              -94.4797105,
+              39.105596
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "U04",
+      "properties": {
+        "building_id": "U04",
+        "class_code": 255,
+        "label_name": "uncertain",
+        "note": "NW canopy-occluded roof: white rectangular roof visible in T2 after tree clearing; mostly occluded by tree canopy in T1 (small white edge peeking at south), cannot verify if new or pre-existing.",
+        "pixel_rings": [
+          [
+            [
+              198.0,
+              80.0
+            ],
+            [
+              218.0,
+              80.0
+            ],
+            [
+              219.0,
+              95.0
+            ],
+            [
+              202.0,
+              95.0
+            ],
+            [
+              197.0,
+              90.0
+            ],
+            [
+              198.0,
+              80.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -94.4824384,
+              39.1059669
+            ],
+            [
+              -94.4824442,
+              39.1059127
+            ],
+            [
+              -94.4824089,
+              39.1058861
+            ],
+            [
+              -94.482291,
+              39.1058876
+            ],
+            [
+              -94.4822996,
+              39.1059686
+            ],
+            [
+              -94.4824384,
+              39.1059669
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "N01",
+      "properties": {
+        "building_id": "N01",
+        "class_code": 2,
+        "label_name": "new_building",
+        "note": "New pitched-roof detached building/garage in SE lawn in T2 (added after independent QA).",
+        "pixel_rings": [
+          [
+            [
+              476.0,
+              409.0
+            ],
+            [
+              488.0,
+              410.0
+            ],
+            [
+              487.0,
+              422.0
+            ],
+            [
+              475.0,
+              421.0
+            ],
+            [
+              476.0,
+              409.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -94.4804726,
+              39.1042132
+            ],
+            [
+              -94.4804782,
+              39.1041482
+            ],
+            [
+              -94.4803949,
+              39.1041439
+            ],
+            [
+              -94.4803893,
+              39.1042088
+            ],
+            [
+              -94.4804726,
+              39.1042132
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "U05",
+      "properties": {
+        "building_id": "U05",
+        "class_code": 255,
+        "label_name": "uncertain",
+        "note": "T1 residential roof fully occluded by dark tree canopy/shadow in T2; masked 255 under KC scene rule (added after independent QA).",
+        "pixel_rings": [
+          [
+            [
+              198.0,
+              162.0
+            ],
+            [
+              206.0,
+              162.0
+            ],
+            [
+              206.0,
+              184.0
+            ],
+            [
+              200.0,
+              192.0
+            ],
+            [
+              193.0,
+              192.0
+            ],
+            [
+              193.0,
+              174.0
+            ],
+            [
+              198.0,
+              162.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -94.4824291,
+              39.1055237
+            ],
+            [
+              -94.4824624,
+              39.1054584
+            ],
+            [
+              -94.4824604,
+              39.1053611
+            ],
+            [
+              -94.4824118,
+              39.1053617
+            ],
+            [
+              -94.4823711,
+              39.1054055
+            ],
+            [
+              -94.4823736,
+              39.1055244
+            ],
+            [
+              -94.4824291,
+              39.1055237
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "U06",
+      "properties": {
+        "building_id": "U06",
+        "class_code": 255,
+        "label_name": "uncertain",
+        "note": "NE yard white/grey roofed extension over partial T1 strip; circular pool and yard clutter kept class 0, ambiguous roof/awning zone masked 255 (added after independent QA).",
+        "pixel_rings": [
+          [
+            [
+              588.0,
+              41.0
+            ],
+            [
+              608.0,
+              41.0
+            ],
+            [
+              608.0,
+              68.0
+            ],
+            [
+              588.0,
+              68.0
+            ],
+            [
+              588.0,
+              41.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -94.4797373,
+              39.106212
+            ],
+            [
+              -94.4797342,
+              39.1060661
+            ],
+            [
+              -94.4795955,
+              39.1060679
+            ],
+            [
+              -94.4795986,
+              39.1062138
+            ],
+            [
+              -94.4797373,
+              39.106212
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

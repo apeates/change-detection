@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "source_of_truth": "data/annotations/naip/norfolk_tidewater_gardens_large_loss",
+  "target_working_dir": "runs/stage25/labels/norfolk_tidewater_gardens_large_loss",
+  "scene_id": "norfolk_tidewater_gardens_large_loss",
+  "display_name_tr": "Norfolk, Virginia (Tidewater Gardens)",
+  "city": "Norfolk",
+  "state": "Virginia",
+  "country": "USA",
+  "group": "norfolk_st_pauls",
+  "scenario_bucket": "large_loss",
+  "evidence_type": "verified_demolition",
+  "source": "USDA Farm Service Agency (NAIP) via Microsoft Planetary Computer",
+  "license": "Public Domain (U.S. Federal Government work, USDA Farm Service Agency)",
+  "license_url": "https://planetarycomputer.microsoft.com/dataset/naip",
+  "attribution": "USDA Farm Service Agency (NAIP), hosted on Microsoft Planetary Computer",
+  "t1_date": "2018-10-01",
+  "t2_date": "2023-10-09",
+  "t1_stac_item_id": "va_m_3607614_ne_18_060_20181001_20190210",
+  "t2_stac_item_id": "va_m_3607614_ne_18_060_20231009_20240103",
+  "crs": "EPSG:26918",
+  "utm_bbox": [
+    385650.0,
+    4078650.0,
+    386082.0,
+    4079082.0
+  ],
+  "bbox": [
+    -76.282644,
+    36.846843,
+    -76.277734,
+    36.850789
+  ],
+  "target_resolution_m": 0.6,
+  "width": 720,
+  "height": 720,
+  "classes": {
+    "0": "unchanged_or_non_target",
+    "1": "lost_building",
+    "2": "new_building",
+    "255": "uncertain_excluded"
+  },
+  "demo_usage": {
+    "included_in_demo_catalog": true,
+    "blind_benchmark_eligible": false,
+    "reference_coverage": "full_frame"
+  },
+  "labeling_status": "agent_labeled_awaiting_human_review",
+  "labeling_method": "pixel_level_roof_polygons_4x_visual_tracing",
+  "labeler": "swarm-labeler-largemixed",
+  "qa_auditor": "swarm-qa-largemixed",
+  "qa_status": "qa_fixes_applied_awaiting_human_review",
+  "reviewer": "pending_human_review",
+  "reviewed": false,
+  "labeled_counts": {
+    "lost_buildings": 59,
+    "new_buildings": 0,
+    "uncertain_regions": 2,
+    "total_polygons": 61
+  },
+  "label_pixel_summary": {
+    "total_pixels": 518400,
+    "evaluable_pixels": 515722,
+    "class_pixels": {
+      "0": 464868,
+      "1": 50854,
+      "2": 0,
+      "255": 2678
+    },
+    "uncertain_ratio": 0.005165895061728395,
+    "uncertain_percent": 0.5166
+  },
+  "files": {
+    "label": {
+      "path": "data/annotations/naip/norfolk_tidewater_gardens_large_loss/label.png",
+      "sha256": "981a4b39819bfd7dc5909454e7f066e023555220140198e6854ca4791799ff0b",
+      "source_sha256": "981a4b39819bfd7dc5909454e7f066e023555220140198e6854ca4791799ff0b",
+      "pixel_identical_to_source": true
+    },
+    "polygons": {
+      "path": "data/annotations/naip/norfolk_tidewater_gardens_large_loss/polygons.geojson",
+      "sha256": "9fe66446eb05f312c2a4672274151717f8cc4eec450d235cfdc11062bbf69fd0",
+      "source_sha256": "9fe66446eb05f312c2a4672274151717f8cc4eec450d235cfdc11062bbf69fd0",
+      "rfc7946_normalized": false
+    }
+  },
+  "qa_notes": "Bagimsiz QA 59 blokta eksik veya yanlis pozitif bulmadi; L15, L16 ve L03 cati sinirlari duzeltildi; U01 ve U02 (255) dogrulandi."
+}

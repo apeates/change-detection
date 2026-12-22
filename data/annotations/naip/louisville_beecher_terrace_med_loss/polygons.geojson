@@ -1,0 +1,815 @@
+{
+  "type": "FeatureCollection",
+  "properties": {
+    "scene_id": "louisville_beecher_terrace_med_loss",
+    "crs": "EPSG:26916",
+    "utm_bbox": [
+      607281.0,
+      4234455.0,
+      607713.0,
+      4234887.0
+    ],
+    "target_resolution_m": 0.6,
+    "width": 720,
+    "height": 720,
+    "pixel_space_note": "properties.pixel_rings holds exact [x, y] image-pixel coordinates used for lossless mask rasterization; geometry holds RFC 7946 WGS84 coordinates."
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "id": "L01",
+      "properties": {
+        "building_id": "L01",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NE horizontal two-story brick Beecher Terrace block cleared to bare soil.",
+        "pixel_rings": [
+          [
+            [
+              630.0,
+              333.0
+            ],
+            [
+              640.0,
+              334.0
+            ],
+            [
+              641.0,
+              333.0
+            ],
+            [
+              704.0,
+              341.0
+            ],
+            [
+              702.0,
+              358.0
+            ],
+            [
+              639.0,
+              350.0
+            ],
+            [
+              638.0,
+              349.0
+            ],
+            [
+              629.0,
+              348.0
+            ],
+            [
+              630.0,
+              333.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -85.7695483,
+              38.2537651
+            ],
+            [
+              -85.7695565,
+              38.2536841
+            ],
+            [
+              -85.7694949,
+              38.2536781
+            ],
+            [
+              -85.7694881,
+              38.2536726
+            ],
+            [
+              -85.7690569,
+              38.2536248
+            ],
+            [
+              -85.7690416,
+              38.2537166
+            ],
+            [
+              -85.7694728,
+              38.2537643
+            ],
+            [
+              -85.7694798,
+              38.253759
+            ],
+            [
+              -85.7695483,
+              38.2537651
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L02",
+      "properties": {
+        "building_id": "L02",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW vertical two-story brick Beecher Terrace block cleared to bare soil (west cast shadow excluded).",
+        "pixel_rings": [
+          [
+            [
+              518.0,
+              352.0
+            ],
+            [
+              533.0,
+              353.0
+            ],
+            [
+              526.0,
+              433.0
+            ],
+            [
+              511.0,
+              432.0
+            ],
+            [
+              518.0,
+              352.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -85.7703179,
+              38.2536705
+            ],
+            [
+              -85.7703732,
+              38.2532385
+            ],
+            [
+              -85.7702704,
+              38.253232
+            ],
+            [
+              -85.7702151,
+              38.253664
+            ],
+            [
+              -85.7703179,
+              38.2536705
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L03",
+      "properties": {
+        "building_id": "L03",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "North-center-west vertical two-story brick Beecher Terrace block cleared to bare soil (west cast shadow excluded).",
+        "pixel_rings": [
+          [
+            [
+              566.0,
+              363.0
+            ],
+            [
+              582.0,
+              364.0
+            ],
+            [
+              576.0,
+              438.0
+            ],
+            [
+              560.0,
+              437.0
+            ],
+            [
+              566.0,
+              363.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -85.7699898,
+              38.2536075
+            ],
+            [
+              -85.7700377,
+              38.2532079
+            ],
+            [
+              -85.7699281,
+              38.2532014
+            ],
+            [
+              -85.7698802,
+              38.253601
+            ],
+            [
+              -85.7699898,
+              38.2536075
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L04",
+      "properties": {
+        "building_id": "L04",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "North-center-east vertical two-story brick Beecher Terrace block (partially under tree canopy in T1, fully cleared to bare soil in T2).",
+        "pixel_rings": [
+          [
+            [
+              634.0,
+              371.0
+            ],
+            [
+              649.0,
+              372.0
+            ],
+            [
+              643.0,
+              447.0
+            ],
+            [
+              628.0,
+              446.0
+            ],
+            [
+              634.0,
+              371.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -85.7695243,
+              38.2535594
+            ],
+            [
+              -85.7695723,
+              38.2531544
+            ],
+            [
+              -85.7694695,
+              38.2531479
+            ],
+            [
+              -85.7694216,
+              38.2535529
+            ],
+            [
+              -85.7695243,
+              38.2535594
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L05",
+      "properties": {
+        "building_id": "L05",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Northeast vertical two-story brick Beecher Terrace block cleared to bare soil.",
+        "pixel_rings": [
+          [
+            [
+              684.0,
+              377.0
+            ],
+            [
+              699.0,
+              378.0
+            ],
+            [
+              692.0,
+              454.0
+            ],
+            [
+              677.0,
+              453.0
+            ],
+            [
+              684.0,
+              377.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -85.7691821,
+              38.2535234
+            ],
+            [
+              -85.769237,
+              38.253113
+            ],
+            [
+              -85.7691342,
+              38.2531065
+            ],
+            [
+              -85.7690793,
+              38.2535169
+            ],
+            [
+              -85.7691821,
+              38.2535234
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L06",
+      "properties": {
+        "building_id": "L06",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Mid-center long horizontal two-story brick Beecher Terrace block cleared to bare soil.",
+        "pixel_rings": [
+          [
+            [
+              548.0,
+              467.5
+            ],
+            [
+              638.0,
+              479.0
+            ],
+            [
+              636.0,
+              495.0
+            ],
+            [
+              546.5,
+              483.0
+            ],
+            [
+              548.0,
+              467.5
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -85.7701227,
+              38.2530439
+            ],
+            [
+              -85.7701344,
+              38.2529602
+            ],
+            [
+              -85.7695219,
+              38.2528889
+            ],
+            [
+              -85.7695067,
+              38.2529752
+            ],
+            [
+              -85.7701227,
+              38.2530439
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L07",
+      "properties": {
+        "building_id": "L07",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Mid-east vertical two-story brick Beecher Terrace block cleared to bare soil.",
+        "pixel_rings": [
+          [
+            [
+              674.0,
+              466.0
+            ],
+            [
+              688.0,
+              468.0
+            ],
+            [
+              683.0,
+              521.0
+            ],
+            [
+              669.0,
+              520.0
+            ],
+            [
+              674.0,
+              466.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -85.7692587,
+              38.2530429
+            ],
+            [
+              -85.7692979,
+              38.2527514
+            ],
+            [
+              -85.769202,
+              38.2527449
+            ],
+            [
+              -85.7691629,
+              38.2530311
+            ],
+            [
+              -85.7692587,
+              38.2530429
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L08",
+      "properties": {
+        "building_id": "L08",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW horizontal two-story brick Beecher Terrace block cleared to bare soil.",
+        "pixel_rings": [
+          [
+            [
+              497.0,
+              511.0
+            ],
+            [
+              506.0,
+              512.0
+            ],
+            [
+              507.0,
+              510.0
+            ],
+            [
+              570.0,
+              518.0
+            ],
+            [
+              568.0,
+              535.0
+            ],
+            [
+              496.0,
+              526.0
+            ],
+            [
+              497.0,
+              511.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -85.7704763,
+              38.2528124
+            ],
+            [
+              -85.7704846,
+              38.2527314
+            ],
+            [
+              -85.7699917,
+              38.2526775
+            ],
+            [
+              -85.7699765,
+              38.2527693
+            ],
+            [
+              -85.7704077,
+              38.2528171
+            ],
+            [
+              -85.7704147,
+              38.2528063
+            ],
+            [
+              -85.7704763,
+              38.2528124
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L09",
+      "properties": {
+        "building_id": "L09",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE horizontal two-story brick Beecher Terrace block cleared to bare soil.",
+        "pixel_rings": [
+          [
+            [
+              604.0,
+              523.0
+            ],
+            [
+              613.0,
+              524.0
+            ],
+            [
+              614.0,
+              522.0
+            ],
+            [
+              678.0,
+              531.0
+            ],
+            [
+              676.0,
+              549.0
+            ],
+            [
+              602.0,
+              539.0
+            ],
+            [
+              604.0,
+              523.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -85.7697438,
+              38.2527398
+            ],
+            [
+              -85.769759,
+              38.2526535
+            ],
+            [
+              -85.7692526,
+              38.2525941
+            ],
+            [
+              -85.7692372,
+              38.2526912
+            ],
+            [
+              -85.7696752,
+              38.2527445
+            ],
+            [
+              -85.7696822,
+              38.2527338
+            ],
+            [
+              -85.7697438,
+              38.2527398
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L10",
+      "properties": {
+        "building_id": "L10",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Mid-west shorter vertical two-story brick Beecher Terrace block (partially shaded by trees on west in T1, fully cleared to bare soil in T2).",
+        "pixel_rings": [
+          [
+            [
+              510.0,
+              447.0
+            ],
+            [
+              524.0,
+              448.0
+            ],
+            [
+              520.0,
+              490.0
+            ],
+            [
+              506.0,
+              489.0
+            ],
+            [
+              510.0,
+              447.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -85.7703814,
+              38.2531574
+            ],
+            [
+              -85.7704126,
+              38.2529307
+            ],
+            [
+              -85.7703167,
+              38.2529243
+            ],
+            [
+              -85.7702855,
+              38.253151
+            ],
+            [
+              -85.7703814,
+              38.2531574
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L11",
+      "properties": {
+        "building_id": "L11",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Small detached rectangular light-roofed building in NW quadrant (visible roof + west cast shadow in T1, removed to grass/dirt in T2).",
+        "pixel_rings": [
+          [
+            [
+              315.5,
+              180.5
+            ],
+            [
+              335.0,
+              182.0
+            ],
+            [
+              332.5,
+              208.5
+            ],
+            [
+              313.0,
+              207.0
+            ],
+            [
+              315.5,
+              180.5
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -85.7716906,
+              38.2546122
+            ],
+            [
+              -85.7717102,
+              38.2544691
+            ],
+            [
+              -85.7715766,
+              38.2544596
+            ],
+            [
+              -85.771557,
+              38.2546027
+            ],
+            [
+              -85.7716906,
+              38.2546122
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L12",
+      "properties": {
+        "building_id": "L12",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Demolished east bay of SW industrial warehouse (dark tar roof with HVAC units and 3px west cast shadow onto surviving west bay in T1; completely demolished to bare concrete floor slab in T2).",
+        "pixel_rings": [
+          [
+            [
+              118.0,
+              596.0
+            ],
+            [
+              150.0,
+              599.0
+            ],
+            [
+              144.0,
+              666.0
+            ],
+            [
+              113.0,
+              663.0
+            ],
+            [
+              118.0,
+              596.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -85.7730825,
+              38.25238
+            ],
+            [
+              -85.7731228,
+              38.2520182
+            ],
+            [
+              -85.7729106,
+              38.2519997
+            ],
+            [
+              -85.7728633,
+              38.2523615
+            ],
+            [
+              -85.7730825,
+              38.25238
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

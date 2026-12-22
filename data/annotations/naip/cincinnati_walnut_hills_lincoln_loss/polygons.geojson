@@ -1,0 +1,712 @@
+{
+  "type": "FeatureCollection",
+  "properties": {
+    "scene_id": "cincinnati_walnut_hills_lincoln_loss",
+    "crs": "EPSG:26916",
+    "utm_bbox": [
+      717348.0,
+      4334121.0,
+      717780.0,
+      4334553.0
+    ],
+    "target_resolution_m": 0.6,
+    "width": 720,
+    "height": 720,
+    "pixel_space_note": "properties.pixel_rings holds exact [x, y] image-pixel coordinates used for lossless mask rasterization; geometry holds RFC 7946 WGS84 coordinates."
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "id": "L01",
+      "properties": {
+        "building_id": "L01",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "1216 Lincoln Ave: tan residential roof clearly visible in T1, replaced by open grass lot in T2.",
+        "pixel_rings": [
+          [
+            [
+              342.0,
+              93.0
+            ],
+            [
+              353.0,
+              93.0
+            ],
+            [
+              357.0,
+              99.0
+            ],
+            [
+              357.0,
+              114.0
+            ],
+            [
+              354.0,
+              115.0
+            ],
+            [
+              344.0,
+              116.0
+            ],
+            [
+              342.0,
+              112.0
+            ],
+            [
+              342.0,
+              107.0
+            ],
+            [
+              340.0,
+              105.0
+            ],
+            [
+              340.0,
+              102.0
+            ],
+            [
+              342.0,
+              101.0
+            ],
+            [
+              342.0,
+              93.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -84.4830642,
+              39.1324997
+            ],
+            [
+              -84.4830657,
+              39.1324565
+            ],
+            [
+              -84.4830798,
+              39.1324514
+            ],
+            [
+              -84.4830804,
+              39.1324352
+            ],
+            [
+              -84.4830669,
+              39.132424
+            ],
+            [
+              -84.4830678,
+              39.132397
+            ],
+            [
+              -84.4830547,
+              39.1323751
+            ],
+            [
+              -84.4829852,
+              39.132379
+            ],
+            [
+              -84.4829642,
+              39.132384
+            ],
+            [
+              -84.4829613,
+              39.132465
+            ],
+            [
+              -84.4829879,
+              39.132498
+            ],
+            [
+              -84.4830642,
+              39.1324997
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L02",
+      "properties": {
+        "building_id": "L02",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "1222 Lincoln Ave: dark slate residential roof clearly visible in T1, replaced by open grass lot in T2.",
+        "pixel_rings": [
+          [
+            [
+              377.0,
+              94.0
+            ],
+            [
+              388.0,
+              94.0
+            ],
+            [
+              392.0,
+              102.0
+            ],
+            [
+              390.0,
+              116.0
+            ],
+            [
+              376.0,
+              116.0
+            ],
+            [
+              376.0,
+              101.0
+            ],
+            [
+              377.0,
+              94.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -84.4828216,
+              39.132489
+            ],
+            [
+              -84.4828299,
+              39.1324514
+            ],
+            [
+              -84.4828328,
+              39.1323703
+            ],
+            [
+              -84.4827357,
+              39.1323682
+            ],
+            [
+              -84.4827191,
+              39.1324436
+            ],
+            [
+              -84.4827453,
+              39.1324874
+            ],
+            [
+              -84.4828216,
+              39.132489
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L03",
+      "properties": {
+        "building_id": "L03",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "1224 Lincoln Ave: orange-brown residential roof clearly visible in T1, replaced by open grass lot in T2.",
+        "pixel_rings": [
+          [
+            [
+              401.0,
+              94.0
+            ],
+            [
+              411.0,
+              94.0
+            ],
+            [
+              413.0,
+              100.0
+            ],
+            [
+              413.0,
+              112.0
+            ],
+            [
+              410.0,
+              117.0
+            ],
+            [
+              395.0,
+              117.0
+            ],
+            [
+              394.0,
+              101.0
+            ],
+            [
+              401.0,
+              94.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -84.4826552,
+              39.1324854
+            ],
+            [
+              -84.4827051,
+              39.1324487
+            ],
+            [
+              -84.4827012,
+              39.1323621
+            ],
+            [
+              -84.4825972,
+              39.1323598
+            ],
+            [
+              -84.4825754,
+              39.1323864
+            ],
+            [
+              -84.4825731,
+              39.1324512
+            ],
+            [
+              -84.4825858,
+              39.1324839
+            ],
+            [
+              -84.4826552,
+              39.1324854
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L04",
+      "properties": {
+        "building_id": "L04",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Rear garage behind 1222 Lincoln Ave: dark rectangular garage roof clearly visible in T1, replaced by open grass in T2.",
+        "pixel_rings": [
+          [
+            [
+              380.0,
+              54.0
+            ],
+            [
+              395.0,
+              54.0
+            ],
+            [
+              396.0,
+              57.0
+            ],
+            [
+              396.0,
+              66.0
+            ],
+            [
+              380.0,
+              66.0
+            ],
+            [
+              380.0,
+              54.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -84.4827931,
+              39.1327046
+            ],
+            [
+              -84.4827954,
+              39.1326398
+            ],
+            [
+              -84.4826845,
+              39.1326374
+            ],
+            [
+              -84.4826827,
+              39.132686
+            ],
+            [
+              -84.4826891,
+              39.1327024
+            ],
+            [
+              -84.4827931,
+              39.1327046
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L05",
+      "properties": {
+        "building_id": "L05",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "1223 Lincoln Ave (main structure): dark residential roof clearly visible in T1, replaced by open grass in T2.",
+        "pixel_rings": [
+          [
+            [
+              378.0,
+              155.0
+            ],
+            [
+              392.0,
+              155.0
+            ],
+            [
+              392.0,
+              179.0
+            ],
+            [
+              389.0,
+              187.0
+            ],
+            [
+              378.0,
+              187.0
+            ],
+            [
+              378.0,
+              155.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -84.4828264,
+              39.1321594
+            ],
+            [
+              -84.4828326,
+              39.1319865
+            ],
+            [
+              -84.4827563,
+              39.1319849
+            ],
+            [
+              -84.482734,
+              39.1320276
+            ],
+            [
+              -84.4827293,
+              39.1321573
+            ],
+            [
+              -84.4828264,
+              39.1321594
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L06",
+      "properties": {
+        "building_id": "L06",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "1223 Lincoln Ave (west-adjacent garage/wing): rectangular dark-roofed structure clearly visible in T1, replaced by open grass in T2.",
+        "pixel_rings": [
+          [
+            [
+              355.0,
+              153.0
+            ],
+            [
+              371.0,
+              153.0
+            ],
+            [
+              371.0,
+              165.0
+            ],
+            [
+              355.0,
+              165.0
+            ],
+            [
+              355.0,
+              153.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -84.4829856,
+              39.1321736
+            ],
+            [
+              -84.4829879,
+              39.1321088
+            ],
+            [
+              -84.4828769,
+              39.1321064
+            ],
+            [
+              -84.4828746,
+              39.1321712
+            ],
+            [
+              -84.4829856,
+              39.1321736
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L07",
+      "properties": {
+        "building_id": "L07",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "1235 Chapel St: narrow multi-section residential/outbuilding roof (~6x23 m) clearly visible in T1, replaced by open grass/dirt in T2.",
+        "pixel_rings": [
+          [
+            [
+              435.0,
+              405.0
+            ],
+            [
+              441.0,
+              405.0
+            ],
+            [
+              443.0,
+              408.0
+            ],
+            [
+              443.0,
+              424.0
+            ],
+            [
+              442.0,
+              444.0
+            ],
+            [
+              432.0,
+              444.0
+            ],
+            [
+              432.0,
+              408.0
+            ],
+            [
+              435.0,
+              405.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -84.4824792,
+              39.1308005
+            ],
+            [
+              -84.4825006,
+              39.1307847
+            ],
+            [
+              -84.4825075,
+              39.1305903
+            ],
+            [
+              -84.4824382,
+              39.1305888
+            ],
+            [
+              -84.4824274,
+              39.1306966
+            ],
+            [
+              -84.4824243,
+              39.1307831
+            ],
+            [
+              -84.4824376,
+              39.1307996
+            ],
+            [
+              -84.4824792,
+              39.1308005
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "U01",
+      "properties": {
+        "building_id": "U01",
+        "class_code": 255,
+        "label_name": "uncertain",
+        "note": "Northern border (y=0) clipped lost structure (west): truncated by top image frame edge; marked class 255 per Cincinnati northern-border rule.",
+        "pixel_rings": [
+          [
+            [
+              143.0,
+              0.0
+            ],
+            [
+              154.0,
+              0.0
+            ],
+            [
+              154.0,
+              15.0
+            ],
+            [
+              143.0,
+              15.0
+            ],
+            [
+              143.0,
+              0.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -84.4844264,
+              39.1330318
+            ],
+            [
+              -84.4844293,
+              39.1329508
+            ],
+            [
+              -84.484353,
+              39.1329491
+            ],
+            [
+              -84.4843501,
+              39.1330302
+            ],
+            [
+              -84.4844264,
+              39.1330318
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "U02",
+      "properties": {
+        "building_id": "U02",
+        "class_code": 255,
+        "label_name": "uncertain",
+        "note": "Northern border (y=0) clipped lost structure (east): truncated by top image frame edge; marked class 255 per Cincinnati northern-border rule.",
+        "pixel_rings": [
+          [
+            [
+              237.0,
+              0.0
+            ],
+            [
+              250.0,
+              0.0
+            ],
+            [
+              250.0,
+              22.0
+            ],
+            [
+              235.0,
+              22.0
+            ],
+            [
+              235.0,
+              9.0
+            ],
+            [
+              237.0,
+              0.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -84.4837745,
+              39.1330177
+            ],
+            [
+              -84.4837901,
+              39.1329694
+            ],
+            [
+              -84.4837926,
+              39.1328992
+            ],
+            [
+              -84.4836886,
+              39.132897
+            ],
+            [
+              -84.4836843,
+              39.1330158
+            ],
+            [
+              -84.4837745,
+              39.1330177
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,505 @@
+{
+  "type": "FeatureCollection",
+  "properties": {
+    "scene_id": "chicago_roseland_lasalle_loss",
+    "crs": "EPSG:26916",
+    "utm_bbox": [
+      447759.0,
+      4617354.0,
+      448191.0,
+      4617786.0
+    ],
+    "target_resolution_m": 0.6,
+    "width": 720,
+    "height": 720,
+    "pixel_space_note": "properties.pixel_rings holds exact [x, y] image-pixel coordinates used for lossless mask rasterization; geometry holds RFC 7946 WGS84 coordinates."
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "id": "L01",
+      "properties": {
+        "building_id": "L01",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "10221 S La Salle St: residential roof clearly visible in T1, replaced by open grass lot in T2.",
+        "pixel_rings": [
+          [
+            [
+              130.0,
+              347.0
+            ],
+            [
+              149.0,
+              347.0
+            ],
+            [
+              150.0,
+              349.0
+            ],
+            [
+              155.0,
+              349.0
+            ],
+            [
+              155.0,
+              359.0
+            ],
+            [
+              149.0,
+              359.0
+            ],
+            [
+              148.0,
+              354.0
+            ],
+            [
+              145.0,
+              354.0
+            ],
+            [
+              144.0,
+              359.0
+            ],
+            [
+              130.0,
+              359.0
+            ],
+            [
+              130.0,
+              347.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -87.6269969,
+              41.7082817
+            ],
+            [
+              -87.6269962,
+              41.7082168
+            ],
+            [
+              -87.6268953,
+              41.7082174
+            ],
+            [
+              -87.6268883,
+              41.7082444
+            ],
+            [
+              -87.6268667,
+              41.7082446
+            ],
+            [
+              -87.6268592,
+              41.7082176
+            ],
+            [
+              -87.626816,
+              41.7082178
+            ],
+            [
+              -87.6268165,
+              41.7082719
+            ],
+            [
+              -87.6268525,
+              41.7082717
+            ],
+            [
+              -87.6268599,
+              41.7082824
+            ],
+            [
+              -87.6269969,
+              41.7082817
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L02",
+      "properties": {
+        "building_id": "L02",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "10225 S La Salle St: gabled residential roof clearly visible in T1, replaced by open grass lot in T2.",
+        "pixel_rings": [
+          [
+            [
+              139.0,
+              365.0
+            ],
+            [
+              152.0,
+              365.0
+            ],
+            [
+              152.0,
+              378.0
+            ],
+            [
+              142.0,
+              378.0
+            ],
+            [
+              136.0,
+              375.0
+            ],
+            [
+              135.0,
+              371.0
+            ],
+            [
+              139.0,
+              365.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -87.626931,
+              41.7081848
+            ],
+            [
+              -87.6269596,
+              41.7081522
+            ],
+            [
+              -87.6269521,
+              41.7081306
+            ],
+            [
+              -87.6269087,
+              41.7081146
+            ],
+            [
+              -87.6268366,
+              41.708115
+            ],
+            [
+              -87.6268373,
+              41.7081853
+            ],
+            [
+              -87.626931,
+              41.7081848
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L03",
+      "properties": {
+        "building_id": "L03",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "10231 S La Salle St: two-section residential roof clearly visible in T1, replaced by open grass/dirt in T2.",
+        "pixel_rings": [
+          [
+            [
+              144.0,
+              398.0
+            ],
+            [
+              162.0,
+              398.0
+            ],
+            [
+              163.0,
+              400.0
+            ],
+            [
+              163.0,
+              409.0
+            ],
+            [
+              161.0,
+              410.0
+            ],
+            [
+              146.0,
+              410.0
+            ],
+            [
+              141.0,
+              407.0
+            ],
+            [
+              141.0,
+              402.0
+            ],
+            [
+              144.0,
+              398.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -87.6268932,
+              41.7080066
+            ],
+            [
+              -87.6269147,
+              41.7079849
+            ],
+            [
+              -87.6269144,
+              41.7079579
+            ],
+            [
+              -87.6268782,
+              41.7079419
+            ],
+            [
+              -87.62677,
+              41.7079424
+            ],
+            [
+              -87.6267556,
+              41.7079479
+            ],
+            [
+              -87.6267561,
+              41.7079966
+            ],
+            [
+              -87.6267634,
+              41.7080073
+            ],
+            [
+              -87.6268932,
+              41.7080066
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L04",
+      "properties": {
+        "building_id": "L04",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "10211 S Perry Ave: residential roof clearly visible in T1, replaced by open grass lot in T2.",
+        "pixel_rings": [
+          [
+            [
+              297.0,
+              283.0
+            ],
+            [
+              306.0,
+              283.0
+            ],
+            [
+              307.0,
+              282.0
+            ],
+            [
+              317.0,
+              282.0
+            ],
+            [
+              317.0,
+              294.0
+            ],
+            [
+              314.0,
+              295.0
+            ],
+            [
+              297.0,
+              295.0
+            ],
+            [
+              297.0,
+              283.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -87.6257959,
+              41.7086341
+            ],
+            [
+              -87.6257953,
+              41.7085692
+            ],
+            [
+              -87.6256727,
+              41.7085699
+            ],
+            [
+              -87.6256511,
+              41.7085754
+            ],
+            [
+              -87.6256517,
+              41.7086403
+            ],
+            [
+              -87.6257238,
+              41.7086399
+            ],
+            [
+              -87.625731,
+              41.7086344
+            ],
+            [
+              -87.6257959,
+              41.7086341
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "U01",
+      "properties": {
+        "building_id": "U01",
+        "class_code": 255,
+        "label_name": "uncertain",
+        "note": "10228 S La Salle St: partially canopy-occluded dark roof in T1; heavily obscured by tree canopy and deep tree shadow in T2 with ambiguous light feature, cannot reliably confirm roof absence/boundary visually.",
+        "pixel_rings": [
+          [
+            [
+              61.0,
+              397.0
+            ],
+            [
+              83.0,
+              397.0
+            ],
+            [
+              84.0,
+              409.0
+            ],
+            [
+              61.0,
+              409.0
+            ],
+            [
+              61.0,
+              397.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -87.6274918,
+              41.7080088
+            ],
+            [
+              -87.6274912,
+              41.7079439
+            ],
+            [
+              -87.6273253,
+              41.7079448
+            ],
+            [
+              -87.6273332,
+              41.7080096
+            ],
+            [
+              -87.6274918,
+              41.7080088
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L05",
+      "properties": {
+        "building_id": "L05",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Detached alley garage visible in T1, absent in T2 (added after independent QA).",
+        "pixel_rings": [
+          [
+            [
+              199.0,
+              444.0
+            ],
+            [
+              210.0,
+              444.0
+            ],
+            [
+              210.0,
+              456.0
+            ],
+            [
+              199.0,
+              456.0
+            ],
+            [
+              199.0,
+              444.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -87.6264942,
+              41.7077602
+            ],
+            [
+              -87.6264936,
+              41.7076954
+            ],
+            [
+              -87.6264142,
+              41.7076958
+            ],
+            [
+              -87.6264149,
+              41.7077606
+            ],
+            [
+              -87.6264942,
+              41.7077602
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

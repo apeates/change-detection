@@ -1,0 +1,3772 @@
+{
+  "type": "FeatureCollection",
+  "properties": {
+    "scene_id": "norfolk_tidewater_gardens_large_loss",
+    "crs": "EPSG:26918",
+    "utm_bbox": [
+      385650.0,
+      4078650.0,
+      386082.0,
+      4079082.0
+    ],
+    "target_resolution_m": 0.6,
+    "width": 720,
+    "height": 720,
+    "pixel_space_note": "properties.pixel_rings holds exact [x, y] image-pixel coordinates used for lossless mask rasterization; geometry holds RFC 7946 WGS84 coordinates."
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "id": "L01",
+      "properties": {
+        "building_id": "L01",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW Tidewater Gardens apartment block, NNE-SSW",
+        "pixel_rings": [
+          [
+            [
+              124.0,
+              42.0
+            ],
+            [
+              137.0,
+              50.0
+            ],
+            [
+              106.0,
+              111.0
+            ],
+            [
+              94.0,
+              104.0
+            ],
+            [
+              124.0,
+              42.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2818057,
+              36.8505185
+            ],
+            [
+              -76.2820019,
+              36.8501811
+            ],
+            [
+              -76.2819206,
+              36.8501441
+            ],
+            [
+              -76.2817175,
+              36.8504762
+            ],
+            [
+              -76.2818057,
+              36.8505185
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L02",
+      "properties": {
+        "building_id": "L02",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW top-edge apartment block clipped at y=0",
+        "pixel_rings": [
+          [
+            [
+              165.0,
+              0.0
+            ],
+            [
+              178.0,
+              0.0
+            ],
+            [
+              156.0,
+              39.0
+            ],
+            [
+              147.0,
+              32.0
+            ],
+            [
+              165.0,
+              0.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2815336,
+              36.8507486
+            ],
+            [
+              -76.2816518,
+              36.8505742
+            ],
+            [
+              -76.2815906,
+              36.850537
+            ],
+            [
+              -76.2814461,
+              36.8507495
+            ],
+            [
+              -76.2815336,
+              36.8507486
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L03",
+      "properties": {
+        "building_id": "L03",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW apartment block, NE-SW. Shifted 1.5 px SE off NW shadow after QA.",
+        "pixel_rings": [
+          [
+            [
+              172.5,
+              67.5
+            ],
+            [
+              180.5,
+              76.5
+            ],
+            [
+              134.5,
+              137.5
+            ],
+            [
+              123.5,
+              126.5
+            ],
+            [
+              172.5,
+              67.5
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.281477,
+              36.8503841
+            ],
+            [
+              -76.2818014,
+              36.8500615
+            ],
+            [
+              -76.2817264,
+              36.8500028
+            ],
+            [
+              -76.2814224,
+              36.850336
+            ],
+            [
+              -76.281477,
+              36.8503841
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L04",
+      "properties": {
+        "building_id": "L04",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW apartment block, NNE-SSW",
+        "pixel_rings": [
+          [
+            [
+              194.0,
+              109.0
+            ],
+            [
+              207.0,
+              116.0
+            ],
+            [
+              177.0,
+              174.0
+            ],
+            [
+              165.0,
+              167.0
+            ],
+            [
+              194.0,
+              109.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2813286,
+              36.8501613
+            ],
+            [
+              -76.2815185,
+              36.8498455
+            ],
+            [
+              -76.2814372,
+              36.8498086
+            ],
+            [
+              -76.2812405,
+              36.8501244
+            ],
+            [
+              -76.2813286,
+              36.8501613
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L05",
+      "properties": {
+        "building_id": "L05",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW apartment block, NNE-SSW",
+        "pixel_rings": [
+          [
+            [
+              233.0,
+              129.0
+            ],
+            [
+              247.0,
+              136.0
+            ],
+            [
+              214.0,
+              196.0
+            ],
+            [
+              201.0,
+              189.0
+            ],
+            [
+              233.0,
+              129.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2810644,
+              36.8500559
+            ],
+            [
+              -76.2812743,
+              36.8497292
+            ],
+            [
+              -76.2811862,
+              36.8496923
+            ],
+            [
+              -76.2809696,
+              36.8500191
+            ],
+            [
+              -76.2810644,
+              36.8500559
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L06",
+      "properties": {
+        "building_id": "L06",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW apartment block, near N-S",
+        "pixel_rings": [
+          [
+            [
+              256.0,
+              153.0
+            ],
+            [
+              271.0,
+              155.0
+            ],
+            [
+              261.0,
+              224.0
+            ],
+            [
+              248.0,
+              222.0
+            ],
+            [
+              256.0,
+              153.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2809075,
+              36.8499278
+            ],
+            [
+              -76.2809551,
+              36.8495541
+            ],
+            [
+              -76.2808674,
+              36.8495443
+            ],
+            [
+              -76.2808064,
+              36.8499181
+            ],
+            [
+              -76.2809075,
+              36.8499278
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L07",
+      "properties": {
+        "building_id": "L07",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW west-edge partial apartment block clipped at x=0",
+        "pixel_rings": [
+          [
+            [
+              0.0,
+              182.0
+            ],
+            [
+              12.0,
+              192.0
+            ],
+            [
+              4.0,
+              207.0
+            ],
+            [
+              0.0,
+              204.0
+            ],
+            [
+              0.0,
+              182.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2826274,
+              36.8497524
+            ],
+            [
+              -76.2826254,
+              36.8496335
+            ],
+            [
+              -76.2825982,
+              36.8496176
+            ],
+            [
+              -76.2825457,
+              36.8496992
+            ],
+            [
+              -76.2826274,
+              36.8497524
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L08",
+      "properties": {
+        "building_id": "L08",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW apartment block, WNW-ESE",
+        "pixel_rings": [
+          [
+            [
+              58.0,
+              163.0
+            ],
+            [
+              119.0,
+              199.0
+            ],
+            [
+              112.0,
+              211.0
+            ],
+            [
+              50.0,
+              175.0
+            ],
+            [
+              58.0,
+              163.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2822388,
+              36.8498594
+            ],
+            [
+              -76.2822916,
+              36.8497939
+            ],
+            [
+              -76.2818712,
+              36.8496038
+            ],
+            [
+              -76.2818251,
+              36.8496692
+            ],
+            [
+              -76.2822388,
+              36.8498594
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L09",
+      "properties": {
+        "building_id": "L09",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW apartment block, NW-SE",
+        "pixel_rings": [
+          [
+            [
+              42.0,
+              199.0
+            ],
+            [
+              99.0,
+              238.0
+            ],
+            [
+              90.0,
+              249.0
+            ],
+            [
+              33.0,
+              210.0
+            ],
+            [
+              42.0,
+              199.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2823432,
+              36.8496636
+            ],
+            [
+              -76.2824028,
+              36.8496034
+            ],
+            [
+              -76.2820158,
+              36.8493967
+            ],
+            [
+              -76.2819562,
+              36.8494568
+            ],
+            [
+              -76.2823432,
+              36.8496636
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L10",
+      "properties": {
+        "building_id": "L10",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW apartment block, WNW-ESE",
+        "pixel_rings": [
+          [
+            [
+              23.0,
+              238.0
+            ],
+            [
+              81.0,
+              274.0
+            ],
+            [
+              74.0,
+              286.0
+            ],
+            [
+              16.0,
+              250.0
+            ],
+            [
+              23.0,
+              238.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2824676,
+              36.8494513
+            ],
+            [
+              -76.2825136,
+              36.8493859
+            ],
+            [
+              -76.2821201,
+              36.8491954
+            ],
+            [
+              -76.2820741,
+              36.8492608
+            ],
+            [
+              -76.2824676,
+              36.8494513
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L11",
+      "properties": {
+        "building_id": "L11",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW west-edge apartment block clipped at x=0",
+        "pixel_rings": [
+          [
+            [
+              0.0,
+              272.0
+            ],
+            [
+              54.0,
+              307.0
+            ],
+            [
+              47.0,
+              317.0
+            ],
+            [
+              0.0,
+              287.0
+            ],
+            [
+              0.0,
+              272.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2826192,
+              36.8492658
+            ],
+            [
+              -76.2826179,
+              36.8491847
+            ],
+            [
+              -76.2822989,
+              36.8490259
+            ],
+            [
+              -76.2822527,
+              36.8490804
+            ],
+            [
+              -76.2826192,
+              36.8492658
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L12",
+      "properties": {
+        "building_id": "L12",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW west-edge apartment block clipped at x=0",
+        "pixel_rings": [
+          [
+            [
+              0.0,
+              318.0
+            ],
+            [
+              41.0,
+              344.0
+            ],
+            [
+              33.0,
+              355.0
+            ],
+            [
+              0.0,
+              334.0
+            ],
+            [
+              0.0,
+              318.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2826151,
+              36.849017
+            ],
+            [
+              -76.2826136,
+              36.8489305
+            ],
+            [
+              -76.2823897,
+              36.8488194
+            ],
+            [
+              -76.2823369,
+              36.8488794
+            ],
+            [
+              -76.2826151,
+              36.849017
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L13",
+      "properties": {
+        "building_id": "L13",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW/NW west-edge partial apartment block clipped at x=0",
+        "pixel_rings": [
+          [
+            [
+              0.0,
+              365.0
+            ],
+            [
+              18.0,
+              377.0
+            ],
+            [
+              10.0,
+              389.0
+            ],
+            [
+              0.0,
+              382.0
+            ],
+            [
+              0.0,
+              365.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2826108,
+              36.8487629
+            ],
+            [
+              -76.2826093,
+              36.848671
+            ],
+            [
+              -76.2825414,
+              36.8486338
+            ],
+            [
+              -76.2824886,
+              36.8486993
+            ],
+            [
+              -76.2826108,
+              36.8487629
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L14",
+      "properties": {
+        "building_id": "L14",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW central apartment block, NW-SE",
+        "pixel_rings": [
+          [
+            [
+              132.0,
+              204.0
+            ],
+            [
+              178.0,
+              238.0
+            ],
+            [
+              169.0,
+              250.0
+            ],
+            [
+              122.0,
+              216.0
+            ],
+            [
+              132.0,
+              204.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2817372,
+              36.8496431
+            ],
+            [
+              -76.2818034,
+              36.8495774
+            ],
+            [
+              -76.2814841,
+              36.849397
+            ],
+            [
+              -76.2814246,
+              36.8494625
+            ],
+            [
+              -76.2817372,
+              36.8496431
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L15",
+      "properties": {
+        "building_id": "L15",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW central apartment block, WNW-ESE. Widened SW roof edge after QA.",
+        "pixel_rings": [
+          [
+            [
+              107.0,
+              245.0
+            ],
+            [
+              161.0,
+              272.0
+            ],
+            [
+              154.0,
+              285.0
+            ],
+            [
+              100.0,
+              258.0
+            ],
+            [
+              107.0,
+              245.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2819017,
+              36.8494195
+            ],
+            [
+              -76.2819477,
+              36.8493487
+            ],
+            [
+              -76.2815819,
+              36.8492067
+            ],
+            [
+              -76.281536,
+              36.8492775
+            ],
+            [
+              -76.2819017,
+              36.8494195
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L16",
+      "properties": {
+        "building_id": "L16",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW central apartment block, NW-SE. Rotated to true gable roof after QA.",
+        "pixel_rings": [
+          [
+            [
+              92.0,
+              277.0
+            ],
+            [
+              139.0,
+              314.0
+            ],
+            [
+              131.0,
+              324.0
+            ],
+            [
+              84.0,
+              287.0
+            ],
+            [
+              92.0,
+              277.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2819998,
+              36.8492454
+            ],
+            [
+              -76.2820527,
+              36.8491908
+            ],
+            [
+              -76.2817331,
+              36.8489941
+            ],
+            [
+              -76.2816802,
+              36.8490488
+            ],
+            [
+              -76.2819998,
+              36.8492454
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L17",
+      "properties": {
+        "building_id": "L17",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW central apartment block, WNW-ESE",
+        "pixel_rings": [
+          [
+            [
+              71.0,
+              316.0
+            ],
+            [
+              120.0,
+              346.0
+            ],
+            [
+              111.0,
+              358.0
+            ],
+            [
+              63.0,
+              328.0
+            ],
+            [
+              71.0,
+              316.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2821375,
+              36.849033
+            ],
+            [
+              -76.2821903,
+              36.8489675
+            ],
+            [
+              -76.2818646,
+              36.8488088
+            ],
+            [
+              -76.2818051,
+              36.8488743
+            ],
+            [
+              -76.2821375,
+              36.849033
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L18",
+      "properties": {
+        "building_id": "L18",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW/NW apartment block, NW-SE",
+        "pixel_rings": [
+          [
+            [
+              49.0,
+              355.0
+            ],
+            [
+              101.0,
+              393.0
+            ],
+            [
+              93.0,
+              404.0
+            ],
+            [
+              40.0,
+              366.0
+            ],
+            [
+              49.0,
+              355.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.282282,
+              36.8488205
+            ],
+            [
+              -76.2823416,
+              36.8487604
+            ],
+            [
+              -76.2819816,
+              36.8485587
+            ],
+            [
+              -76.2819287,
+              36.8486188
+            ],
+            [
+              -76.282282,
+              36.8488205
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L19",
+      "properties": {
+        "building_id": "L19",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW/center apartment block, NNE-SSW",
+        "pixel_rings": [
+          [
+            [
+              209.0,
+              265.0
+            ],
+            [
+              222.0,
+              272.0
+            ],
+            [
+              192.0,
+              337.0
+            ],
+            [
+              179.0,
+              330.0
+            ],
+            [
+              209.0,
+              265.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2812136,
+              36.8493188
+            ],
+            [
+              -76.2814096,
+              36.8489651
+            ],
+            [
+              -76.2813215,
+              36.8489282
+            ],
+            [
+              -76.2811255,
+              36.8492819
+            ],
+            [
+              -76.2812136,
+              36.8493188
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L20",
+      "properties": {
+        "building_id": "L20",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW/center apartment block, NNE-SSW",
+        "pixel_rings": [
+          [
+            [
+              250.0,
+              294.0
+            ],
+            [
+              263.0,
+              301.0
+            ],
+            [
+              237.0,
+              358.0
+            ],
+            [
+              225.0,
+              352.0
+            ],
+            [
+              250.0,
+              294.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2809351,
+              36.849165
+            ],
+            [
+              -76.2810981,
+              36.8488495
+            ],
+            [
+              -76.2810168,
+              36.8488179
+            ],
+            [
+              -76.280847,
+              36.849128
+            ],
+            [
+              -76.2809351,
+              36.849165
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L21",
+      "properties": {
+        "building_id": "L21",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW/NW apartment block, NNE-SSW",
+        "pixel_rings": [
+          [
+            [
+              184.0,
+              343.0
+            ],
+            [
+              197.0,
+              350.0
+            ],
+            [
+              172.0,
+              395.0
+            ],
+            [
+              160.0,
+              388.0
+            ],
+            [
+              184.0,
+              343.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2813748,
+              36.8488952
+            ],
+            [
+              -76.2815322,
+              36.8486501
+            ],
+            [
+              -76.2814508,
+              36.8486131
+            ],
+            [
+              -76.2812867,
+              36.8488583
+            ],
+            [
+              -76.2813748,
+              36.8488952
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L22",
+      "properties": {
+        "building_id": "L22",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Center apartment block, NNE-SSW",
+        "pixel_rings": [
+          [
+            [
+              286.0,
+              321.0
+            ],
+            [
+              299.0,
+              328.0
+            ],
+            [
+              271.0,
+              388.0
+            ],
+            [
+              258.0,
+              381.0
+            ],
+            [
+              286.0,
+              321.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2806905,
+              36.8490216
+            ],
+            [
+              -76.2808735,
+              36.8486951
+            ],
+            [
+              -76.2807854,
+              36.8486582
+            ],
+            [
+              -76.2806024,
+              36.8489847
+            ],
+            [
+              -76.2806905,
+              36.8490216
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L23",
+      "properties": {
+        "building_id": "L23",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Center apartment block, NNE-SSW",
+        "pixel_rings": [
+          [
+            [
+              318.0,
+              345.0
+            ],
+            [
+              332.0,
+              350.0
+            ],
+            [
+              309.0,
+              412.0
+            ],
+            [
+              295.0,
+              407.0
+            ],
+            [
+              318.0,
+              345.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.280473,
+              36.8488941
+            ],
+            [
+              -76.2806222,
+              36.8485572
+            ],
+            [
+              -76.2805275,
+              36.8485312
+            ],
+            [
+              -76.2803784,
+              36.8488681
+            ],
+            [
+              -76.280473,
+              36.8488941
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L24",
+      "properties": {
+        "building_id": "L24",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Center/SE apartment block, NNE-SSW",
+        "pixel_rings": [
+          [
+            [
+              357.0,
+              368.0
+            ],
+            [
+              370.0,
+              374.0
+            ],
+            [
+              338.0,
+              441.0
+            ],
+            [
+              324.0,
+              434.0
+            ],
+            [
+              357.0,
+              368.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2802085,
+              36.8487726
+            ],
+            [
+              -76.2804246,
+              36.8484133
+            ],
+            [
+              -76.2803298,
+              36.8483764
+            ],
+            [
+              -76.2801205,
+              36.8487411
+            ],
+            [
+              -76.2802085,
+              36.8487726
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L25",
+      "properties": {
+        "building_id": "L25",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NW/Walke St north-side apartment block, NW-SE",
+        "pixel_rings": [
+          [
+            [
+              281.0,
+              234.0
+            ],
+            [
+              324.0,
+              263.0
+            ],
+            [
+              314.0,
+              277.0
+            ],
+            [
+              271.0,
+              248.0
+            ],
+            [
+              281.0,
+              234.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.280732,
+              36.8494916
+            ],
+            [
+              -76.280798,
+              36.8494152
+            ],
+            [
+              -76.2805061,
+              36.8492615
+            ],
+            [
+              -76.28044,
+              36.8493379
+            ],
+            [
+              -76.280732,
+              36.8494916
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L26",
+      "properties": {
+        "building_id": "L26",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Walke St north-side apartment block, NW-SE",
+        "pixel_rings": [
+          [
+            [
+              337.0,
+              278.0
+            ],
+            [
+              379.0,
+              306.0
+            ],
+            [
+              370.0,
+              318.0
+            ],
+            [
+              328.0,
+              290.0
+            ],
+            [
+              337.0,
+              278.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2803512,
+              36.8492578
+            ],
+            [
+              -76.2804107,
+              36.8491922
+            ],
+            [
+              -76.2801256,
+              36.8490439
+            ],
+            [
+              -76.2800661,
+              36.8491094
+            ],
+            [
+              -76.2803512,
+              36.8492578
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L27",
+      "properties": {
+        "building_id": "L27",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Walke St north-side apartment block, NW-SE",
+        "pixel_rings": [
+          [
+            [
+              395.0,
+              316.0
+            ],
+            [
+              437.0,
+              345.0
+            ],
+            [
+              427.0,
+              357.0
+            ],
+            [
+              386.0,
+              328.0
+            ],
+            [
+              395.0,
+              316.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2799575,
+              36.8490565
+            ],
+            [
+              -76.280017,
+              36.848991
+            ],
+            [
+              -76.2797385,
+              36.8488371
+            ],
+            [
+              -76.2796723,
+              36.8489027
+            ],
+            [
+              -76.2799575,
+              36.8490565
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L28",
+      "properties": {
+        "building_id": "L28",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Walke St north-side apartment block, NW-SE",
+        "pixel_rings": [
+          [
+            [
+              449.0,
+              356.0
+            ],
+            [
+              492.0,
+              387.0
+            ],
+            [
+              483.0,
+              399.0
+            ],
+            [
+              440.0,
+              369.0
+            ],
+            [
+              449.0,
+              356.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2795906,
+              36.8488441
+            ],
+            [
+              -76.27965,
+              36.8487732
+            ],
+            [
+              -76.279358,
+              36.8486141
+            ],
+            [
+              -76.2792985,
+              36.8486796
+            ],
+            [
+              -76.2795906,
+              36.8488441
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L29",
+      "properties": {
+        "building_id": "L29",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Walke St south-side apartment block, NW-SE",
+        "pixel_rings": [
+          [
+            [
+              391.0,
+              396.0
+            ],
+            [
+              433.0,
+              426.0
+            ],
+            [
+              423.0,
+              437.0
+            ],
+            [
+              382.0,
+              408.0
+            ],
+            [
+              391.0,
+              396.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2799772,
+              36.8486236
+            ],
+            [
+              -76.2800367,
+              36.8485581
+            ],
+            [
+              -76.2797582,
+              36.8484042
+            ],
+            [
+              -76.2796919,
+              36.8484644
+            ],
+            [
+              -76.2799772,
+              36.8486236
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L30",
+      "properties": {
+        "building_id": "L30",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE/SW border apartment block, NW-SE",
+        "pixel_rings": [
+          [
+            [
+              354.0,
+              447.0
+            ],
+            [
+              399.0,
+              478.0
+            ],
+            [
+              390.0,
+              490.0
+            ],
+            [
+              345.0,
+              459.0
+            ],
+            [
+              354.0,
+              447.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2802216,
+              36.8483452
+            ],
+            [
+              -76.2802811,
+              36.8482796
+            ],
+            [
+              -76.2799755,
+              36.8481152
+            ],
+            [
+              -76.279916,
+              36.8481808
+            ],
+            [
+              -76.2802216,
+              36.8483452
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L31",
+      "properties": {
+        "building_id": "L31",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE apartment block, NNE-SSW",
+        "pixel_rings": [
+          [
+            [
+              445.0,
+              435.0
+            ],
+            [
+              459.0,
+              442.0
+            ],
+            [
+              431.0,
+              497.0
+            ],
+            [
+              418.0,
+              490.0
+            ],
+            [
+              445.0,
+              435.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2796104,
+              36.8484166
+            ],
+            [
+              -76.2797871,
+              36.8481173
+            ],
+            [
+              -76.279699,
+              36.8480804
+            ],
+            [
+              -76.2795156,
+              36.8483798
+            ],
+            [
+              -76.2796104,
+              36.8484166
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L32",
+      "properties": {
+        "building_id": "L32",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE apartment block north of community center",
+        "pixel_rings": [
+          [
+            [
+              484.0,
+              489.0
+            ],
+            [
+              496.0,
+              495.0
+            ],
+            [
+              478.0,
+              534.0
+            ],
+            [
+              466.0,
+              528.0
+            ],
+            [
+              484.0,
+              489.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2793431,
+              36.8481275
+            ],
+            [
+              -76.2794607,
+              36.8479153
+            ],
+            [
+              -76.2793794,
+              36.8478837
+            ],
+            [
+              -76.2792618,
+              36.8480959
+            ],
+            [
+              -76.2793431,
+              36.8481275
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L33",
+      "properties": {
+        "building_id": "L33",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE flat white-roofed community/commercial building (excludes SW parked cars)",
+        "pixel_rings": [
+          [
+            [
+              486.0,
+              535.0
+            ],
+            [
+              511.0,
+              549.0
+            ],
+            [
+              489.0,
+              588.0
+            ],
+            [
+              464.0,
+              574.0
+            ],
+            [
+              486.0,
+              535.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2793255,
+              36.8478789
+            ],
+            [
+              -76.27947,
+              36.8476664
+            ],
+            [
+              -76.2793006,
+              36.8475925
+            ],
+            [
+              -76.279156,
+              36.847805
+            ],
+            [
+              -76.2793255,
+              36.8478789
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L34",
+      "properties": {
+        "building_id": "L34",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "East-side long N-S apartment block straddling NE/SE",
+        "pixel_rings": [
+          [
+            [
+              659.0,
+              300.0
+            ],
+            [
+              675.0,
+              300.0
+            ],
+            [
+              683.0,
+              391.0
+            ],
+            [
+              667.0,
+              391.0
+            ],
+            [
+              659.0,
+              300.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2781827,
+              36.8491621
+            ],
+            [
+              -76.2781207,
+              36.8486706
+            ],
+            [
+              -76.278013,
+              36.8486718
+            ],
+            [
+              -76.278075,
+              36.8491633
+            ],
+            [
+              -76.2781827,
+              36.8491621
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L35",
+      "properties": {
+        "building_id": "L35",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "East-edge partial apartment block clipped at x=720",
+        "pixel_rings": [
+          [
+            [
+              702.0,
+              278.0
+            ],
+            [
+              720.0,
+              297.0
+            ],
+            [
+              720.0,
+              326.0
+            ],
+            [
+              701.0,
+              306.0
+            ],
+            [
+              702.0,
+              278.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2778953,
+              36.8492842
+            ],
+            [
+              -76.2778995,
+              36.8491327
+            ],
+            [
+              -76.2777699,
+              36.849026
+            ],
+            [
+              -76.2777725,
+              36.8491828
+            ],
+            [
+              -76.2778953,
+              36.8492842
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L36",
+      "properties": {
+        "building_id": "L36",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE east-edge apartment block clipped at x=720",
+        "pixel_rings": [
+          [
+            [
+              708.0,
+              461.0
+            ],
+            [
+              720.0,
+              465.0
+            ],
+            [
+              720.0,
+              473.0
+            ],
+            [
+              709.0,
+              509.0
+            ],
+            [
+              694.0,
+              504.0
+            ],
+            [
+              708.0,
+              461.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2778385,
+              36.8482951
+            ],
+            [
+              -76.2779288,
+              36.8480615
+            ],
+            [
+              -76.2778274,
+              36.8480356
+            ],
+            [
+              -76.2777567,
+              36.8482311
+            ],
+            [
+              -76.2777574,
+              36.8482743
+            ],
+            [
+              -76.2778385,
+              36.8482951
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L37",
+      "properties": {
+        "building_id": "L37",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE small square pitched-roof shed/pavilion removed by T2",
+        "pixel_rings": [
+          [
+            [
+              612.0,
+              462.0
+            ],
+            [
+              618.0,
+              465.0
+            ],
+            [
+              615.0,
+              475.0
+            ],
+            [
+              608.0,
+              472.0
+            ],
+            [
+              612.0,
+              462.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2784843,
+              36.8482827
+            ],
+            [
+              -76.2785103,
+              36.8482284
+            ],
+            [
+              -76.278463,
+              36.8482126
+            ],
+            [
+              -76.2784437,
+              36.8482669
+            ],
+            [
+              -76.2784843,
+              36.8482827
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L38",
+      "properties": {
+        "building_id": "L38",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW apartment block, NW-SE",
+        "pixel_rings": [
+          [
+            [
+              25.0,
+              389.0
+            ],
+            [
+              76.0,
+              422.0
+            ],
+            [
+              68.0,
+              435.0
+            ],
+            [
+              18.0,
+              401.0
+            ],
+            [
+              25.0,
+              389.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2824405,
+              36.8486349
+            ],
+            [
+              -76.2824865,
+              36.8485695
+            ],
+            [
+              -76.282147,
+              36.8483893
+            ],
+            [
+              -76.2820943,
+              36.8484602
+            ],
+            [
+              -76.2824405,
+              36.8486349
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L39",
+      "properties": {
+        "building_id": "L39",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW apartment block, NNE-SSW",
+        "pixel_rings": [
+          [
+            [
+              144.0,
+              386.0
+            ],
+            [
+              156.0,
+              393.0
+            ],
+            [
+              123.0,
+              454.0
+            ],
+            [
+              111.0,
+              447.0
+            ],
+            [
+              144.0,
+              386.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2816401,
+              36.8486598
+            ],
+            [
+              -76.2818566,
+              36.8483275
+            ],
+            [
+              -76.2817752,
+              36.8482906
+            ],
+            [
+              -76.2815587,
+              36.8486228
+            ],
+            [
+              -76.2816401,
+              36.8486598
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L40",
+      "properties": {
+        "building_id": "L40",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW apartment block, NE-SW",
+        "pixel_rings": [
+          [
+            [
+              189.0,
+              415.0
+            ],
+            [
+              200.0,
+              423.0
+            ],
+            [
+              161.0,
+              475.0
+            ],
+            [
+              150.0,
+              467.0
+            ],
+            [
+              189.0,
+              415.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2813347,
+              36.8485062
+            ],
+            [
+              -76.2815924,
+              36.8482222
+            ],
+            [
+              -76.2815176,
+              36.8481798
+            ],
+            [
+              -76.2812599,
+              36.8484638
+            ],
+            [
+              -76.2813347,
+              36.8485062
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L41",
+      "properties": {
+        "building_id": "L41",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW apartment block, NNE-SSW",
+        "pixel_rings": [
+          [
+            [
+              223.0,
+              444.0
+            ],
+            [
+              234.0,
+              450.0
+            ],
+            [
+              210.0,
+              499.0
+            ],
+            [
+              200.0,
+              493.0
+            ],
+            [
+              223.0,
+              444.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2811033,
+              36.8483519
+            ],
+            [
+              -76.2812536,
+              36.8480852
+            ],
+            [
+              -76.2811858,
+              36.8480535
+            ],
+            [
+              -76.2810287,
+              36.8483202
+            ],
+            [
+              -76.2811033,
+              36.8483519
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L42",
+      "properties": {
+        "building_id": "L42",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW apartment block, NE-SW",
+        "pixel_rings": [
+          [
+            [
+              262.0,
+              464.0
+            ],
+            [
+              274.0,
+              472.0
+            ],
+            [
+              238.0,
+              531.0
+            ],
+            [
+              226.0,
+              523.0
+            ],
+            [
+              262.0,
+              464.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2808391,
+              36.8482466
+            ],
+            [
+              -76.281076,
+              36.8479249
+            ],
+            [
+              -76.2809945,
+              36.8478825
+            ],
+            [
+              -76.2807576,
+              36.8482042
+            ],
+            [
+              -76.2808391,
+              36.8482466
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L43",
+      "properties": {
+        "building_id": "L43",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW apartment block, NNE-SSW",
+        "pixel_rings": [
+          [
+            [
+              295.0,
+              492.0
+            ],
+            [
+              307.0,
+              500.0
+            ],
+            [
+              276.0,
+              555.0
+            ],
+            [
+              264.0,
+              547.0
+            ],
+            [
+              295.0,
+              492.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2806145,
+              36.8480975
+            ],
+            [
+              -76.2808181,
+              36.8477979
+            ],
+            [
+              -76.2807367,
+              36.8477555
+            ],
+            [
+              -76.280533,
+              36.8480552
+            ],
+            [
+              -76.2806145,
+              36.8480975
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L44",
+      "properties": {
+        "building_id": "L44",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW/SE apartment block, NW-SE",
+        "pixel_rings": [
+          [
+            [
+              336.0,
+              483.0
+            ],
+            [
+              376.0,
+              521.0
+            ],
+            [
+              366.0,
+              533.0
+            ],
+            [
+              326.0,
+              496.0
+            ],
+            [
+              336.0,
+              483.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2803395,
+              36.8481492
+            ],
+            [
+              -76.2804056,
+              36.8480782
+            ],
+            [
+              -76.2801331,
+              36.847881
+            ],
+            [
+              -76.2800669,
+              36.8479466
+            ],
+            [
+              -76.2803395,
+              36.8481492
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L45",
+      "properties": {
+        "building_id": "L45",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW apartment block east of parking lot",
+        "pixel_rings": [
+          [
+            [
+              84.0,
+              501.0
+            ],
+            [
+              97.0,
+              509.0
+            ],
+            [
+              64.0,
+              566.0
+            ],
+            [
+              51.0,
+              559.0
+            ],
+            [
+              84.0,
+              501.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2820334,
+              36.8480336
+            ],
+            [
+              -76.2822502,
+              36.8477175
+            ],
+            [
+              -76.2821621,
+              36.8476806
+            ],
+            [
+              -76.2819452,
+              36.8479913
+            ],
+            [
+              -76.2820334,
+              36.8480336
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L46",
+      "properties": {
+        "building_id": "L46",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW visible lower-left roof tip of tree-canopy-occluded apartment block",
+        "pixel_rings": [
+          [
+            [
+              86.0,
+              569.0
+            ],
+            [
+              97.0,
+              578.0
+            ],
+            [
+              91.0,
+              590.0
+            ],
+            [
+              80.0,
+              582.0
+            ],
+            [
+              86.0,
+              569.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2820138,
+              36.847666
+            ],
+            [
+              -76.282053,
+              36.8475953
+            ],
+            [
+              -76.2819782,
+              36.8475528
+            ],
+            [
+              -76.2819389,
+              36.8476181
+            ],
+            [
+              -76.2820138,
+              36.847666
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L47",
+      "properties": {
+        "building_id": "L47",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW apartment block north of intact school",
+        "pixel_rings": [
+          [
+            [
+              79.0,
+              605.0
+            ],
+            [
+              116.0,
+              630.0
+            ],
+            [
+              108.0,
+              642.0
+            ],
+            [
+              72.0,
+              618.0
+            ],
+            [
+              79.0,
+              605.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2820576,
+              36.8474708
+            ],
+            [
+              -76.2821035,
+              36.8474
+            ],
+            [
+              -76.2818592,
+              36.8472729
+            ],
+            [
+              -76.2818064,
+              36.8473383
+            ],
+            [
+              -76.2820576,
+              36.8474708
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L48",
+      "properties": {
+        "building_id": "L48",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW apartment block, NNE-SSW",
+        "pixel_rings": [
+          [
+            [
+              162.0,
+              547.0
+            ],
+            [
+              174.0,
+              554.0
+            ],
+            [
+              146.0,
+              613.0
+            ],
+            [
+              133.0,
+              606.0
+            ],
+            [
+              162.0,
+              547.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2815044,
+              36.8477905
+            ],
+            [
+              -76.2816942,
+              36.8474693
+            ],
+            [
+              -76.2816061,
+              36.8474324
+            ],
+            [
+              -76.281423,
+              36.8477535
+            ],
+            [
+              -76.2815044,
+              36.8477905
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L49",
+      "properties": {
+        "building_id": "L49",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW apartment block, NNE-SSW (indented slightly for overhanging tree crown on SE edge)",
+        "pixel_rings": [
+          [
+            [
+              197.0,
+              567.0
+            ],
+            [
+              210.0,
+              575.0
+            ],
+            [
+              187.0,
+              618.0
+            ],
+            [
+              180.0,
+              622.0
+            ],
+            [
+              177.0,
+              636.0
+            ],
+            [
+              170.0,
+              650.0
+            ],
+            [
+              157.0,
+              642.0
+            ],
+            [
+              197.0,
+              567.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2812671,
+              36.8476849
+            ],
+            [
+              -76.2815295,
+              36.8472764
+            ],
+            [
+              -76.2814413,
+              36.8472341
+            ],
+            [
+              -76.2813955,
+              36.8473103
+            ],
+            [
+              -76.2813765,
+              36.8473862
+            ],
+            [
+              -76.2813298,
+              36.8474084
+            ],
+            [
+              -76.2811789,
+              36.8476426
+            ],
+            [
+              -76.2812671,
+              36.8476849
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L50",
+      "properties": {
+        "building_id": "L50",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW apartment block north of basketball courts, NW-SE",
+        "pixel_rings": [
+          [
+            [
+              299.0,
+              542.0
+            ],
+            [
+              350.0,
+              572.0
+            ],
+            [
+              342.0,
+              583.0
+            ],
+            [
+              293.0,
+              553.0
+            ],
+            [
+              299.0,
+              542.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2805831,
+              36.8478275
+            ],
+            [
+              -76.2806225,
+              36.8477675
+            ],
+            [
+              -76.2802901,
+              36.8476089
+            ],
+            [
+              -76.2802372,
+              36.8476689
+            ],
+            [
+              -76.2805831,
+              36.8478275
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L51",
+      "properties": {
+        "building_id": "L51",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE/SW apartment block, NNE-SSW",
+        "pixel_rings": [
+          [
+            [
+              386.0,
+              536.0
+            ],
+            [
+              399.0,
+              544.0
+            ],
+            [
+              370.0,
+              602.0
+            ],
+            [
+              357.0,
+              594.0
+            ],
+            [
+              386.0,
+              536.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2799983,
+              36.8478662
+            ],
+            [
+              -76.2801882,
+              36.8475505
+            ],
+            [
+              -76.2801,
+              36.8475082
+            ],
+            [
+              -76.2799101,
+              36.8478239
+            ],
+            [
+              -76.2799983,
+              36.8478662
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L52",
+      "properties": {
+        "building_id": "L52",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW long apartment block south of basketball courts, NW-SE",
+        "pixel_rings": [
+          [
+            [
+              292.0,
+              613.0
+            ],
+            [
+              371.0,
+              655.0
+            ],
+            [
+              364.0,
+              667.0
+            ],
+            [
+              285.0,
+              625.0
+            ],
+            [
+              292.0,
+              613.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2806238,
+              36.847443
+            ],
+            [
+              -76.2806698,
+              36.8473776
+            ],
+            [
+              -76.2801345,
+              36.8471562
+            ],
+            [
+              -76.2800885,
+              36.8472216
+            ],
+            [
+              -76.2806238,
+              36.847443
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L53",
+      "properties": {
+        "building_id": "L53",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE long apartment block south of community center, NW-SE",
+        "pixel_rings": [
+          [
+            [
+              414.0,
+              604.0
+            ],
+            [
+              492.0,
+              656.0
+            ],
+            [
+              484.0,
+              669.0
+            ],
+            [
+              406.0,
+              616.0
+            ],
+            [
+              414.0,
+              604.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2798037,
+              36.8475005
+            ],
+            [
+              -76.2798565,
+              36.8474351
+            ],
+            [
+              -76.2793269,
+              36.8471541
+            ],
+            [
+              -76.2792742,
+              36.847225
+            ],
+            [
+              -76.2798037,
+              36.8475005
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L54",
+      "properties": {
+        "building_id": "L54",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE apartment block, NW-SE",
+        "pixel_rings": [
+          [
+            [
+              507.0,
+              656.0
+            ],
+            [
+              552.0,
+              685.0
+            ],
+            [
+              544.0,
+              695.0
+            ],
+            [
+              503.0,
+              668.0
+            ],
+            [
+              507.0,
+              656.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2791733,
+              36.8472261
+            ],
+            [
+              -76.2791992,
+              36.8471609
+            ],
+            [
+              -76.2789209,
+              36.8470179
+            ],
+            [
+              -76.2788679,
+              36.8470725
+            ],
+            [
+              -76.2791733,
+              36.8472261
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L55",
+      "properties": {
+        "building_id": "L55",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW south-edge apartment block clipped at y=720",
+        "pixel_rings": [
+          [
+            [
+              280.0,
+              677.0
+            ],
+            [
+              292.0,
+              685.0
+            ],
+            [
+              274.0,
+              720.0
+            ],
+            [
+              261.0,
+              720.0
+            ],
+            [
+              280.0,
+              677.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2806987,
+              36.8470961
+            ],
+            [
+              -76.2808227,
+              36.8468622
+            ],
+            [
+              -76.2807352,
+              36.8468631
+            ],
+            [
+              -76.2806173,
+              36.8470537
+            ],
+            [
+              -76.2806987,
+              36.8470961
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L56",
+      "properties": {
+        "building_id": "L56",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW south-edge apartment block clipped at y=720",
+        "pixel_rings": [
+          [
+            [
+              333.0,
+              677.0
+            ],
+            [
+              346.0,
+              685.0
+            ],
+            [
+              327.0,
+              720.0
+            ],
+            [
+              312.0,
+              720.0
+            ],
+            [
+              333.0,
+              677.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2803421,
+              36.8470999
+            ],
+            [
+              -76.2804796,
+              36.8468659
+            ],
+            [
+              -76.2803786,
+              36.846867
+            ],
+            [
+              -76.280254,
+              36.8470576
+            ],
+            [
+              -76.2803421,
+              36.8470999
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L57",
+      "properties": {
+        "building_id": "L57",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE/SW south-edge apartment block clipped at y=720",
+        "pixel_rings": [
+          [
+            [
+              384.0,
+              673.0
+            ],
+            [
+              397.0,
+              681.0
+            ],
+            [
+              377.0,
+              720.0
+            ],
+            [
+              362.0,
+              720.0
+            ],
+            [
+              384.0,
+              673.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2799994,
+              36.8471252
+            ],
+            [
+              -76.2801431,
+              36.8468695
+            ],
+            [
+              -76.2800422,
+              36.8468706
+            ],
+            [
+              -76.2799112,
+              36.8470829
+            ],
+            [
+              -76.2799994,
+              36.8471252
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L58",
+      "properties": {
+        "building_id": "L58",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE south-edge apartment block clipped at y=720",
+        "pixel_rings": [
+          [
+            [
+              423.0,
+              694.0
+            ],
+            [
+              437.0,
+              702.0
+            ],
+            [
+              427.0,
+              720.0
+            ],
+            [
+              410.0,
+              720.0
+            ],
+            [
+              423.0,
+              694.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2797351,
+              36.8470145
+            ],
+            [
+              -76.2798202,
+              36.846873
+            ],
+            [
+              -76.2797058,
+              36.8468742
+            ],
+            [
+              -76.2796402,
+              36.8469723
+            ],
+            [
+              -76.2797351,
+              36.8470145
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L59",
+      "properties": {
+        "building_id": "L59",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE east-edge apartment roof sliver clipped at x=720",
+        "pixel_rings": [
+          [
+            [
+              716.0,
+              429.0
+            ],
+            [
+              720.0,
+              428.0
+            ],
+            [
+              720.0,
+              444.0
+            ],
+            [
+              714.0,
+              441.0
+            ],
+            [
+              716.0,
+              429.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2777875,
+              36.8484687
+            ],
+            [
+              -76.2777999,
+              36.8484037
+            ],
+            [
+              -76.2777593,
+              36.8483879
+            ],
+            [
+              -76.2777607,
+              36.8484744
+            ],
+            [
+              -76.2777875,
+              36.8484687
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "U01",
+      "properties": {
+        "building_id": "U01",
+        "class_code": 255,
+        "label_name": "uncertain",
+        "note": "NW border bright white rectilinear surface in T2 next to active construction, clipped at y=0 (ambiguous whether new flat roof or bright concrete slab)",
+        "pixel_rings": [
+          [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              88.0,
+              0.0
+            ],
+            [
+              74.0,
+              32.0
+            ],
+            [
+              0.0,
+              12.0
+            ],
+            [
+              0.0,
+              0.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2826438,
+              36.8507366
+            ],
+            [
+              -76.2826427,
+              36.8506717
+            ],
+            [
+              -76.282143,
+              36.8505689
+            ],
+            [
+              -76.2820517,
+              36.850743
+            ],
+            [
+              -76.2826438,
+              36.8507366
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "U02",
+      "properties": {
+        "building_id": "U02",
+        "class_code": 255,
+        "label_name": "uncertain",
+        "note": "SW dense tree-canopy occlusion over probable NE extension of L46 apartment roof",
+        "pixel_rings": [
+          [
+            [
+              109.0,
+              526.0
+            ],
+            [
+              121.0,
+              534.0
+            ],
+            [
+              97.0,
+              578.0
+            ],
+            [
+              86.0,
+              569.0
+            ],
+            [
+              109.0,
+              526.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -76.2818629,
+              36.8479002
+            ],
+            [
+              -76.2820138,
+              36.847666
+            ],
+            [
+              -76.2819389,
+              36.8476181
+            ],
+            [
+              -76.2817814,
+              36.8478578
+            ],
+            [
+              -76.2818629,
+              36.8479002
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

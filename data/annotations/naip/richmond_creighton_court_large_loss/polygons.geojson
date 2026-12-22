@@ -1,0 +1,2056 @@
+{
+  "type": "FeatureCollection",
+  "properties": {
+    "scene_id": "richmond_creighton_court_large_loss",
+    "crs": "EPSG:26918",
+    "utm_bbox": [
+      287988.0,
+      4157763.0,
+      288420.0,
+      4158195.0
+    ],
+    "target_resolution_m": 0.6,
+    "width": 720,
+    "height": 720,
+    "pixel_space_note": "properties.pixel_rings holds exact [x, y] image-pixel coordinates used for lossless mask rasterization; geometry holds RFC 7946 WGS84 coordinates."
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "id": "L01",
+      "properties": {
+        "building_id": "L01",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW west NNE-SSW apartment building demolished to graded bare soil in T2.",
+        "pixel_rings": [
+          [
+            [
+              50.0,
+              490.0
+            ],
+            [
+              63.0,
+              494.0
+            ],
+            [
+              52.0,
+              533.0
+            ],
+            [
+              39.0,
+              529.0
+            ],
+            [
+              50.0,
+              490.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3994743,
+              37.5437514
+            ],
+            [
+              -77.3995422,
+              37.5435392
+            ],
+            [
+              -77.3994533,
+              37.5435194
+            ],
+            [
+              -77.3993854,
+              37.5437316
+            ],
+            [
+              -77.3994743,
+              37.5437514
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L02",
+      "properties": {
+        "building_id": "L02",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW west WNW-ESE apartment building just west of intact border building, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              85.0,
+              470.0
+            ],
+            [
+              128.0,
+              494.0
+            ],
+            [
+              120.0,
+              507.0
+            ],
+            [
+              76.0,
+              483.0
+            ],
+            [
+              85.0,
+              470.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3992402,
+              37.5438643
+            ],
+            [
+              -77.3992991,
+              37.5437929
+            ],
+            [
+              -77.3989963,
+              37.5436692
+            ],
+            [
+              -77.3989443,
+              37.5437406
+            ],
+            [
+              -77.3992402,
+              37.5438643
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L03",
+      "properties": {
+        "building_id": "L03",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW west WNW-ESE apartment building south of L02, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              69.0,
+              521.0
+            ],
+            [
+              110.0,
+              539.0
+            ],
+            [
+              104.0,
+              552.0
+            ],
+            [
+              62.0,
+              535.0
+            ],
+            [
+              69.0,
+              521.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.39934,
+              37.5435866
+            ],
+            [
+              -77.3993851,
+              37.5435099
+            ],
+            [
+              -77.3990971,
+              37.5434239
+            ],
+            [
+              -77.3990586,
+              37.543495
+            ],
+            [
+              -77.39934,
+              37.5435866
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L04",
+      "properties": {
+        "building_id": "L04",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Far-west NNE-SSW apartment building demolished to bare soil in T2.",
+        "pixel_rings": [
+          [
+            [
+              25.0,
+              557.0
+            ],
+            [
+              40.0,
+              563.0
+            ],
+            [
+              17.0,
+              621.0
+            ],
+            [
+              3.0,
+              615.0
+            ],
+            [
+              25.0,
+              557.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3996323,
+              37.543386
+            ],
+            [
+              -77.3997716,
+              37.5430695
+            ],
+            [
+              -77.3996755,
+              37.543039
+            ],
+            [
+              -77.3995295,
+              37.5433556
+            ],
+            [
+              -77.3996323,
+              37.543386
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L05",
+      "properties": {
+        "building_id": "L05",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW west WNW-ESE apartment building south of L03, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              53.0,
+              563.0
+            ],
+            [
+              96.0,
+              583.0
+            ],
+            [
+              89.0,
+              596.0
+            ],
+            [
+              46.0,
+              577.0
+            ],
+            [
+              53.0,
+              563.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3994413,
+              37.5433574
+            ],
+            [
+              -77.3994864,
+              37.5432808
+            ],
+            [
+              -77.3991913,
+              37.5431841
+            ],
+            [
+              -77.399146,
+              37.5432553
+            ],
+            [
+              -77.3994413,
+              37.5433574
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L06",
+      "properties": {
+        "building_id": "L06",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW south WSW-ENE apartment building east of large tree, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              70.0,
+              648.0
+            ],
+            [
+              101.0,
+              628.0
+            ],
+            [
+              110.0,
+              640.0
+            ],
+            [
+              78.0,
+              660.0
+            ],
+            [
+              70.0,
+              648.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3993112,
+              37.5429005
+            ],
+            [
+              -77.3992548,
+              37.5428367
+            ],
+            [
+              -77.3990411,
+              37.5429492
+            ],
+            [
+              -77.3991043,
+              37.5430128
+            ],
+            [
+              -77.3993112,
+              37.5429005
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L07",
+      "properties": {
+        "building_id": "L07",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW south NNW-SSE apartment building east of L06, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              118.0,
+              633.0
+            ],
+            [
+              131.0,
+              626.0
+            ],
+            [
+              153.0,
+              670.0
+            ],
+            [
+              140.0,
+              676.0
+            ],
+            [
+              118.0,
+              633.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3989881,
+              37.5429881
+            ],
+            [
+              -77.3988313,
+              37.5427588
+            ],
+            [
+              -77.3987441,
+              37.542793
+            ],
+            [
+              -77.3989011,
+              37.5430278
+            ],
+            [
+              -77.3989881,
+              37.5429881
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L08",
+      "properties": {
+        "building_id": "L08",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW south-center NNW-SSE apartment building east of L07, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              164.0,
+              612.0
+            ],
+            [
+              178.0,
+              605.0
+            ],
+            [
+              200.0,
+              649.0
+            ],
+            [
+              186.0,
+              656.0
+            ],
+            [
+              164.0,
+              612.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3986795,
+              37.543108
+            ],
+            [
+              -77.3985226,
+              37.5428732
+            ],
+            [
+              -77.3984288,
+              37.542913
+            ],
+            [
+              -77.3985858,
+              37.5431477
+            ],
+            [
+              -77.3986795,
+              37.543108
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L09",
+      "properties": {
+        "building_id": "L09",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW center WSW-ENE apartment building north of L08, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              173.0,
+              589.0
+            ],
+            [
+              214.0,
+              564.0
+            ],
+            [
+              221.0,
+              576.0
+            ],
+            [
+              181.0,
+              601.0
+            ],
+            [
+              173.0,
+              589.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3986225,
+              37.5432335
+            ],
+            [
+              -77.3985661,
+              37.5431697
+            ],
+            [
+              -77.398299,
+              37.5433103
+            ],
+            [
+              -77.3983486,
+              37.5433742
+            ],
+            [
+              -77.3986225,
+              37.5432335
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L10",
+      "properties": {
+        "building_id": "L10",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW bottom WSW-ENE apartment building north of Nine Mile Rd tree line, demolished in T2. NW shadow trimmed after QA.",
+        "pixel_rings": [
+          [
+            [
+              147.0,
+              693.0
+            ],
+            [
+              199.0,
+              660.0
+            ],
+            [
+              206.0,
+              672.0
+            ],
+            [
+              154.0,
+              705.0
+            ],
+            [
+              147.0,
+              693.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3987809,
+              37.5426679
+            ],
+            [
+              -77.3987313,
+              37.5426041
+            ],
+            [
+              -77.3983841,
+              37.5427895
+            ],
+            [
+              -77.3984337,
+              37.5428534
+            ],
+            [
+              -77.3987809,
+              37.5426679
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L11",
+      "properties": {
+        "building_id": "L11",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW bottom-edge NNW-SSE apartment building clipped by y=720 frame boundary, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              79.0,
+              696.0
+            ],
+            [
+              92.0,
+              691.0
+            ],
+            [
+              103.0,
+              720.0
+            ],
+            [
+              89.0,
+              720.0
+            ],
+            [
+              79.0,
+              696.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3992418,
+              37.5426423
+            ],
+            [
+              -77.3991698,
+              37.542514
+            ],
+            [
+              -77.3990748,
+              37.542516
+            ],
+            [
+              -77.3991545,
+              37.5426712
+            ],
+            [
+              -77.3992418,
+              37.5426423
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L12",
+      "properties": {
+        "building_id": "L12",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW center NNW-SSE apartment building demolished to bare soil in T2.",
+        "pixel_rings": [
+          [
+            [
+              242.0,
+              591.0
+            ],
+            [
+              255.0,
+              584.0
+            ],
+            [
+              274.0,
+              629.0
+            ],
+            [
+              261.0,
+              635.0
+            ],
+            [
+              242.0,
+              591.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3981539,
+              37.5432322
+            ],
+            [
+              -77.3980173,
+              37.5429971
+            ],
+            [
+              -77.3979301,
+              37.5430313
+            ],
+            [
+              -77.3980669,
+              37.5432718
+            ],
+            [
+              -77.3981539,
+              37.5432322
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L13",
+      "properties": {
+        "building_id": "L13",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW center NNW-SSE apartment building east of L12, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              274.0,
+              574.0
+            ],
+            [
+              288.0,
+              568.0
+            ],
+            [
+              308.0,
+              613.0
+            ],
+            [
+              295.0,
+              619.0
+            ],
+            [
+              274.0,
+              574.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3979397,
+              37.5433285
+            ],
+            [
+              -77.3977894,
+              37.5430882
+            ],
+            [
+              -77.3977022,
+              37.5431224
+            ],
+            [
+              -77.3978457,
+              37.5433628
+            ],
+            [
+              -77.3979397,
+              37.5433285
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L14",
+      "properties": {
+        "building_id": "L14",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW center WSW-ENE apartment building north of L13, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              269.0,
+              539.0
+            ],
+            [
+              310.0,
+              518.0
+            ],
+            [
+              317.0,
+              531.0
+            ],
+            [
+              276.0,
+              552.0
+            ],
+            [
+              269.0,
+              539.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3979797,
+              37.5435169
+            ],
+            [
+              -77.3979299,
+              37.5434476
+            ],
+            [
+              -77.3976553,
+              37.5435667
+            ],
+            [
+              -77.3977051,
+              37.543636
+            ],
+            [
+              -77.3979797,
+              37.5435169
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L15",
+      "properties": {
+        "building_id": "L15",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SW/SE border NNW-SSE apartment building east of L14, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              321.0,
+              522.0
+            ],
+            [
+              335.0,
+              516.0
+            ],
+            [
+              357.0,
+              562.0
+            ],
+            [
+              343.0,
+              569.0
+            ],
+            [
+              321.0,
+              522.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3976297,
+              37.5436159
+            ],
+            [
+              -77.3974723,
+              37.543365
+            ],
+            [
+              -77.3973785,
+              37.5434047
+            ],
+            [
+              -77.3975358,
+              37.5436503
+            ],
+            [
+              -77.3976297,
+              37.5436159
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L16",
+      "properties": {
+        "building_id": "L16",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Central-west stepped/cross-gable apartment building demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              299.0,
+              428.0
+            ],
+            [
+              315.0,
+              425.0
+            ],
+            [
+              357.0,
+              419.0
+            ],
+            [
+              360.0,
+              434.0
+            ],
+            [
+              321.0,
+              442.0
+            ],
+            [
+              319.0,
+              444.0
+            ],
+            [
+              303.0,
+              447.0
+            ],
+            [
+              299.0,
+              428.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3977953,
+              37.5441208
+            ],
+            [
+              -77.3977649,
+              37.5440187
+            ],
+            [
+              -77.3976568,
+              37.5440371
+            ],
+            [
+              -77.3976436,
+              37.5440482
+            ],
+            [
+              -77.3973803,
+              37.5440968
+            ],
+            [
+              -77.3974033,
+              37.5441774
+            ],
+            [
+              -77.3976872,
+              37.5441392
+            ],
+            [
+              -77.3977953,
+              37.5441208
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L17",
+      "properties": {
+        "building_id": "L17",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "Central WSW-ENE apartment building south of L16, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              323.0,
+              470.0
+            ],
+            [
+              369.0,
+              460.0
+            ],
+            [
+              372.0,
+              474.0
+            ],
+            [
+              326.0,
+              484.0
+            ],
+            [
+              323.0,
+              470.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3976251,
+              37.5438972
+            ],
+            [
+              -77.3976024,
+              37.5438219
+            ],
+            [
+              -77.3972919,
+              37.5438823
+            ],
+            [
+              -77.3973147,
+              37.5439575
+            ],
+            [
+              -77.3976251,
+              37.5438972
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L18",
+      "properties": {
+        "building_id": "L18",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE west NNW-SSE apartment building east of L15, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              369.0,
+              501.0
+            ],
+            [
+              383.0,
+              495.0
+            ],
+            [
+              405.0,
+              540.0
+            ],
+            [
+              391.0,
+              546.0
+            ],
+            [
+              369.0,
+              501.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3973076,
+              37.543736
+            ],
+            [
+              -77.3971505,
+              37.5434959
+            ],
+            [
+              -77.3970566,
+              37.5435302
+            ],
+            [
+              -77.3972137,
+              37.5437704
+            ],
+            [
+              -77.3973076,
+              37.543736
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L19",
+      "properties": {
+        "building_id": "L19",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE south-west WSW-ENE apartment building north of Nine Mile Rd, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              354.0,
+              579.0
+            ],
+            [
+              407.0,
+              548.0
+            ],
+            [
+              415.0,
+              561.0
+            ],
+            [
+              362.0,
+              592.0
+            ],
+            [
+              354.0,
+              579.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3973959,
+              37.5433125
+            ],
+            [
+              -77.3973394,
+              37.5432433
+            ],
+            [
+              -77.3969851,
+              37.5434181
+            ],
+            [
+              -77.3970416,
+              37.5434873
+            ],
+            [
+              -77.3973959,
+              37.5433125
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L20",
+      "properties": {
+        "building_id": "L20",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE west-center NNW-SSE apartment building demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              424.0,
+              466.0
+            ],
+            [
+              438.0,
+              459.0
+            ],
+            [
+              462.0,
+              506.0
+            ],
+            [
+              448.0,
+              513.0
+            ],
+            [
+              424.0,
+              466.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3969404,
+              37.5439327
+            ],
+            [
+              -77.3967694,
+              37.5436821
+            ],
+            [
+              -77.3966756,
+              37.5437218
+            ],
+            [
+              -77.3968467,
+              37.5439725
+            ],
+            [
+              -77.3969404,
+              37.5439327
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L21",
+      "properties": {
+        "building_id": "L21",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE west-center SW-NE apartment building north of L20, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              420.0,
+              439.0
+            ],
+            [
+              452.0,
+              410.0
+            ],
+            [
+              462.0,
+              420.0
+            ],
+            [
+              430.0,
+              449.0
+            ],
+            [
+              420.0,
+              439.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3969723,
+              37.544078
+            ],
+            [
+              -77.3969027,
+              37.5440254
+            ],
+            [
+              -77.3966905,
+              37.5441865
+            ],
+            [
+              -77.3967601,
+              37.5442392
+            ],
+            [
+              -77.3969723,
+              37.544078
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L22",
+      "properties": {
+        "building_id": "L22",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE northwest SW-NE apartment building NW of internal road, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              384.0,
+              404.0
+            ],
+            [
+              418.0,
+              371.0
+            ],
+            [
+              428.0,
+              381.0
+            ],
+            [
+              394.0,
+              414.0
+            ],
+            [
+              384.0,
+              404.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3972226,
+              37.5442622
+            ],
+            [
+              -77.397153,
+              37.5442095
+            ],
+            [
+              -77.396928,
+              37.5443925
+            ],
+            [
+              -77.3969976,
+              37.5444452
+            ],
+            [
+              -77.3972226,
+              37.5442622
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L23",
+      "properties": {
+        "building_id": "L23",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NE demolition zone SW-NE apartment building demolished in T2. NW shadow trimmed after QA.",
+        "pixel_rings": [
+          [
+            [
+              456.0,
+              322.0
+            ],
+            [
+              502.0,
+              287.0
+            ],
+            [
+              511.0,
+              297.0
+            ],
+            [
+              466.0,
+              333.0
+            ],
+            [
+              456.0,
+              322.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3967482,
+              37.5447152
+            ],
+            [
+              -77.3966784,
+              37.5446571
+            ],
+            [
+              -77.3963793,
+              37.5448579
+            ],
+            [
+              -77.3964421,
+              37.5449107
+            ],
+            [
+              -77.3967482,
+              37.5447152
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L24",
+      "properties": {
+        "building_id": "L24",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NE/SE border SW-NE apartment building south of L23, demolished in T2. NW shadow trimmed after QA.",
+        "pixel_rings": [
+          [
+            [
+              472.0,
+              392.0
+            ],
+            [
+              506.0,
+              363.0
+            ],
+            [
+              515.0,
+              373.0
+            ],
+            [
+              481.0,
+              403.0
+            ],
+            [
+              472.0,
+              392.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3966275,
+              37.5443392
+            ],
+            [
+              -77.3965645,
+              37.544281
+            ],
+            [
+              -77.396339,
+              37.5444478
+            ],
+            [
+              -77.3964018,
+              37.5445006
+            ],
+            [
+              -77.3966275,
+              37.5443392
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L25",
+      "properties": {
+        "building_id": "L25",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NE demolition zone WNW-ESE apartment building north of lower cul-de-sac, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              555.0,
+              274.0
+            ],
+            [
+              595.0,
+              284.0
+            ],
+            [
+              591.0,
+              296.0
+            ],
+            [
+              552.0,
+              288.0
+            ],
+            [
+              555.0,
+              274.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3960847,
+              37.5449882
+            ],
+            [
+              -77.3961026,
+              37.5449122
+            ],
+            [
+              -77.3958366,
+              37.5448743
+            ],
+            [
+              -77.3958115,
+              37.5449397
+            ],
+            [
+              -77.3960847,
+              37.5449882
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L26",
+      "properties": {
+        "building_id": "L26",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "NE/SE border SW-NE apartment building SE of lower cul-de-sac, demolished in T2. NW shadow trimmed after QA.",
+        "pixel_rings": [
+          [
+            [
+              572.0,
+              362.0
+            ],
+            [
+              605.0,
+              333.0
+            ],
+            [
+              614.0,
+              344.0
+            ],
+            [
+              581.0,
+              372.0
+            ],
+            [
+              572.0,
+              362.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3959541,
+              37.5445151
+            ],
+            [
+              -77.3958913,
+              37.5444623
+            ],
+            [
+              -77.3956722,
+              37.5446181
+            ],
+            [
+              -77.3957352,
+              37.5446763
+            ],
+            [
+              -77.3959541,
+              37.5445151
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L27",
+      "properties": {
+        "building_id": "L27",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE center NNW-SSE apartment building east of L20, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              465.0,
+              446.0
+            ],
+            [
+              478.0,
+              439.0
+            ],
+            [
+              500.0,
+              483.0
+            ],
+            [
+              487.0,
+              489.0
+            ],
+            [
+              465.0,
+              446.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3966657,
+              37.5440464
+            ],
+            [
+              -77.3965089,
+              37.5438171
+            ],
+            [
+              -77.3964218,
+              37.5438513
+            ],
+            [
+              -77.3965787,
+              37.544086
+            ],
+            [
+              -77.3966657,
+              37.5440464
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L28",
+      "properties": {
+        "building_id": "L28",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE center WSW-ENE apartment building south of L27 near Nine Mile Rd, demolished in T2. Minor NW shadow trimmed after QA.",
+        "pixel_rings": [
+          [
+            [
+              469.5,
+              521.5
+            ],
+            [
+              512.5,
+              493.5
+            ],
+            [
+              520.0,
+              505.0
+            ],
+            [
+              477.0,
+              533.0
+            ],
+            [
+              469.5,
+              521.5
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3966221,
+              37.5436391
+            ],
+            [
+              -77.3965692,
+              37.543578
+            ],
+            [
+              -77.3962822,
+              37.5437352
+            ],
+            [
+              -77.3963351,
+              37.5437963
+            ],
+            [
+              -77.3966221,
+              37.5436391
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L29",
+      "properties": {
+        "building_id": "L29",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE center WSW-ENE apartment building east of L24, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              488.0,
+              431.0
+            ],
+            [
+              538.0,
+              404.0
+            ],
+            [
+              545.0,
+              417.0
+            ],
+            [
+              495.0,
+              444.0
+            ],
+            [
+              488.0,
+              431.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3965122,
+              37.5441306
+            ],
+            [
+              -77.3964624,
+              37.5440614
+            ],
+            [
+              -77.3961278,
+              37.5442141
+            ],
+            [
+              -77.3961776,
+              37.5442834
+            ],
+            [
+              -77.3965122,
+              37.5441306
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L30",
+      "properties": {
+        "building_id": "L30",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE east NNW-SSE apartment building east of L29, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              567.0,
+              390.0
+            ],
+            [
+              580.0,
+              383.0
+            ],
+            [
+              603.0,
+              430.0
+            ],
+            [
+              590.0,
+              437.0
+            ],
+            [
+              567.0,
+              390.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3959832,
+              37.5443631
+            ],
+            [
+              -77.395819,
+              37.5441123
+            ],
+            [
+              -77.395732,
+              37.5441519
+            ],
+            [
+              -77.3958962,
+              37.5444027
+            ],
+            [
+              -77.3959832,
+              37.5443631
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L31",
+      "properties": {
+        "building_id": "L31",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE far-east NNW-SSE apartment building east of L30, demolished in T2.",
+        "pixel_rings": [
+          [
+            [
+              612.0,
+              373.0
+            ],
+            [
+              625.0,
+              367.0
+            ],
+            [
+              646.0,
+              413.0
+            ],
+            [
+              632.0,
+              419.0
+            ],
+            [
+              612.0,
+              373.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3956807,
+              37.5444611
+            ],
+            [
+              -77.3955371,
+              37.5442153
+            ],
+            [
+              -77.3954431,
+              37.5442497
+            ],
+            [
+              -77.3955936,
+              37.5444953
+            ],
+            [
+              -77.3956807,
+              37.5444611
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "L32",
+      "properties": {
+        "building_id": "L32",
+        "class_code": 1,
+        "label_name": "lost_building",
+        "note": "SE far-east WSW-ENE apartment building south of L31 near Nine Mile Rd, demolished in T2. Minor NW shadow trimmed after QA.",
+        "pixel_rings": [
+          [
+            [
+              599.0,
+              445.5
+            ],
+            [
+              645.0,
+              425.5
+            ],
+            [
+              651.0,
+              439.0
+            ],
+            [
+              605.0,
+              459.0
+            ],
+            [
+              599.0,
+              445.5
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3957564,
+              37.5440676
+            ],
+            [
+              -77.3957134,
+              37.5439955
+            ],
+            [
+              -77.3954047,
+              37.5441099
+            ],
+            [
+              -77.3954477,
+              37.544182
+            ],
+            [
+              -77.3957564,
+              37.5440676
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "N01",
+      "properties": {
+        "building_id": "N01",
+        "class_code": 2,
+        "label_name": "new_building",
+        "note": "New rectangular roofed shed/modular office structure (~11.4m x 4.2m) erected on lawn south of intact community center in T2; absent in T1.",
+        "pixel_rings": [
+          [
+            [
+              205.0,
+              445.0
+            ],
+            [
+              222.0,
+              435.0
+            ],
+            [
+              226.0,
+              441.0
+            ],
+            [
+              209.0,
+              451.0
+            ],
+            [
+              205.0,
+              445.0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -77.3984302,
+              37.544016
+            ],
+            [
+              -77.3984021,
+              37.5439841
+            ],
+            [
+              -77.3982884,
+              37.5440405
+            ],
+            [
+              -77.3983166,
+              37.5440724
+            ],
+            [
+              -77.3984302,
+              37.544016
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}
