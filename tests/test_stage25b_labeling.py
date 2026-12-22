@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 from PIL import Image
@@ -416,6 +417,140 @@ class Stage25BLabelingTests(unittest.TestCase):
             self.assertEqual(updated["labeler"], "swarm-labeler")
             self.assertEqual(updated["qa_auditor"], "swarm-qa")
             self.assertIs(updated["reviewed"], False)
+
+            # Preserves local human approval (reviewed=True), reviewer, and qa_notes
+            approved = {
+                **existing,
+                "reviewed": True,
+                "reviewer": "alper_human",
+                "qa_notes": "Verified locally.",
+            }
+            updated_approved = s25b.build_scene_metadata(
+                meta, t1_sha="1" * 64, t2_sha="2" * 64, existing_meta=approved
+            )
+            self.assertIs(updated_approved["reviewed"], True)
+            self.assertEqual(updated_approved["reviewer"], "alper_human")
+            self.assertEqual(updated_approved["qa_notes"], "Verified locally.")
+
+    def test_restore_preserves_local_review_decisions_and_guards_corrupt_metadata(self):
+        pkg_root = s25l.DEFAULT_ANNOTATION_PACKAGE_ROOT
+        sid = "chicago_roseland_lasalle_loss"
+        manifest = json.loads(s25b.DEFAULT_EVAL_MANIFEST.read_text(encoding="utf-8"))
+        entry = [s for s in manifest["scenes"] if s["id"] == sid][0]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            labels_root = tmp_path / "labels"
+
+            # 1) Unlabeled imagery-prep metadata is safely filled (not a conflict)
+            scene_dir = labels_root / sid
+            scene_dir.mkdir(parents=True)
+            unlabeled_meta = copy.deepcopy(entry)
+            (scene_dir / "metadata.json").write_text(
+                json.dumps(unlabeled_meta, indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            first = s25l.restore_annotations_from_package(
+                package_root=pkg_root,
+                labels_root=labels_root,
+                manifest_path=s25b.DEFAULT_EVAL_MANIFEST,
+                scene_ids=[sid],
+            )
+            self.assertEqual(first[sid]["status"], "restored")
+            filled_meta = json.loads((scene_dir / "metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(filled_meta["files"]["t1"]["sha256"], entry["files"]["t1"]["sha256"])
+            self.assertEqual(filled_meta["files"]["label"]["sha256"], first[sid]["label_sha256"])
+            second = s25l.restore_annotations_from_package(
+                package_root=pkg_root,
+                labels_root=labels_root,
+                manifest_path=s25b.DEFAULT_EVAL_MANIFEST,
+                scene_ids=[sid],
+            )
+            self.assertEqual(second[sid]["status"], "up_to_date")
+
+            # 2) Local review changes with identical PNG/GeoJSON -> explicit conflict, preserved untouched
+            local_meta = json.loads((scene_dir / "metadata.json").read_text(encoding="utf-8"))
+            local_meta["reviewed"] = True
+            local_meta["reviewer"] = "alper_human"
+            local_meta["qa_notes"] = "Human verified local review note."
+            meta_bytes = (json.dumps(local_meta, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+            (scene_dir / "metadata.json").write_bytes(meta_bytes)
+
+            conflict_res = s25l.restore_annotations_from_package(
+                package_root=pkg_root,
+                labels_root=labels_root,
+                manifest_path=s25b.DEFAULT_EVAL_MANIFEST,
+                scene_ids=[sid],
+            )
+            self.assertEqual(conflict_res[sid]["status"], "conflict")
+            self.assertEqual(
+                set(conflict_res[sid]["conflict_fields"]),
+                {"reviewed", "reviewer", "qa_notes"},
+            )
+            self.assertEqual((scene_dir / "metadata.json").read_bytes(), meta_bytes)
+
+            # 3) Missing mask + corrupt metadata.json -> conflict and ZERO files written
+            corrupt_root = tmp_path / "corrupt_labels"
+            corrupt_dir = corrupt_root / sid
+            corrupt_dir.mkdir(parents=True)
+            (corrupt_dir / "metadata.json").write_text("{corrupt-json", encoding="utf-8")
+            corrupt_res = s25l.restore_annotations_from_package(
+                package_root=pkg_root,
+                labels_root=corrupt_root,
+                manifest_path=s25b.DEFAULT_EVAL_MANIFEST,
+                scene_ids=[sid],
+            )
+            self.assertEqual(corrupt_res[sid]["status"], "conflict")
+            self.assertFalse((corrupt_dir / "label.png").exists())
+            self.assertFalse((corrupt_dir / "polygons.geojson").exists())
+            self.assertEqual((corrupt_dir / "metadata.json").read_text(encoding="utf-8"), "{corrupt-json")
+
+            # 4) Missing mask + invalid field type (reviewed="yes") -> conflict and ZERO files written
+            badtype_root = tmp_path / "badtype_labels"
+            badtype_dir = badtype_root / sid
+            badtype_dir.mkdir(parents=True)
+            (badtype_dir / "metadata.json").write_text('{"reviewed": "yes"}\n', encoding="utf-8")
+            badtype_res = s25l.restore_annotations_from_package(
+                package_root=pkg_root,
+                labels_root=badtype_root,
+                manifest_path=s25b.DEFAULT_EVAL_MANIFEST,
+                scene_ids=[sid],
+            )
+            self.assertEqual(badtype_res[sid]["status"], "conflict")
+            self.assertIn("reviewed", badtype_res[sid]["conflict_fields"])
+            self.assertFalse((badtype_dir / "label.png").exists())
+
+            # 5) prepare_loss_eval_scenes refuses to wipe corrupt existing metadata.json
+            import prepare_custom_scenes as pcs
+
+            prep_root = tmp_path / "prep_corrupt"
+            prep_dir = prep_root / "safe_scene"
+            prep_dir.mkdir(parents=True)
+            (prep_dir / "metadata.json").write_text("{broken", encoding="utf-8")
+            img_a = np.full((64, 64, 3), 50, dtype=np.uint8)
+            img_b = np.full((64, 64, 3), 120, dtype=np.uint8)
+            tiny_scene = copy.deepcopy(entry)
+            tiny_scene["id"] = "safe_scene"
+            tiny_scene["width"] = 64
+            tiny_scene["height"] = 64
+            tiny_scene["files"]["t1"]["sha256"] = ""
+            tiny_scene["files"]["t2"]["sha256"] = ""
+            mpath = tmp_path / "prep_manifest.json"
+            mpath.write_text(json.dumps({"scenes": [tiny_scene]}), encoding="utf-8")
+            with (
+                mock.patch.object(pcs, "_fetch_naip_sas_token", return_value="sig=fake"),
+                mock.patch.object(
+                    pcs,
+                    "_read_aligned_cog_rgb",
+                    side_effect=[(img_a, {"is_tiled": True}), (img_b, {"is_tiled": True})],
+                ),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "refusing to overwrite"):
+                    s25b.prepare_loss_eval_scenes(
+                        manifest_path=mpath, labels_root=prep_root, force=True
+                    )
+            self.assertEqual((prep_dir / "metadata.json").read_text(encoding="utf-8"), "{broken")
+            self.assertFalse((prep_dir / "t1.png").exists())
 
 
 if __name__ == "__main__":
