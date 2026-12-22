@@ -136,33 +136,27 @@
 
 .group-row-three {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: auto 1fr auto;
   gap: 4px;
 }
 
 .group-pill {
   display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 4px;
+  justify-content: center;
+  gap: 5px;
   min-height: 29px;
-  padding: 3px 7px;
+  padding: 3px 8px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
   white-space: nowrap;
-  overflow: hidden;
   transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
-}
-
-.group-pill > span:first-of-type {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .group-pill:hover {

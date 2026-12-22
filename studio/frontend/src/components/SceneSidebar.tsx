@@ -130,9 +130,6 @@ export function SceneSidebar({
                 >
                   {groupIcon(tab.id, active)}
                   <span>{tab.label}</span>
-                  {active && catalog && !catalogLoading && (
-                    <span className="group-pill-count tabular-nums">{catalog.count}</span>
-                  )}
                 </button>
               );
             })}
@@ -155,9 +152,6 @@ export function SceneSidebar({
                   onClick={() => onSelectGroup(tab.id)}
                 >
                   <span>{tab.label}</span>
-                  {active && catalog && !catalogLoading && (
-                    <span className="group-pill-count tabular-nums">{catalog.count}</span>
-                  )}
                 </button>
               );
             })}
