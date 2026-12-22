@@ -111,9 +111,9 @@
   z-index: 20;
   will-change: width;
   transition:
-    width 240ms cubic-bezier(0.25, 1, 0.5, 1),
-    flex-basis 240ms cubic-bezier(0.25, 1, 0.5, 1),
-    visibility 0s linear 240ms;
+    width 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    flex-basis 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s linear 320ms;
 }
 
 .sidebar-drawer[data-open="true"] {
@@ -122,8 +122,8 @@
   visibility: visible;
   pointer-events: auto;
   transition:
-    width 240ms cubic-bezier(0.25, 1, 0.5, 1),
-    flex-basis 240ms cubic-bezier(0.25, 1, 0.5, 1),
+    width 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    flex-basis 320ms cubic-bezier(0.32, 0.72, 0, 1),
     visibility 0s linear 0s;
 }
 
@@ -137,11 +137,11 @@
   background: var(--bg-sidebar);
   border-right: 1px solid var(--border-subtle);
   opacity: 0;
-  transform: translateX(-14px);
+  transform: translateX(-20px);
   will-change: transform, opacity;
   transition:
-    transform 240ms cubic-bezier(0.25, 1, 0.5, 1),
-    opacity 200ms ease-out;
+    transform 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 240ms ease-out;
 }
 
 .sidebar-drawer[data-open="true"] .scene-sidebar {
@@ -198,7 +198,7 @@
 
 .group-row-three {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
 }
 
@@ -825,9 +825,9 @@
   z-index: 20;
   will-change: width;
   transition:
-    width 240ms cubic-bezier(0.25, 1, 0.5, 1),
-    flex-basis 240ms cubic-bezier(0.25, 1, 0.5, 1),
-    visibility 0s linear 240ms;
+    width 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    flex-basis 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s linear 320ms;
 }
 
 .inspector-drawer[data-open="true"] {
@@ -836,8 +836,8 @@
   visibility: visible;
   pointer-events: auto;
   transition:
-    width 240ms cubic-bezier(0.25, 1, 0.5, 1),
-    flex-basis 240ms cubic-bezier(0.25, 1, 0.5, 1),
+    width 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    flex-basis 320ms cubic-bezier(0.32, 0.72, 0, 1),
     visibility 0s linear 0s;
 }
 
@@ -850,11 +850,11 @@
   padding: 10px 10px 10px 0;
   background: var(--bg-canvas);
   opacity: 0;
-  transform: translateX(14px);
+  transform: translateX(20px);
   will-change: transform, opacity;
   transition:
-    transform 240ms cubic-bezier(0.25, 1, 0.5, 1),
-    opacity 200ms ease-out;
+    transform 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 240ms ease-out;
 }
 
 .inspector-drawer[data-open="true"] .inspector-gutter {
