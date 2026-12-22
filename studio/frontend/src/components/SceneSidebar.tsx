@@ -73,6 +73,8 @@ export function SceneSidebar({
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE_CHUNK);
   const selectedRowRef = useRef<HTMLButtonElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setQuery("");
@@ -100,6 +102,34 @@ export function SceneSidebar({
   }, [selectedSceneId]);
 
   const visibleScenes = filteredScenes.slice(0, visibleCount);
+  const hasMoreScenes = visibleScenes.length < filteredScenes.length;
+
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current;
+    const root = listRef.current;
+    if (!sentinel || !root || !hasMoreScenes || catalogLoading) return;
+    if (typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((prev) => Math.min(filteredScenes.length, prev + PAGE_CHUNK));
+        }
+      },
+      { root, rootMargin: "240px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreScenes, catalogLoading, filteredScenes.length]);
+
+  const handleListScroll = () => {
+    if (!hasMoreScenes || catalogLoading) return;
+    const el = listRef.current;
+    if (!el) return;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 240) {
+      setVisibleCount((prev) => Math.min(filteredScenes.length, prev + PAGE_CHUNK));
+    }
+  };
 
   const canPickRandom = filteredScenes.length >= 2 && !catalogLoading;
 
@@ -242,7 +272,13 @@ export function SceneSidebar({
         )}
       </div>
 
-      <div className="scene-list" role="list" aria-label="Sahneler">
+      <div
+        ref={listRef}
+        className="scene-list"
+        role="list"
+        aria-label="Sahneler"
+        onScroll={handleListScroll}
+      >
         {catalogLoading && <div className="sidebar-empty">Sahne listesi yükleniyor...</div>}
 
         {!catalogLoading && catalogError && (
@@ -300,14 +336,8 @@ export function SceneSidebar({
             );
           })}
 
-        {!catalogLoading && visibleScenes.length < filteredScenes.length && (
-          <button
-            type="button"
-            className="load-more-btn tabular-nums"
-            onClick={() => setVisibleCount((prev) => prev + PAGE_CHUNK)}
-          >
-            Daha fazla göster ({filteredScenes.length - visibleScenes.length} kalan)
-          </button>
+        {!catalogLoading && hasMoreScenes && (
+          <div ref={loadMoreSentinelRef} className="scene-list-sentinel" aria-hidden="true" />
         )}
       </div>
 
