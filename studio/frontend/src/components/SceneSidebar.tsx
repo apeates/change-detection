@@ -164,31 +164,38 @@ export function SceneSidebar({
             </button>
           </div>
 
-          {activeTopMode === "levir" && (
-            <div className="group-row-three" role="group" aria-label="LEVIR-CD bölümleri">
-              {LEVIR_TABS.map((tab) => {
-                const active = activeGroup === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    className="group-pill group-pill-sub"
-                    aria-pressed={active}
-                    aria-label={tab.fullLabel}
-                    title={tab.fullLabel}
-                    onClick={() => onSelectLevirSubGroup(tab.id)}
-                  >
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+          <div
+            className="levir-sub-collapse"
+            data-open={activeTopMode === "levir" ? "true" : "false"}
+            aria-hidden={activeTopMode !== "levir"}
+          >
+            <div className="levir-sub-inner">
+              <div className="group-row-three" role="group" aria-label="LEVIR-CD bölümleri">
+                {LEVIR_TABS.map((tab) => {
+                  const active = activeGroup === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      className="group-pill group-pill-sub"
+                      aria-pressed={active}
+                      aria-label={tab.fullLabel}
+                      title={tab.fullLabel}
+                      tabIndex={activeTopMode === "levir" ? 0 : -1}
+                      onClick={() => onSelectLevirSubGroup(tab.id)}
+                    >
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
 
-        {catalog?.split_purpose_tr && (
-          <div className="group-context-note">{catalog.split_purpose_tr}</div>
-        )}
+              {catalog?.split_purpose_tr && (
+                <div className="group-context-note">{catalog.split_purpose_tr}</div>
+              )}
+            </div>
+          </div>
+        </div>
 
         <div className="search-row">
           <div className="search-wrap">

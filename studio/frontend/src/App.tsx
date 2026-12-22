@@ -265,7 +265,11 @@ export function App() {
   return (
     <div className="studio-shell">
       <main className="workspace-body">
-        {sidebarOpen && (
+        <div
+          className="sidebar-drawer"
+          data-open={sidebarOpen ? "true" : "false"}
+          aria-hidden={!sidebarOpen}
+        >
           <SceneSidebar
             activeGroup={activeGroup}
             onSelectTopMode={handleSelectTopCatalogMode}
@@ -283,7 +287,7 @@ export function App() {
             onRunPrediction={handleRunPrediction}
             onCloseSidebar={() => setSidebarOpen(false)}
           />
-        )}
+        </div>
 
         <StageCanvas
           theme={theme}
@@ -307,7 +311,11 @@ export function App() {
           onLayerError={handleLayerError}
         />
 
-        {inspectorOpen && (
+        <div
+          className="inspector-drawer"
+          data-open={inspectorOpen ? "true" : "false"}
+          aria-hidden={!inspectorOpen}
+        >
           <InspectorPanel
             scene={selectedScene}
             result={activeSceneResult}
@@ -319,7 +327,7 @@ export function App() {
             benchmarkError={benchmarkError}
             onClose={() => setInspectorOpen(false)}
           />
-        )}
+        </div>
       </main>
     </div>
   );
