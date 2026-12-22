@@ -720,6 +720,105 @@ class StudioAPIContractTests(unittest.TestCase):
                     self.assertEqual(im.mode, "RGBA")
                     self.assertEqual(im.size, (w, h))
 
+    def test_levir_train_test_splits_isolation_and_bounded_thumbnails(self):
+        from fastapi.testclient import TestClient
+        from studio.backend.app import create_app
+        from studio.backend.runtime import StudioRuntime
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cfg = self._build_temp_catalog(tmp_path)
+            levir_root = cfg.resolved_levir_root
+
+            # Populate synthetic train_1 and test_12 (distinct colors so ID resolution is verifiable)
+            for split, stem, red_val in (("train", "train_1", 190), ("test", "test_12", 245)):
+                for sub in ("A", "B", "label"):
+                    (levir_root / split / sub).mkdir(parents=True, exist_ok=True)
+                a = np.full((128, 96, 3), 25, dtype=np.uint8)
+                a[8:32, 8:32, 0] = red_val
+                b = np.full((128, 96, 3), 35, dtype=np.uint8)
+                lbl = np.zeros((128, 96), dtype=np.uint8)
+                lbl[8:32, 8:32] = 255
+                Image.fromarray(a, mode="RGB").save(levir_root / split / "A" / f"{stem}.png")
+                Image.fromarray(b, mode="RGB").save(levir_root / split / "B" / f"{stem}.png")
+                Image.fromarray(lbl, mode="L").save(levir_root / split / "label" / f"{stem}.png")
+
+            tiny = _CountingTinyModel()
+            rt = StudioRuntime(
+                catalog_config=cfg,
+                tinycd_loader=lambda: (tiny, {"epoch": 40, "sha256": td.CHECKPOINT_SHA256}),
+                health_probe=lambda: {"status": "ok", "ready": True, "model": {"role": "default_temporal_swap"}},
+                max_results=4,
+            )
+            client = TestClient(create_app(rt))
+
+            # 1) Default catalog, health, benchmark, train, val NEVER scan or read test/ directory!
+            orig_is_dir = Path.is_dir
+            orig_is_file = Path.is_file
+            test_dir_prefix = str((levir_root / "test").resolve())
+            touched_test: list[str] = []
+
+            def _guard_is_dir(self_path: Path):
+                if str(self_path).startswith(test_dir_prefix):
+                    touched_test.append(str(self_path))
+                return orig_is_dir(self_path)
+
+            def _guard_is_file(self_path: Path):
+                if str(self_path).startswith(test_dir_prefix):
+                    touched_test.append(str(self_path))
+                return orig_is_file(self_path)
+
+            with mock.patch.object(Path, "is_dir", _guard_is_dir), mock.patch.object(Path, "is_file", _guard_is_file):
+                self.assertEqual(client.get("/api/health").status_code, 200)
+                self.assertEqual(client.get("/api/scenes").status_code, 200)
+                self.assertEqual(client.get("/api/scenes?group=external_all").status_code, 200)
+                self.assertEqual(client.get("/api/scenes?group=levir_train").status_code, 200)
+                self.assertEqual(client.get("/api/scenes?group=levir_val").status_code, 200)
+                self.assertEqual(client.get("/api/benchmark").status_code, 200)
+            self.assertEqual(touched_test, [], f"Non-test endpoints must not touch test dir: {touched_test}")
+
+            # 2) Explicit levir_train and levir_test listing + purpose strings + out-of-range rejection
+            r_tr = client.get("/api/scenes?group=levir_train").json()
+            self.assertEqual([s["id"] for s in r_tr["scenes"]], ["train_1"])
+            self.assertIn("eğitildi", r_tr["scenes"][0]["split_purpose_tr"])
+            self.assertIsNone(r_tr["scenes"][0]["t1_date"])
+
+            r_te = client.get("/api/scenes?group=levir_test").json()
+            self.assertEqual([s["id"] for s in r_te["scenes"]], ["test_12"])
+            self.assertIn("Test sahnesi", r_te["scenes"][0]["split_purpose_tr"])
+            self.assertFalse(r_te["scenes"][0]["reference"]["is_official_benchmark"])
+
+            # Invalid IDs / out-of-range numbers rejected
+            for bad_id in ("test_0", "test_129", "train_446", "val_65", "../test_12"):
+                self.assertEqual(client.get(f"/api/scenes/{bad_id}/images/t1").status_code, 404, bad_id)
+
+            # 3) Explicit single test scene image, prediction, and reference resolve identically to test_12
+            r_img = client.get("/api/scenes/test_12/images/t1")
+            self.assertEqual(r_img.status_code, 200)
+            with Image.open(BytesIO(r_img.content)) as im:
+                self.assertEqual(im.size, (96, 128))
+                self.assertEqual(im.getpixel((10, 10))[0], 245)
+
+            r_pred = client.post("/api/predict", json={"scene_id": "test_12"})
+            self.assertEqual(r_pred.status_code, 200)
+            pred_body = r_pred.json()
+            self.assertEqual(pred_body["scene_id"], "test_12")
+            self.assertEqual(pred_body["image"]["width"], 96)
+            self.assertEqual(pred_body["image"]["height"], 128)
+            self.assertTrue(pred_body["reference"]["available"])
+            self.assertEqual(pred_body["reference"]["counts"]["tp"], 24 * 24)
+            self.assertEqual(pred_body["reference"]["counts"]["fp"], 0)
+            self.assertEqual(pred_body["reference"]["counts"]["fn"], 0)
+
+            # 4) Bounded thumbnail parameter preserves aspect ratio and validates bounds
+            r_thumb = client.get("/api/scenes/test_12/images/t1?max_size=64")
+            self.assertEqual(r_thumb.status_code, 200)
+            with Image.open(BytesIO(r_thumb.content)) as im_t:
+                self.assertEqual(im_t.mode, "RGB")
+                self.assertEqual(im_t.size, (48, 64))
+            self.assertEqual(client.get("/api/scenes/test_12/images/t1?max_size=16").status_code, 400)
+            self.assertEqual(client.get("/api/scenes/test_12/images/t1?max_size=512").status_code, 400)
+
 
 @unittest.skipUnless(
     _fastapi_available() and _real_models_and_featured_ready(),

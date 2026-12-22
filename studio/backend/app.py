@@ -45,6 +45,8 @@ SAFE_FILENAME_RE = re.compile(r"[^a-zA-Z0-9_-]+")
 DEFAULT_ALPHA = 0.55
 MIN_ALPHA = 0.20
 MAX_ALPHA = 0.90
+MIN_THUMB_SIZE = 48
+MAX_THUMB_SIZE = 256
 ALLOWED_LAYER_FORMATS = ("blended", "rgba")
 
 
@@ -386,16 +388,26 @@ def create_app(runtime: StudioRuntime | None = None) -> FastAPI:
             return _error_response(
                 400,
                 "invalid_scene_group",
-                "Geçersiz sahne grubu. Desteklenen değerler: featured, levir_val, external_all.",
+                "Geçersiz sahne grubu. Desteklenen değerler: featured, external_all, levir_train, levir_val, levir_test.",
             )
 
     @app.get("/api/scenes/{scene_id}/images/{date}")
-    async def get_scene_image(scene_id: str, date: str):
+    async def get_scene_image(
+        scene_id: str,
+        date: str,
+        max_size: int | None = Query(default=None),
+    ):
         if date not in ("t1", "t2"):
             return _error_response(
                 400,
                 "invalid_image_date",
                 "Görüntü tarihi yalnızca 't1' veya 't2' olabilir.",
+            )
+        if max_size is not None and (max_size < MIN_THUMB_SIZE or max_size > MAX_THUMB_SIZE):
+            return _error_response(
+                400,
+                "invalid_max_size",
+                f"Önizleme boyutu {MIN_THUMB_SIZE} ile {MAX_THUMB_SIZE} piksel arasında olmalıdır.",
             )
         resolved = resolve_scene_internal(scene_id, config=rt.catalog_config)
         if resolved is None:
@@ -410,10 +422,13 @@ def create_app(runtime: StudioRuntime | None = None) -> FastAPI:
 
         def _read_png() -> bytes:
             with Image.open(img_path) as im:
-                if (im.format or "").upper() == "PNG" and im.mode == "RGB":
+                if max_size is None and (im.format or "").upper() == "PNG" and im.mode == "RGB":
                     return img_path.read_bytes()
+                rgb = im.convert("RGB")
+                if max_size is not None:
+                    rgb.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
                 buf = BytesIO()
-                im.convert("RGB").save(buf, format="PNG")
+                rgb.save(buf, format="PNG")
                 return buf.getvalue()
 
         try:
