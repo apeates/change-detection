@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowCounterClockwise,
   Check,
-  Flask,
   GlobeHemisphereWest,
   GraduationCap,
   MagnifyingGlass,
@@ -22,26 +21,23 @@ import { pickRandomOther } from "../utils/swipeCamera";
 
 const PAGE_CHUNK = 40;
 
-const GROUP_TABS: Array<{ id: SceneGroupId; label: string; wide?: boolean }> = [
+const EXTERNAL_TABS: Array<{ id: SceneGroupId; label: string }> = [
   { id: "featured", label: "Öne çıkanlar" },
   { id: "external_all", label: "Tüm dış" },
-  { id: "levir_train", label: "LEVIR Eğitim" },
-  { id: "levir_val", label: "LEVIR Doğrulama" },
-  { id: "levir_test", label: "LEVIR Test", wide: true },
+];
+
+const LEVIR_TABS: Array<{ id: SceneGroupId; label: string; fullLabel: string }> = [
+  { id: "levir_train", label: "Eğitim", fullLabel: "LEVIR-CD Eğitim" },
+  { id: "levir_val", label: "Doğrulama", fullLabel: "LEVIR-CD Doğrulama" },
+  { id: "levir_test", label: "Test", fullLabel: "LEVIR-CD Test" },
 ];
 
 function groupIcon(id: SceneGroupId, active: boolean) {
   const weight = active ? "duotone" : "regular";
-  switch (id) {
-    case "featured":
-      return <StarFour size={15} weight={weight} aria-hidden="true" />;
-    case "external_all":
-      return <GlobeHemisphereWest size={15} weight={weight} aria-hidden="true" />;
-    case "levir_test":
-      return <Flask size={15} weight={weight} aria-hidden="true" />;
-    default:
-      return <GraduationCap size={15} weight={weight} aria-hidden="true" />;
+  if (id === "featured") {
+    return <StarFour size={15} weight={weight} aria-hidden="true" />;
   }
+  return <GlobeHemisphereWest size={15} weight={weight} aria-hidden="true" />;
 }
 
 interface SceneSidebarProps {
@@ -121,24 +117,51 @@ export function SceneSidebar({
     <aside className="scene-sidebar" aria-label="Sahne kataloğu">
       <div className="sidebar-controls">
         <div className="group-grid" role="group" aria-label="Sahne grupları">
-          {GROUP_TABS.map((tab) => {
-            const active = activeGroup === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                className={`group-pill${tab.wide ? " group-pill-wide" : ""}`}
-                aria-pressed={active}
-                onClick={() => onSelectGroup(tab.id)}
-              >
-                {groupIcon(tab.id, active)}
-                <span>{tab.label}</span>
-                {active && catalog && !catalogLoading && (
-                  <span className="group-pill-count tabular-nums">{catalog.count}</span>
-                )}
-              </button>
-            );
-          })}
+          <div className="group-row-two">
+            {EXTERNAL_TABS.map((tab) => {
+              const active = activeGroup === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className="group-pill"
+                  aria-pressed={active}
+                  onClick={() => onSelectGroup(tab.id)}
+                >
+                  {groupIcon(tab.id, active)}
+                  <span>{tab.label}</span>
+                  {active && catalog && !catalogLoading && (
+                    <span className="group-pill-count tabular-nums">{catalog.count}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <div className="group-section-label" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+            <GraduationCap size={13} aria-hidden="true" />
+            <span>LEVIR-CD</span>
+          </div>
+          <div className="group-row-three">
+            {LEVIR_TABS.map((tab) => {
+              const active = activeGroup === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className="group-pill"
+                  aria-pressed={active}
+                  aria-label={tab.fullLabel}
+                  title={tab.fullLabel}
+                  onClick={() => onSelectGroup(tab.id)}
+                >
+                  <span>{tab.label}</span>
+                  {active && catalog && !catalogLoading && (
+                    <span className="group-pill-count tabular-nums">{catalog.count}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {catalog?.split_purpose_tr && (
@@ -246,19 +269,21 @@ export function SceneSidebar({
                     {dateRange && (
                       <div className="scene-detail-line">
                         <span>Tarihler</span>
-                        <span className="tabular-nums">{dateRange}</span>
+                        <span className="scene-detail-val tabular-nums">{dateRange}</span>
                       </div>
                     )}
                     {scene.provider && (
                       <div className="scene-detail-line">
                         <span>Kaynak</span>
-                        <span>{scene.provider}</span>
+                        <span className="scene-detail-val" title={scene.provider}>
+                          {scene.provider}
+                        </span>
                       </div>
                     )}
                     {scene.width && scene.height && (
                       <div className="scene-detail-line">
                         <span>Boyut</span>
-                        <span className="tabular-nums">
+                        <span className="scene-detail-val tabular-nums">
                           {scene.width} × {scene.height}
                           {scene.target_resolution_m
                             ? ` · ${scene.target_resolution_m.toLocaleString("tr-TR")} m/px`
