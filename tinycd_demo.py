@@ -586,6 +586,195 @@ def classify_reference_scoring_state(counts, *, full_coverage=None):
     return "no_change"
 
 
+def summarize_prediction_mask(mask, *, min_region_pixels=MIN_REGION_PIXELS):
+    """Return JSON-safe pixel and connected-region summary for a binary change mask."""
+    pred = np.asarray(mask, dtype=bool)
+    regions = count_regions(pred, min_pixels=min_region_pixels)
+    total_pixels = int(pred.size)
+    changed_pixels = int(regions["total_pixels"])
+    return {
+        "changed_pixels": changed_pixels,
+        "total_pixels": total_pixels,
+        "changed_ratio": (changed_pixels / total_pixels) if total_pixels else 0.0,
+        "regions_min_pixels": int(min_region_pixels),
+        "region_count": int(regions["count"]),
+        "filtered_region_pixels": int(regions["filtered_pixels"]),
+    }
+
+
+def compute_method_comparison(
+    result,
+    before,
+    after,
+    *,
+    siamese_loader=None,
+    siamese_checkpoint=None,
+    min_region_pixels=MIN_REGION_PIXELS,
+):
+    """Attach lazy Siamese U-Net prediction and score all three methods without re-running TinyCD."""
+    if "siamese_status" not in result:
+        checkpoint = Path(siamese_checkpoint) if siamese_checkpoint is not None else Path(SIAMESE_CHECKPOINT)
+        try:
+            if siamese_loader is not None:
+                model = siamese_loader(checkpoint)
+            else:
+                model, _ = load_siamese_model(checkpoint)
+            started = perf_counter()
+            siam_pred = predict_siamese_scene(model, before, after)
+            result["siamese_elapsed"] = perf_counter() - started
+            result["siamese_prediction"] = siam_pred
+            result["siamese_status"] = "ready"
+            result["siamese_message"] = None
+            result["siamese_public_message"] = None
+        except FileNotFoundError:
+            result["siamese_prediction"] = None
+            result["siamese_status"] = "missing"
+            result["siamese_message"] = (
+                f"Siamese U-Net ağırlığı bulunamadı. Beklenen yerel dosya yolu: {checkpoint}"
+            )
+            result["siamese_public_message"] = (
+                "Siamese U-Net ağırlığı yerelde bulunamadı; Piksel Farkı ve TinyCD sonuçları gösteriliyor."
+            )
+        except (OSError, ValueError, RuntimeError) as error:
+            result["siamese_prediction"] = None
+            result["siamese_status"] = "invalid"
+            result["siamese_message"] = f"Siamese U-Net ağırlığı doğrulanamadı: {error}"
+            result["siamese_public_message"] = (
+                "Siamese U-Net ağırlığı doğrulanamadı; Piksel Farkı ve TinyCD sonuçları gösteriliyor."
+            )
+
+    reference = result.get("reference")
+    label_mask = result.get("label_mask")
+    full_coverage = bool(result.get("full_coverage", True))
+    methods = []
+    specs = (
+        ("pixel_diff", "Piksel Farkı", "mean_abs_rgb > 30", result["baseline_prediction"], "ready", None),
+        (
+            "siamese_unet",
+            "Siamese U-Net",
+            "logit > 0",
+            result.get("siamese_prediction"),
+            result.get("siamese_status", "missing"),
+            result.get("siamese_public_message"),
+        ),
+        ("tinycd", "TinyCD", "p > 0.5", result["prediction"], "ready", None),
+    )
+    for method_id, display_name, decision_rule, mask, status, reason in specs:
+        entry = {
+            "id": method_id,
+            "name": display_name,
+            "decision_rule": decision_rule,
+            "status": status,
+            "unavailable_reason": reason,
+            "summary": None,
+            "scoring_state": None,
+            "counts": None,
+            "metrics": None,
+        }
+        if mask is not None and status == "ready":
+            entry["summary"] = summarize_prediction_mask(mask, min_region_pixels=min_region_pixels)
+            if reference is not None:
+                counts, metrics = score_prediction(
+                    mask, reference, label_mask=label_mask, full_coverage=full_coverage
+                )
+                entry["counts"] = counts
+                entry["metrics"] = metrics
+                entry["scoring_state"] = classify_reference_scoring_state(counts)
+        methods.append(entry)
+    return methods
+
+
+def load_archived_benchmark(results_root=None):
+    """Read archived official LEVIR-CD test records without accessing LEVIR test imagery."""
+    root = Path(results_root) if results_root is not None else (Path(__file__).resolve().parent / "results" / "tinycd")
+    swap_summary = json.loads((root / "temporal_swap" / "summary.json").read_text(encoding="utf-8"))
+    legacy_summary = json.loads((root / "summary.json").read_text(encoding="utf-8"))
+    swap_off = swap_summary["official"]
+    swap_sens = swap_summary["sensitivity"]
+    leg_off = legacy_summary["official"]
+    leg_sens = legacy_summary["sensitivity"]
+    return {
+        "dataset": "LEVIR-CD",
+        "split": "test",
+        "official_pairs": int(swap_off["pairs"]),
+        "official_patches": int(swap_off["patches"]),
+        "sensitivity_pairs": int(swap_sens["pairs"]),
+        "sensitivity_excluded": list(swap_sens.get("excluded", [])),
+        "protocol": dict(swap_summary["protocol"]),
+        "active_model": {
+            "role": "default_temporal_swap",
+            "name": "TinyCD (Temporal Swap, epoch 40)",
+            "checkpoint_file": swap_summary["checkpoint"]["file"],
+            "checkpoint_sha256": swap_summary["checkpoint"]["sha256"],
+            "epoch": int(swap_summary["checkpoint"]["epoch"]),
+            "official": {
+                "pairs": int(swap_off["pairs"]),
+                "counts": dict(swap_off["counts"]),
+                "metrics": dict(swap_off["metrics"]),
+            },
+            "sensitivity": {
+                "pairs": int(swap_sens["pairs"]),
+                "counts": dict(swap_sens["counts"]),
+                "metrics": dict(swap_sens["metrics"]),
+            },
+            "source_archive": "results/tinycd/temporal_swap/summary.json",
+        },
+        "legacy_model": {
+            "role": "legacy_standard_audit_only",
+            "name": "TinyCD (Standart eğitim, epoch 40)",
+            "checkpoint_file": legacy_summary["checkpoint"]["file"],
+            "checkpoint_sha256": legacy_summary["checkpoint"]["sha256"],
+            "epoch": int(legacy_summary["checkpoint"]["epoch"]),
+            "official": {
+                "pairs": int(leg_off["pairs"]),
+                "counts": dict(leg_off["counts"]),
+                "metrics": dict(leg_off["metrics"]),
+            },
+            "sensitivity": {
+                "pairs": int(leg_sens["pairs"]),
+                "counts": dict(leg_sens["counts"]),
+                "metrics": dict(leg_sens["metrics"]),
+            },
+            "source_archive": "results/tinycd/summary.json",
+        },
+        "methods": [
+            {
+                "id": "pixel_diff",
+                "name": "Piksel Farkı (eşik 30)",
+                "role": "classical_baseline",
+                "pairs": 128,
+                "metrics": {"F1": 0.1022},
+            },
+            {
+                "id": "siamese_unet",
+                "name": "Siamese U-Net (30 epoch, logit > 0)",
+                "role": "lightweight_cnn",
+                "pairs": 128,
+                "metrics": {
+                    "Precision": 0.7984,
+                    "Recall": 0.7556,
+                    "F1": 0.7764,
+                    "IoU": 0.6345,
+                },
+            },
+            {
+                "id": "tinycd_temporal_swap",
+                "name": "TinyCD Temporal Swap (40 epoch, p > 0,5)",
+                "role": "active_default",
+                "pairs": int(swap_off["pairs"]),
+                "metrics": dict(swap_off["metrics"]),
+            },
+            {
+                "id": "tinycd_legacy_standard",
+                "name": "TinyCD Standart (40 epoch, p > 0,5, tarihsel)",
+                "role": "legacy_reference",
+                "pairs": int(leg_off["pairs"]),
+                "metrics": dict(leg_off["metrics"]),
+            },
+        ],
+    }
+
+
 def check_validation_scenes(model, metadata, load_seconds):
     from baseline_diff import change_counts, metrics_from_counts
 

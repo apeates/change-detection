@@ -1027,6 +1027,98 @@ class TinyCDDemoTests(unittest.TestCase):
             self.assertFalse(res_default["full_coverage"])
             self.assertFalse(res_default["reference_reviewed"])
 
+    @unittest.skipUnless(
+        _local_checkpoint_ready() and _local_siamese_ready() and _custom_scenes_ready(),
+        "Local checkpoints or prepared external scenes not found",
+    )
+    def test_shared_python_pipeline_val_and_external_scenes_without_ui(self):
+        import stage25b_loss_eval as s25b
+        from tinycd_demo_images import triptych_comparison_image
+
+        bench = tinycd_demo.load_archived_benchmark()
+        self.assertEqual(bench["official_pairs"], 128)
+        self.assertEqual(f"{bench['active_model']['official']['metrics']['F1'] * 100:.2f}", "90.42")
+        self.assertEqual(f"{bench['active_model']['official']['metrics']['IoU'] * 100:.2f}", "82.51")
+        self.assertEqual(f"{bench['legacy_model']['official']['metrics']['F1'] * 100:.2f}", "90.47")
+
+        model, _ = load_model()
+        siam_model, _ = load_siamese_model()
+
+        # 1) LEVIR validation scene (val_56)
+        split = DEFAULT_DATA_ROOT / "val"
+        v_before = load_demo_image(split / "A" / "val_56.png")
+        v_after = load_demo_image(split / "B" / "val_56.png")
+        v_res = tinycd_demo.build_scene_result(
+            model, "val", "val_56.png", v_before, v_after, has_reference=True
+        )
+        v_methods = {
+            m["id"]: m
+            for m in tinycd_demo.compute_method_comparison(
+                v_res, v_before, v_after, siamese_loader=lambda _p: siam_model
+            )
+        }
+        self.assertEqual(
+            {k: v_methods["tinycd"]["counts"][k] for k in ("tp", "fp", "fn")},
+            {"tp": 16194, "fp": 1568, "fn": 1612},
+        )
+        self.assertEqual(
+            {k: v_methods["siamese_unet"]["counts"][k] for k in ("tp", "fp", "fn")},
+            {"tp": 13696, "fp": 2059, "fn": 4110},
+        )
+
+        # 2) Label-free external scene (Irvine) + 3) Labeled external scene (Atlanta)
+        by_id = {s["id"]: s for s in s25b.load_external_demo_scenes()}
+        for sid, expect_ref in (
+            ("irvine_great_park_construction", False),
+            ("atlanta_forest_cove_med_loss", True),
+        ):
+            sc = by_id[sid]
+            b_img = load_demo_image(sc["t1_path"])
+            a_img = load_demo_image(sc["t2_path"])
+            res = tinycd_demo.build_scene_result(
+                model,
+                "custom",
+                sid,
+                b_img,
+                a_img,
+                has_reference=sc["reference_expected"],
+                reference_path=sc["reference_path"],
+                reference_expected_sha256=sc["reference_expected_sha256"],
+                multiclass_reference=sc["reference_expected"],
+                reference_coverage=sc["reference_coverage"],
+                reference_reviewed=sc["reference_reviewed"],
+                reference_status=sc["reference_status"],
+                reference_warning_tr=sc["reference_warning_tr"],
+                display_title=sc["display_name_tr"],
+                before_title=f"Önce ({sc['t1_date']})",
+                after_title=f"Sonra ({sc['t2_date']})",
+            )
+            methods = tinycd_demo.compute_method_comparison(
+                res, b_img, a_img, siamese_loader=lambda _p: siam_model
+            )
+            self.assertEqual([m["id"] for m in methods], ["pixel_diff", "siamese_unet", "tinycd"])
+            if expect_ref:
+                self.assertEqual(res["reference_status"], "verified")
+                self.assertFalse(res["reference_reviewed"])
+                self.assertIsNotNone(methods[2]["metrics"]["F1"])
+            else:
+                self.assertEqual(res["reference_status"], "none")
+                self.assertIsNone(methods[2]["metrics"])
+
+            trip = triptych_comparison_image(
+                b_img,
+                a_img,
+                res["prediction"],
+                title=res["display_title"],
+                before_title=res["before_title"],
+                after_title=res["after_title"],
+                reference=res["reference"],
+                valid_mask=res["valid_mask"],
+                show_fp=res["full_coverage"],
+            )
+            self.assertEqual(trip.mode, "RGB")
+            self.assertGreater(trip.size[0], trip.size[1])
+
     @unittest.skipUnless(_local_checkpoint_ready(),
                          "Local TinyCD checkpoint, pinned model sources, or val scenes not found")
     def test_local_tinycd_matches_recorded_val56_and_val39_counts(self):

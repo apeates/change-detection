@@ -251,3 +251,95 @@ def probability_heatmap(after, probabilities, threshold=0.5, alpha=0.75):
               f"eşik {threshold_text}", font=label_font, fill=(56, 189, 248))
     draw.text((bar_x1 - 46, bar_y1 + 6), "1,00", font=label_font, fill=(203, 213, 225))
     return canvas
+
+
+def triptych_comparison_image(
+    before,
+    after,
+    prediction,
+    *,
+    title,
+    before_title="Önce (T1)",
+    after_title="Sonra (T2)",
+    prediction_title="TinyCD Tahmini (p > 0,5)",
+    reference=None,
+    valid_mask=None,
+    show_fp=True,
+    alpha=0.55,
+    max_panel_edge=720,
+):
+    """Render a single clean horizontal comparison PNG (Before | After | Prediction [+ Error]).
+
+    Works both with and without reference masks, preserves aspect ratio, never invents dates,
+    and preserves all scientific color semantics.
+    """
+    before_img = Image.fromarray(np.asarray(before, dtype=np.uint8), mode="RGB")
+    after_img = Image.fromarray(np.asarray(after, dtype=np.uint8), mode="RGB")
+    pred_img = prediction_overlay(after, prediction, alpha=alpha)
+    panels = [
+        (before_title, before_img),
+        (after_title, after_img),
+        (prediction_title, pred_img),
+    ]
+    legend_items = [("Değişim tahmini (TinyCD)", PREDICTION_COLOR)]
+    if reference is not None:
+        err_img = error_overlay(
+            after, prediction, reference, alpha=alpha, valid_mask=valid_mask, show_fp=show_fp
+        )
+        panels.append(("Hata Analizi", err_img))
+        has_excluded = valid_mask is not None and bool((~np.asarray(valid_mask, dtype=bool)).any())
+        legend_items.extend(error_legend_items(show_fp=show_fp, has_excluded=has_excluded))
+
+    orig_w, orig_h = before_img.size
+    longest = max(orig_w, orig_h)
+    if longest > max_panel_edge:
+        scale = max_panel_edge / float(longest)
+        panel_w = max(1, int(round(orig_w * scale)))
+        panel_h = max(1, int(round(orig_h * scale)))
+        panels = [
+            (lbl, img.resize((panel_w, panel_h), Image.Resampling.LANCZOS))
+            for lbl, img in panels
+        ]
+    else:
+        panel_w, panel_h = orig_w, orig_h
+
+    gap = 10 if panel_w >= 200 else 4
+    margin = 16 if panel_w >= 200 else 6
+    panel_hdr_h = 30 if panel_w >= 200 else 20
+    total_w = margin * 2 + len(panels) * panel_w + (len(panels) - 1) * gap
+
+    layout = _layout_comparison_footer(total_w, str(title), legend_items)
+    header_h = 46 if total_w >= 500 else 32
+    footer_h = max(62, layout["footer_height"] - (32 if total_w >= 500 else 14))
+    total_h = header_h + panel_hdr_h + panel_h + footer_h
+
+    canvas = Image.new("RGB", (total_w, total_h), (17, 19, 23))
+    draw = ImageDraw.Draw(canvas)
+
+    # Top title bar
+    top_text, top_font, _tw, th = _fit_text(
+        draw, str(title), max(24, total_w - 2 * margin), 22 if total_w >= 700 else 16, min_size=10
+    )
+    draw.text((margin, max(6, (header_h - th) // 2)), top_text, font=top_font, fill=(243, 245, 248))
+
+    # Panels + per-panel labels
+    img_y = header_h + panel_hdr_h
+    for idx, (panel_lbl, panel_img) in enumerate(panels):
+        px = margin + idx * (panel_w + gap)
+        lbl_text, lbl_font, _lw, lh = _fit_text(
+            draw, panel_lbl, max(16, panel_w - 4), 15 if panel_w >= 260 else 11, min_size=9
+        )
+        draw.text((px, header_h + max(2, (panel_hdr_h - lh) // 2)), lbl_text, font=lbl_font, fill=(163, 172, 185))
+        canvas.paste(panel_img, (px, img_y))
+
+    # Bottom legend bar
+    swatch = layout["swatch"]
+    swatch_gap = layout["swatch_gap"]
+    legend_top = img_y + panel_h + (14 if total_w >= 500 else 8)
+    for row_idx, row in enumerate(layout["rows"]):
+        ry = legend_top + row_idx * layout["row_height"]
+        for x, lbl_text, color, _tw, lth, _iw in row:
+            draw.rounded_rectangle((x, ry, x + swatch, ry + swatch), radius=3, fill=color)
+            text_y = ry + max(0, (swatch - lth) // 2) - 1
+            draw.text((x + swatch + swatch_gap, text_y), lbl_text, font=layout["legend_font"], fill=(226, 232, 240))
+    return canvas

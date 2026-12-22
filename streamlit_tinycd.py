@@ -3,7 +3,6 @@
 import os
 from pathlib import Path
 import random
-from time import perf_counter
 
 import streamlit as st
 
@@ -226,24 +225,15 @@ def ensure_siamese_prediction(result, before, after):
     if "siamese_status" in result:
         return
     checkpoint = Path(tinycd_demo.SIAMESE_CHECKPOINT)
-    try:
-        with st.spinner("Siamese U-Net tahmini hesaplanıyor…"):
-            model = demo_siamese_model(str(checkpoint))
-            started = perf_counter()
-            prediction = tinycd_demo.predict_siamese_scene(model, before, after)
-            result["siamese_elapsed"] = perf_counter() - started
-            result["siamese_prediction"] = prediction
-            result["siamese_status"] = "ready"
-    except FileNotFoundError:
-        result["siamese_prediction"] = None
-        result["siamese_status"] = "missing"
-        result["siamese_message"] = (
-            f"Siamese U-Net ağırlığı bulunamadı. Beklenen yerel dosya yolu: {checkpoint}"
+    with st.spinner("Siamese U-Net tahmini hesaplanıyor…"):
+        tinycd_demo.compute_method_comparison(
+            result,
+            before,
+            after,
+            siamese_loader=lambda p: demo_siamese_model(str(p)),
+            siamese_checkpoint=checkpoint,
+            min_region_pixels=MIN_REGION_PIXELS,
         )
-    except (OSError, ValueError, RuntimeError) as error:
-        result["siamese_prediction"] = None
-        result["siamese_status"] = "invalid"
-        result["siamese_message"] = f"Siamese U-Net ağırlığı doğrulanamadı: {error}"
 
 
 def fmt_pct_opt(value):
