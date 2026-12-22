@@ -28,7 +28,8 @@ from tinycd_demo import (
     predict_scene, predict_siamese_scene, tile_count_for_shape,
 )
 from tinycd_demo_images import (
-    comparison_image, error_overlay, mask_png, prediction_overlay,
+    _layout_comparison_footer, comparison_image, error_legend_caption,
+    error_legend_items, error_overlay, mask_png, prediction_overlay,
     probability_heatmap, reference_mask_overlay,
 )
 
@@ -519,16 +520,105 @@ class TinyCDDemoTests(unittest.TestCase):
         self.assertIsNone(perfect_zero_metrics["F1"])
         self.assertIsNone(perfect_zero_metrics["IoU"])
 
-        # Confirm load_multiclass_reference validates grayscale and allowed codes
+        # Confirm load_multiclass_reference validates grayscale, shape, SHA-256 and allowed codes
         with tempfile.TemporaryDirectory() as tmp:
             ok_path = Path(tmp) / "ok.png"
             Image.fromarray(labels, mode="L").save(ok_path)
-            np.testing.assert_array_equal(load_multiclass_reference(ok_path), labels)
+            import prepare_custom_scenes as pcs
+            ok_sha = pcs.sha256_file(ok_path)
+            np.testing.assert_array_equal(
+                load_multiclass_reference(ok_path, expected_shape=(4, 4), expected_sha256=ok_sha),
+                labels,
+            )
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                load_multiclass_reference(ok_path, expected_shape=(4, 4), expected_sha256="0" * 64)
+            with self.assertRaisesRegex(ValueError, "dimensions"):
+                load_multiclass_reference(ok_path, expected_shape=(8, 8))
 
             bad_path = Path(tmp) / "bad.png"
             Image.fromarray(np.array([[0, 3]], dtype=np.uint8), mode="L").save(bad_path)
             with self.assertRaisesRegex(ValueError, "unexpected reference mask codes"):
                 load_multiclass_reference(bad_path)
+
+        # All-255 mask must report all_excluded=True, fp=None, and all ratios None (never "no change")
+        all_255 = np.full((4, 4), 255, dtype=np.uint8)
+        all_255_counts = change_counts_with_ignore(pred, all_255, full_coverage=True)
+        self.assertTrue(all_255_counts["all_excluded"])
+        self.assertEqual(all_255_counts["valid_pixels"], 0)
+        self.assertIsNone(all_255_counts["fp"])
+        all_255_metrics = metrics_from_counts_with_ignore(all_255_counts)
+        for key in ("Precision", "Recall", "F1", "IoU", "lost_recall", "new_recall"):
+            self.assertIsNone(all_255_metrics[key], key)
+
+    def test_unknown_coverage_never_defaults_to_full_frame_and_comparison_footer_fits(self):
+        import stage25b_loss_eval as s25b
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            labels_root = tmp_path / "labels"
+            sid = "unknown_cov_scene"
+            sdir = labels_root / sid
+            sdir.mkdir(parents=True)
+            Image.fromarray(np.zeros((64, 64, 3), dtype=np.uint8)).save(sdir / "t1.png")
+            Image.fromarray(np.zeros((64, 64, 3), dtype=np.uint8)).save(sdir / "t2.png")
+            Image.fromarray(np.zeros((64, 64), dtype=np.uint8), mode="L").save(sdir / "label.png")
+
+            manifest = {
+                "scenes": [
+                    {
+                        "id": sid,
+                        "display_name_tr": "Kansas City, Missouri (North Blue Ridge)",
+                        "city": "Kansas City",
+                        "state": "Missouri",
+                        "scenario_bucket": "small_loss",
+                        "t1_date": "2016-06-22",
+                        "t2_date": "2020-06-07",
+                        "source": "USDA NAIP",
+                        "license": "Public Domain",
+                        "license_url": "https://example.invalid",
+                        "target_resolution_m": 0.6,
+                        "ground_extent_m": [38.4, 38.4],
+                        "width": 64,
+                        "height": 64,
+                        "crs": "EPSG:26915",
+                        "reviewed": False,
+                        "demo_catalog": {
+                            "included": True,
+                            # Intentionally omit reference_coverage -> must become "unknown", never "full_frame"
+                        },
+                    }
+                ]
+            }
+            mpath = tmp_path / "s25b.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            empty_custom = tmp_path / "custom.json"
+            empty_custom.write_text('{"scenes": []}', encoding="utf-8")
+
+            scenes = s25b.load_external_demo_scenes(
+                custom_manifest_path=empty_custom,
+                custom_root=tmp_path / "custom_out",
+                stage25b_manifest_path=mpath,
+                labels_root=labels_root,
+            )
+            self.assertEqual(len(scenes), 1)
+            self.assertEqual(scenes[0]["reference_coverage"], "unknown")
+            self.assertFalse(scenes[0]["reference_reviewed"])
+            self.assertTrue(scenes[0]["reference_file_exists"])
+
+        # Verify legend hiding and measured-width non-clipping footer layout
+        self.assertNotIn("Fazladan işaretlenen", [lbl for lbl, _ in error_legend_items(show_fp=False, has_excluded=False)])
+        self.assertNotIn("Turuncu", error_legend_caption(show_fp=False, has_excluded=False))
+        self.assertNotIn("255", error_legend_caption(show_fp=True, has_excluded=False))
+        self.assertIn("255", error_legend_caption(show_fp=False, has_excluded=True))
+        for width in (80, 300, 720, 1024):
+            items = error_legend_items(show_fp=True, has_excluded=True)
+            lay = _layout_comparison_footer(
+                width, "Kansas City, Missouri (North Blue Ridge) · Bina değişimi", items
+            )
+            self.assertLessEqual(lay["margin"] + lay["title_width"], width - lay["margin"] + 1)
+            for row in lay["rows"]:
+                for x, _lbl, _col, _tw, _th, iw in row:
+                    self.assertLessEqual(x + iw, width - lay["margin"] + 1)
 
     def test_count_regions_empty_diagonal_and_16px_boundary(self):
         empty = np.zeros((32, 32), dtype=bool)
@@ -1047,6 +1137,117 @@ class TinyCDDemoTests(unittest.TestCase):
                 _button_by_label(at, "Değişimi göster").click().run()
                 self.assertEqual(len(at.exception), 0, at.exception)
                 self.assertNotIn("scene_result", at.session_state)
+
+    @unittest.skipUnless(_streamlit_available(), "Streamlit demo dependencies not found")
+    def test_streamlit_apptest_corrupt_all255_and_unknown_reference_states(self):
+        from streamlit.testing.v1 import AppTest
+        import prepare_custom_scenes as pcs
+        import stage25b_loss_eval as s25b
+
+        with tempfile.TemporaryDirectory() as folder:
+            tmp = Path(folder)
+            labels_root = tmp / "labels"
+            empty_custom = tmp / "custom.json"
+            empty_custom.write_text('{"scenes": []}', encoding="utf-8")
+
+            rgb_a = np.full((64, 64, 3), 20, dtype=np.uint8)
+            rgb_a[0:20, 0:20, 0] = 220
+            rgb_b = np.full((64, 64, 3), 40, dtype=np.uint8)
+
+            def _mk_scene(sid, label_arr, *, coverage=None, tamper_sha=False):
+                sdir = labels_root / sid
+                sdir.mkdir(parents=True)
+                Image.fromarray(rgb_a, mode="RGB").save(sdir / "t1.png")
+                Image.fromarray(rgb_b, mode="RGB").save(sdir / "t2.png")
+                Image.fromarray(label_arr, mode="L").save(sdir / "label.png")
+                sha = "0" * 64 if tamper_sha else pcs.sha256_file(sdir / "label.png")
+                (sdir / "metadata.json").write_text(
+                    json.dumps({"id": sid, "reviewed": False, "files": {"label": {"sha256": sha}}}),
+                    encoding="utf-8",
+                )
+                demo_cfg = {"included": True, "role": "visual_demo_with_manual_reference_not_blind_benchmark",
+                            "category_tr": "Küçük ölçekli bina kaybı", "blind_benchmark_eligible": False}
+                if coverage is not None:
+                    demo_cfg["reference_coverage"] = coverage
+                return {
+                    "id": sid,
+                    "display_name_tr": f"Test {sid}",
+                    "city": "Test",
+                    "state": "OH",
+                    "scenario_bucket": "small_loss",
+                    "t1_date": "2019-07-01",
+                    "t2_date": "2023-07-01",
+                    "source": "USDA NAIP",
+                    "license": "Public Domain",
+                    "license_url": "https://example.invalid",
+                    "target_resolution_m": 0.6,
+                    "ground_extent_m": [38.4, 38.4],
+                    "width": 64,
+                    "height": 64,
+                    "crs": "EPSG:26916",
+                    "reviewed": False,
+                    "demo_catalog": demo_cfg,
+                }
+
+            lbl_ok = np.zeros((64, 64), dtype=np.uint8)
+            lbl_ok[0:20, 0:20] = 1
+            lbl_255 = np.full((64, 64), 255, dtype=np.uint8)
+
+            manifest = {
+                "scenes": [
+                    _mk_scene("corrupt_ref", lbl_ok, coverage="full_frame", tamper_sha=True),
+                    _mk_scene("all255_ref", lbl_255, coverage="full_frame", tamper_sha=False),
+                    _mk_scene("unknown_cov", lbl_ok, coverage=None, tamper_sha=False),
+                ]
+            }
+            mpath = tmp / "s25b.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+
+            fake_model = _TileSignalModel()
+            with (
+                mock.patch.dict(os.environ, {"STAGE25B_LABELS_ROOT": str(labels_root)}),
+                mock.patch.object(pcs, "DEFAULT_MANIFEST_PATH", empty_custom),
+                mock.patch.object(s25b, "DEFAULT_EVAL_MANIFEST", mpath),
+                mock.patch.object(tinycd_demo, "load_model", return_value=(fake_model, {"epoch": 40, "sha256": CHECKPOINT_SHA256, "path": "mock"})),
+            ):
+                orig_loader = s25b.load_external_demo_scenes
+
+                def _fake_load(**_kw):
+                    return orig_loader(
+                        custom_manifest_path=empty_custom,
+                        custom_root=tmp / "c",
+                        stage25b_manifest_path=mpath,
+                        labels_root=labels_root,
+                    )
+
+                with mock.patch.object(s25b, "load_external_demo_scenes", side_effect=_fake_load):
+                    at = AppTest.from_file(APP_PATH, default_timeout=30).run()
+                    at.segmented_control(key="split").set_value("custom").run()
+
+                    # 1) Corrupt reference: prediction still runs, warning shown, no Sahne F1
+                    at.selectbox(key="scene_custom").set_value("corrupt_ref").run()
+                    _button_by_label(at, "Değişimi göster").click().run()
+                    self.assertEqual(len(at.exception), 0, at.exception)
+                    self.assertTrue(any("doğrulanamadı" in w.value for w in at.warning), [w.value for w in at.warning])
+                    self.assertNotIn("Sahne F1 (manuel ref.)", {m.label for m in at.metric})
+                    self.assertEqual(at.session_state["scene_result"]["prediction"].shape, (64, 64))
+
+                    # 2) All-255 reference: NEVER shown as "Değişim yok"
+                    at.selectbox(key="scene_custom").set_value("all255_ref").run()
+                    _button_by_label(at, "Değişimi göster").click().run()
+                    self.assertEqual(len(at.exception), 0, at.exception)
+                    metrics_map = {m.label: m.value for m in at.metric}
+                    self.assertEqual(metrics_map.get("Referans Durumu"), "Değerlendirilemez")
+                    self.assertNotIn("Değişim yok", metrics_map.values())
+
+                    # 3) Unknown coverage: FP/F1 disabled, orange FP hidden from legend caption
+                    at.selectbox(key="scene_custom").set_value("unknown_cov").run()
+                    _button_by_label(at, "Değişimi göster").click().run()
+                    self.assertEqual(len(at.exception), 0, at.exception)
+                    metrics_map = {m.label: m.value for m in at.metric}
+                    self.assertIn("Etiketli Değişim Recall", metrics_map)
+                    self.assertNotIn("Sahne F1 (manuel ref.)", metrics_map)
+                    self.assertFalse(any("Turuncu" in c.value for c in at.caption), [c.value for c in at.caption])
 
 
 if __name__ == "__main__":
