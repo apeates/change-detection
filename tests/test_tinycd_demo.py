@@ -604,6 +604,178 @@ class TinyCDDemoTests(unittest.TestCase):
             self.assertEqual(scenes[0]["reference_coverage"], "unknown")
             self.assertFalse(scenes[0]["reference_reviewed"])
             self.assertTrue(scenes[0]["reference_file_exists"])
+            self.assertEqual(scenes[0]["reference_status"], "reference_package_missing")
+            self.assertFalse(scenes[0]["has_reference"])
+
+    def test_trusted_annotation_package_verification_matrix(self):
+        import hashlib
+        import stage25b_loss_eval as s25b
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            labels_root = tmp_path / "labels"
+            pkg_root = tmp_path / "pkg"
+            empty_custom = tmp_path / "custom.json"
+            empty_custom.write_text('{"scenes": []}', encoding="utf-8")
+
+            rgb_a = np.full((64, 64, 3), 25, dtype=np.uint8)
+            rgb_a[4:24, 4:24, 0] = 220
+            rgb_b = np.full((64, 64, 3), 45, dtype=np.uint8)
+            good_lbl = np.zeros((64, 64), dtype=np.uint8)
+            good_lbl[4:24, 4:24] = 1
+            fake_black = np.zeros((64, 64), dtype=np.uint8)
+            bad_code = np.zeros((64, 64), dtype=np.uint8)
+            bad_code[0, 0] = 7
+
+            def _write_scene(
+                sid,
+                mask_arr,
+                *,
+                local_meta_text=None,
+                write_pkg=True,
+                pkg_scene_id=None,
+                pkg_sha_override=None,
+                pkg_stac_t1="stac_t1_ok",
+                mask_shape_override=None,
+            ):
+                sdir = labels_root / sid
+                sdir.mkdir(parents=True)
+                Image.fromarray(rgb_a, mode="RGB").save(sdir / "t1.png")
+                Image.fromarray(rgb_b, mode="RGB").save(sdir / "t2.png")
+                arr = mask_shape_override if mask_shape_override is not None else mask_arr
+                Image.fromarray(arr, mode="L").save(sdir / "label.png")
+                real_sha = hashlib.sha256((sdir / "label.png").read_bytes()).hexdigest()
+                if local_meta_text is not None:
+                    (sdir / "metadata.json").write_text(local_meta_text, encoding="utf-8")
+                if write_pkg:
+                    pdir = pkg_root / sid
+                    pdir.mkdir(parents=True)
+                    ann = {
+                        "scene_id": pkg_scene_id or sid,
+                        "width": 64,
+                        "height": 64,
+                        "t1_stac_item_id": pkg_stac_t1,
+                        "t2_stac_item_id": "stac_t2_ok",
+                        "reviewed": False,
+                        "demo_usage": {"reference_coverage": "full_frame"},
+                        "files": {"label": {"sha256": pkg_sha_override or real_sha}},
+                    }
+                    (pdir / "annotation.json").write_text(json.dumps(ann), encoding="utf-8")
+                return {
+                    "id": sid,
+                    "display_name_tr": f"Scene {sid}",
+                    "city": "Test",
+                    "state": "OH",
+                    "scenario_bucket": "small_loss",
+                    "t1_date": "2019-07-01",
+                    "t2_date": "2023-07-01",
+                    "t1_stac_item_id": "stac_t1_ok",
+                    "t2_stac_item_id": "stac_t2_ok",
+                    "source": "USDA NAIP",
+                    "license": "Public Domain",
+                    "license_url": "https://example.invalid",
+                    "target_resolution_m": 0.6,
+                    "ground_extent_m": [38.4, 38.4],
+                    "width": 64,
+                    "height": 64,
+                    "crs": "EPSG:26916",
+                    "reviewed": False,
+                    "demo_catalog": {
+                        "included": True,
+                        "category_tr": "Küçük ölçekli bina kaybı",
+                        "reference_coverage": "full_frame",
+                    },
+                }
+
+            # Precompute good_lbl sha for trusted package entries
+            ref_tmp = tmp_path / "good_ref.png"
+            Image.fromarray(good_lbl, mode="L").save(ref_tmp)
+            good_sha = hashlib.sha256(ref_tmp.read_bytes()).hexdigest()
+            fake_tmp = tmp_path / "fake_ref.png"
+            Image.fromarray(fake_black, mode="L").save(fake_tmp)
+            fake_sha = hashlib.sha256(fake_tmp.read_bytes()).hexdigest()
+
+            entries = [
+                _write_scene("ok_pair", good_lbl, local_meta_text=json.dumps({"reviewed": False, "files": {"label": {"sha256": good_sha}}})),
+                _write_scene("corrupt_meta_valid_mask", good_lbl, local_meta_text="{corrupt", pkg_sha_override=good_sha),
+                _write_scene("corrupt_meta_fake_black", fake_black, local_meta_text="{corrupt", pkg_sha_override=good_sha),
+                _write_scene("missing_meta_fake_black", fake_black, local_meta_text=None, pkg_sha_override=good_sha),
+                _write_scene("tampered_mask_and_local_meta", fake_black, local_meta_text=json.dumps({"reviewed": False, "files": {"label": {"sha256": fake_sha}}}), pkg_sha_override=good_sha),
+                _write_scene("wrong_shape_mask", good_lbl, mask_shape_override=np.zeros((32, 32), dtype=np.uint8)),
+                _write_scene("bad_code_mask", bad_code),
+                _write_scene("missing_pkg", good_lbl, write_pkg=False),
+                _write_scene("wrong_pkg_scene_id", good_lbl, pkg_scene_id="other_scene"),
+            ]
+            mpath = tmp_path / "manifest.json"
+            mpath.write_text(json.dumps({"scenes": entries}), encoding="utf-8")
+
+            scenes = {
+                s["id"]: s
+                for s in s25b.load_external_demo_scenes(
+                    custom_manifest_path=empty_custom,
+                    custom_root=tmp_path / "c",
+                    stage25b_manifest_path=mpath,
+                    labels_root=labels_root,
+                    annotation_package_root=pkg_root,
+                )
+            }
+            model = _TileSignalModel()
+
+            def _run(sid):
+                sc = scenes[sid]
+                return tinycd_demo.build_scene_result(
+                    model, "custom", sid, rgb_a, rgb_b,
+                    has_reference=sc["reference_expected"],
+                    reference_path=sc["reference_path"],
+                    reference_expected_sha256=sc["reference_expected_sha256"],
+                    multiclass_reference=True,
+                    reference_coverage=sc["reference_coverage"],
+                    reference_reviewed=sc["reference_reviewed"],
+                    reference_status=sc["reference_status"],
+                    reference_warning_tr=sc["reference_warning_tr"],
+                )
+
+            # 1) Valid pair -> verified, prediction & reference available
+            r_ok = _run("ok_pair")
+            self.assertEqual(r_ok["reference_status"], "verified")
+            self.assertIsNotNone(r_ok["reference"])
+            self.assertFalse(r_ok["reference_reviewed"])
+
+            # 2) Corrupt local metadata + valid mask matching trusted package -> verified with warning, reviewed stays False
+            r_cm_ok = _run("corrupt_meta_valid_mask")
+            self.assertEqual(r_cm_ok["reference_status"], "verified")
+            self.assertIsNotNone(r_cm_ok["reference"])
+            self.assertFalse(r_cm_ok["reference_reviewed"])
+            self.assertIsNotNone(r_cm_ok["reference_warning_tr"])
+
+            # 3-9) Invalid / tampered / mismatched / missing-package cases -> prediction still runs,
+            # reference disabled, explicit status code, ZERO local paths leaked in error!
+            expected_failures = {
+                "corrupt_meta_fake_black": "reference_hash_mismatch",
+                "missing_meta_fake_black": "reference_hash_mismatch",
+                "tampered_mask_and_local_meta": "reference_metadata_conflict",
+                "wrong_shape_mask": "reference_invalid_mask",
+                "bad_code_mask": "reference_invalid_mask",
+                "missing_pkg": "reference_package_missing",
+                "wrong_pkg_scene_id": "reference_package_mismatch",
+            }
+            for sid, exp_status in expected_failures.items():
+                res = _run(sid)
+                self.assertEqual(res["prediction"].shape, (64, 64), sid)
+                self.assertIsNone(res["reference"], sid)
+                self.assertIsNone(res["label_mask"], sid)
+                self.assertEqual(res["reference_status"], exp_status, sid)
+                self.assertIn(exp_status, res["reference_error"], sid)
+                self.assertNotIn(str(tmp_path), res["reference_error"], sid)
+
+            # Confirm all 7 naturally label-free scenes keep reference_status == "none"
+            real_catalog = s25b.load_external_demo_scenes()
+            natural_no_ref = [s for s in real_catalog if s["catalog_source"] == "custom_scenes"]
+            self.assertEqual(len(natural_no_ref), 7)
+            for sc in natural_no_ref:
+                self.assertEqual(sc["reference_status"], "none")
+                self.assertFalse(sc["reference_expected"])
+                self.assertFalse(sc["has_reference"])
 
         # Verify legend hiding and measured-width non-clipping footer layout
         self.assertNotIn("Fazladan işaretlenen", [lbl for lbl, _ in error_legend_items(show_fp=False, has_excluded=False)])
@@ -1209,6 +1381,7 @@ class TinyCDDemoTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             tmp = Path(folder)
             labels_root = tmp / "labels"
+            pkg_root = tmp / "pkg"
             empty_custom = tmp / "custom.json"
             empty_custom.write_text('{"scenes": []}', encoding="utf-8")
 
@@ -1227,6 +1400,18 @@ class TinyCDDemoTests(unittest.TestCase):
                     json.dumps({"id": sid, "reviewed": False, "files": {"label": {"sha256": sha}}}),
                     encoding="utf-8",
                 )
+                pdir = pkg_root / sid
+                pdir.mkdir(parents=True)
+                ann = {
+                    "scene_id": sid,
+                    "width": 64,
+                    "height": 64,
+                    "reviewed": False,
+                    "files": {"label": {"sha256": sha}},
+                }
+                if coverage is not None:
+                    ann["demo_usage"] = {"reference_coverage": coverage}
+                (pdir / "annotation.json").write_text(json.dumps(ann), encoding="utf-8")
                 demo_cfg = {"included": True, "role": "visual_demo_with_manual_reference_not_blind_benchmark",
                             "category_tr": "Küçük ölçekli bina kaybı", "blind_benchmark_eligible": False}
                 if coverage is not None:
@@ -1288,6 +1473,7 @@ class TinyCDDemoTests(unittest.TestCase):
                             custom_root=tmp / "c",
                             stage25b_manifest_path=mpath,
                             labels_root=labels_root,
+                            annotation_package_root=pkg_root,
                         )
 
                     with mock.patch.object(s25b, "load_external_demo_scenes", side_effect=_fake_load):

@@ -191,6 +191,8 @@ def make_scene_result(
     multiclass_reference=False,
     reference_coverage="full_frame",
     reference_reviewed=True,
+    reference_status=None,
+    reference_warning_tr=None,
     reference_scope_note_tr="",
     display_title=None,
     before_title="Önce (T1)",
@@ -208,6 +210,8 @@ def make_scene_result(
         multiclass_reference=multiclass_reference,
         reference_coverage=reference_coverage,
         reference_reviewed=reference_reviewed,
+        reference_status=reference_status,
+        reference_warning_tr=reference_warning_tr,
         reference_scope_note_tr=reference_scope_note_tr,
         display_title=display_title,
         before_title=before_title,
@@ -516,6 +520,8 @@ def show_result(result, before, after):
     if reference is None and result.get("reference_error"):
         st.warning(result["reference_error"])
     elif is_manual_external_ref:
+        if result.get("reference_warning_tr"):
+            st.warning(result["reference_warning_tr"])
         if not result.get("reference_reviewed", False):
             st.info(
                 "Proje içi manuel referans uyarısı (reviewed=false): Bu etiketler ajan + bağımsız QA ile "
@@ -723,6 +729,8 @@ def main():
     multiclass_reference = False
     reference_coverage = "full_frame"
     reference_reviewed = True
+    reference_status = None
+    reference_warning_tr = None
     reference_scope_note_tr = ""
     display_title = None
     if split == "custom":
@@ -776,6 +784,8 @@ def main():
         multiclass_reference = has_reference
         reference_coverage = str(scene_meta.get("reference_coverage", "unknown"))
         reference_reviewed = bool(scene_meta.get("reference_reviewed", False))
+        reference_status = scene_meta.get("reference_status")
+        reference_warning_tr = scene_meta.get("reference_warning_tr")
         reference_scope_note_tr = scene_meta.get("reference_scope_note_tr", "")
     else:
         if sample in SENSITIVITY_OVERLAPS:
@@ -813,6 +823,8 @@ def main():
                     multiclass_reference=multiclass_reference,
                     reference_coverage=reference_coverage,
                     reference_reviewed=reference_reviewed,
+                    reference_status=reference_status,
+                    reference_warning_tr=reference_warning_tr,
                     reference_scope_note_tr=reference_scope_note_tr,
                     display_title=display_title,
                     before_title=before_title,

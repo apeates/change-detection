@@ -293,24 +293,39 @@ def load_demo_image(path, mode="RGB"):
         return np.asarray(image.convert(mode))
 
 
-def load_multiclass_reference(path, expected_shape=None, expected_sha256=None):
+def load_multiclass_reference(
+    path,
+    expected_shape=None,
+    expected_sha256=None,
+    *,
+    require_sha256=False,
+):
     """Load and verify a single-channel 8-bit manual reference mask with codes {0, 1, 2, 255}."""
     ref_path = Path(path)
-    if expected_sha256 is not None:
+    normalized_sha = None if expected_sha256 is None else str(expected_sha256).strip().lower()
+    if require_sha256 and not normalized_sha:
+        raise ValueError("reference_hash_missing: Güvenilir referans SHA-256 özeti eksik.")
+    if normalized_sha is not None:
+        if len(normalized_sha) != 64 or any(ch not in "0123456789abcdef" for ch in normalized_sha):
+            raise ValueError("reference_hash_missing: Beklenen referans SHA-256 biçimi geçersiz.")
         with ref_path.open("rb") as stream:
-            verify_sha256(stream, ref_path, str(expected_sha256).lower())
+            actual = hashlib.file_digest(stream, "sha256").hexdigest()
+        if actual != normalized_sha:
+            raise ValueError("reference_hash_mismatch: Referans maskesinin SHA-256 özeti eşleşmiyor.")
     with Image.open(ref_path) as image:
         if image.mode != "L":
-            raise ValueError(f"{ref_path}: expected 8-bit grayscale ('L') mask, got {image.mode!r}.")
+            raise ValueError(
+                f"reference_invalid_mask: expected 8-bit grayscale ('L') mask, got {image.mode!r}."
+            )
         mask = np.asarray(image, dtype=np.uint8)
     if expected_shape is not None and mask.shape != tuple(expected_shape):
         raise ValueError(
-            f"{ref_path}: reference mask dimensions {mask.shape} do not match image {tuple(expected_shape)}."
+            f"reference_invalid_mask: reference mask dimensions {mask.shape} do not match image {tuple(expected_shape)}."
         )
     valid_codes = (0, 1, 2, 255)
     if not np.isin(mask, valid_codes).all():
         unexpected = sorted(int(v) for v in np.unique(mask) if int(v) not in valid_codes)
-        raise ValueError(f"{ref_path}: unexpected reference mask codes {unexpected}.")
+        raise ValueError(f"reference_invalid_mask: unexpected reference mask codes {unexpected}.")
     return mask
 
 
@@ -409,8 +424,10 @@ def build_scene_result(
     reference_path=None,
     reference_expected_sha256=None,
     multiclass_reference=False,
-    reference_coverage="full_frame",
-    reference_reviewed=True,
+    reference_coverage=None,
+    reference_reviewed=None,
+    reference_status=None,
+    reference_warning_tr=None,
     reference_scope_note_tr="",
     display_title=None,
     before_title="Önce (T1)",
@@ -428,7 +445,15 @@ def build_scene_result(
     elapsed = perf_counter() - started
     prediction = probabilities > THRESHOLD
     scene = Path(sample).stem
-    full_coverage = (not multiclass_reference) or (reference_coverage == "full_frame")
+    if reference_coverage is None:
+        resolved_coverage = "unknown" if multiclass_reference else ("full_frame" if has_reference else "none")
+    else:
+        resolved_coverage = str(reference_coverage)
+    if reference_reviewed is None:
+        resolved_reviewed = (not multiclass_reference) and bool(has_reference)
+    else:
+        resolved_reviewed = bool(reference_reviewed)
+    full_coverage = (not multiclass_reference) or (resolved_coverage == "full_frame")
     result = {
         "key": f"{split}/{sample}",
         "split": split,
@@ -445,13 +470,32 @@ def build_scene_result(
         "baseline_prediction": predict_change(before, after, baseline_threshold),
         "label_mask": None,
         "valid_mask": None,
-        "reference_coverage": reference_coverage if has_reference else "none",
+        "reference": None,
+        "reference_coverage": resolved_coverage if has_reference else "none",
         "full_coverage": bool(full_coverage),
-        "reference_reviewed": bool(reference_reviewed),
+        "reference_reviewed": resolved_reviewed,
         "is_manual_external_ref": bool(multiclass_reference),
+        "reference_status": "none",
+        "reference_warning_tr": reference_warning_tr,
         "reference_scope_note_tr": reference_scope_note_tr,
     }
     if has_reference:
+        preblocked_statuses = {
+            "reference_package_missing",
+            "reference_package_invalid",
+            "reference_package_mismatch",
+            "reference_hash_missing",
+            "reference_metadata_conflict",
+            "reference_file_missing",
+        }
+        if reference_status in preblocked_statuses:
+            result["reference_status"] = str(reference_status)
+            result["reference_error"] = (
+                f"Referans maskesi doğrulanamadı ({reference_status}): "
+                f"{reference_warning_tr or 'Güvenilir referans kaydı eksik veya çelişkili.'} "
+                "Karşılaştırma ve metrikler durduruldu; yalnızca tahmin gösteriliyor."
+            )
+            return result
         root = Path(data_root) if data_root is not None else DEFAULT_DATA_ROOT
         resolved_ref = Path(reference_path) if reference_path is not None else (root / split / "label" / sample)
         try:
@@ -460,28 +504,52 @@ def build_scene_result(
                     resolved_ref,
                     expected_shape=before.shape[:2],
                     expected_sha256=reference_expected_sha256,
+                    require_sha256=True,
                 )
                 result["label_mask"] = label_mask
                 result["reference"] = (label_mask == 1) | (label_mask == 2)
                 result["valid_mask"] = label_mask != 255
+                result["reference_status"] = (
+                    "verified_all_excluded" if not result["valid_mask"].any() else "verified"
+                )
             else:
                 ref = load_demo_image(resolved_ref, "L") >= 128
                 if ref.shape != before.shape[:2]:
                     raise ValueError(
-                        f"Referans boyutu {ref.shape} görüntü boyutu {before.shape[:2]} ile uyuşmuyor."
+                        f"reference_invalid_mask: Referans boyutu {ref.shape} görüntü boyutu {before.shape[:2]} ile uyuşmuyor."
                     )
                 result["reference"] = ref
                 result["valid_mask"] = None
-        except (OSError, ValueError) as error:
+                result["reference_status"] = "verified"
+        except FileNotFoundError:
             result["reference"] = None
             result["label_mask"] = None
             result["valid_mask"] = None
+            result["reference_status"] = "reference_file_missing"
             result["reference_error"] = (
-                f"Referans maskesi doğrulanamadı ({resolved_ref}): {error} "
+                "Referans maskesi doğrulanamadı (reference_file_missing): Dosya bulunamadı. "
                 "Karşılaştırma ve metrikler durduruldu; yalnızca tahmin gösteriliyor."
             )
-    else:
-        result["reference"] = None
+        except (OSError, ValueError) as error:
+            msg = str(error)
+            status_code = "reference_invalid_mask"
+            for code in (
+                "reference_hash_missing",
+                "reference_hash_mismatch",
+                "reference_invalid_mask",
+            ):
+                if msg.startswith(f"{code}:"):
+                    status_code = code
+                    msg = msg.split(":", 1)[1].strip()
+                    break
+            result["reference"] = None
+            result["label_mask"] = None
+            result["valid_mask"] = None
+            result["reference_status"] = status_code
+            result["reference_error"] = (
+                f"Referans maskesi doğrulanamadı ({status_code}): {msg} "
+                "Karşılaştırma ve metrikler durduruldu; yalnızca tahmin gösteriliyor."
+            )
     return result
 
 

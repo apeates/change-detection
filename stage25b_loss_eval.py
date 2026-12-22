@@ -24,6 +24,7 @@ DEFAULT_CUSTOM_MANIFEST = REPO_ROOT / "custom_scenes.json"
 DEFAULT_CUSTOM_SCENES_ROOT = REPO_ROOT / "artifacts" / "custom_scenes"
 DEFAULT_EVAL_MANIFEST = REPO_ROOT / "stage25b_loss_eval.json"
 DEFAULT_LABELS_ROOT = REPO_ROOT / "runs" / "stage25" / "labels"
+DEFAULT_ANNOTATION_PACKAGE_ROOT = REPO_ROOT / "data" / "annotations" / "naip"
 
 STAGE25_PRIMARY_CHECKPOINT = REPO_ROOT / "artifacts" / "tinycd" / "epoch_40-485be246.pt"
 STAGE25_PRIMARY_SHA256 = "d449e610c97c9d222f63e5b4b7f7169f2b35d61eec46b6360d13415080622a5b"
@@ -314,16 +315,60 @@ def validate_loss_eval_manifest(
     return errors
 
 
+def load_trusted_annotation_record(
+    scene: dict,
+    annotation_package_root: Path = DEFAULT_ANNOTATION_PACKAGE_ROOT,
+) -> tuple[dict | None, str, str | None]:
+    """Read and validate tracked annotation.json without rasterizing polygons."""
+    sid = str(scene.get("id", "")).strip()
+    ann_path = Path(annotation_package_root) / sid / "annotation.json"
+    if not ann_path.is_file():
+        return None, "reference_package_missing", "İzlenen referans paketi bulunamadı; referans doğrulaması kapalı."
+    try:
+        ann = json.loads(ann_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, "reference_package_invalid", "İzlenen referans paketi okunamadı; referans doğrulaması kapalı."
+    if not isinstance(ann, dict):
+        return None, "reference_package_invalid", "İzlenen referans paketi geçersiz biçimde; referans doğrulaması kapalı."
+    if ann.get("scene_id") != sid:
+        return None, "reference_package_mismatch", "Referans paketindeki sahne kimliği eşleşmiyor; referans doğrulaması kapalı."
+    try:
+        pkg_w = int(ann.get("width", -1))
+        pkg_h = int(ann.get("height", -1))
+        exp_w = int(scene["width"])
+        exp_h = int(scene["height"])
+    except (KeyError, TypeError, ValueError):
+        return None, "reference_package_mismatch", "Referans paketindeki görüntü boyutu geçersiz; referans doğrulaması kapalı."
+    if pkg_w != exp_w or pkg_h != exp_h:
+        return None, "reference_package_mismatch", "Referans paketindeki boyut manifest ile uyuşmuyor; referans doğrulaması kapalı."
+    for stac_key in ("t1_stac_item_id", "t2_stac_item_id"):
+        scene_val = str(scene.get(stac_key) or "").strip()
+        pkg_val = str(ann.get(stac_key) or "").strip()
+        if scene_val and pkg_val and scene_val != pkg_val:
+            return None, "reference_package_mismatch", "Referans paketindeki kaynak görüntü kimliği uyuşmuyor; referans doğrulaması kapalı."
+    if "reviewed" in ann and ann["reviewed"] is not None and not isinstance(ann["reviewed"], bool):
+        return None, "reference_package_invalid", "Referans paketindeki inceleme alanı geçersiz; referans doğrulaması kapalı."
+    files_meta = ann.get("files") if isinstance(ann.get("files"), dict) else {}
+    label_meta = files_meta.get("label") if isinstance(files_meta.get("label"), dict) else {}
+    label_sha = str(label_meta.get("sha256") or "").strip().lower()
+    if not SHA256_RE.match(label_sha):
+        return None, "reference_hash_missing", "Referans paketinde geçerli SHA-256 özeti yok; referans doğrulaması kapalı."
+    return ann, "verified_package", None
+
+
 def load_external_demo_scenes(
     custom_manifest_path: Path = DEFAULT_CUSTOM_MANIFEST,
     custom_root: Path = DEFAULT_CUSTOM_SCENES_ROOT,
     stage25b_manifest_path: Path = DEFAULT_EVAL_MANIFEST,
     labels_root: Path = DEFAULT_LABELS_ROOT,
+    annotation_package_root: Path = DEFAULT_ANNOTATION_PACKAGE_ROOT,
 ) -> tuple[dict, ...]:
     """Return the unified 16-scene external demo catalog without duplicating image files.
 
     Combines the 7 label-free NAIP scenes from ``custom_scenes.json`` (under ``custom_root``)
     and the 9 manually labeled NAIP scenes from ``stage25b_loss_eval.json`` (under ``labels_root``).
+    Expected reference hashes are bound strictly to tracked ``annotation.json`` under
+    ``annotation_package_root`` rather than mutable local metadata.
     """
     unified: list[dict] = []
     seen_ids: set[str] = set()
@@ -370,6 +415,8 @@ def load_external_demo_scenes(
                     "reference_file_exists": False,
                     "reference_path": None,
                     "reference_expected_sha256": None,
+                    "reference_status": "none",
+                    "reference_warning_tr": None,
                     "reference_coverage": "none",
                     "reference_source": "none",
                     "reference_reviewed": False,
@@ -392,26 +439,81 @@ def load_external_demo_scenes(
             ref_path = scene_dir / "label.png"
             ref_exists = ref_path.is_file()
 
-            # Read local scene metadata if available to obtain recorded label SHA-256 and review state
-            local_meta = {}
+            trusted_ann, pkg_status, pkg_warning = load_trusted_annotation_record(
+                scene, annotation_package_root=annotation_package_root
+            )
+            trusted_sha = (
+                str(trusted_ann["files"]["label"]["sha256"]).lower()
+                if trusted_ann is not None
+                else None
+            )
+
+            # Inspect local metadata only for conflict detection and honest review warnings;
+            # NEVER trust mutable local metadata to supply the expected mask SHA-256.
+            local_meta = None
+            local_meta_corrupt = False
             local_meta_path = scene_dir / "metadata.json"
             if local_meta_path.is_file():
                 try:
-                    local_meta = json.loads(local_meta_path.read_text(encoding="utf-8"))
+                    parsed_local = json.loads(local_meta_path.read_text(encoding="utf-8"))
+                    if isinstance(parsed_local, dict):
+                        local_meta = parsed_local
+                    else:
+                        local_meta_corrupt = True
                 except (OSError, ValueError):
-                    local_meta = {}
+                    local_meta_corrupt = True
 
             raw_cov = demo_cfg.get("reference_coverage")
+            if raw_cov not in ALLOWED_REFERENCE_COVERAGES and trusted_ann is not None:
+                pkg_cov = (trusted_ann.get("demo_usage") or {}).get("reference_coverage")
+                if pkg_cov in ALLOWED_REFERENCE_COVERAGES:
+                    raw_cov = pkg_cov
             coverage = raw_cov if raw_cov in ALLOWED_REFERENCE_COVERAGES else "unknown"
-            ref_sha = (
-                (scene.get("files") or {}).get("label", {}).get("sha256")
-                or (local_meta.get("files") or {}).get("label", {}).get("sha256")
-            )
-            reviewed = bool(local_meta.get("reviewed", scene.get("reviewed", False)))
+
+            pkg_reviewed = bool(trusted_ann.get("reviewed", False)) if trusted_ann is not None else False
+            reviewed = pkg_reviewed
+            warnings_tr: list[str] = []
+            if local_meta_corrupt:
+                warnings_tr.append("Yerel metadata okunamadı; güvenilir izlenen paket kaydı esas alındı.")
+
+            ref_status = "ready"
+            if trusted_ann is None:
+                ref_status = pkg_status
+                if pkg_warning:
+                    warnings_tr.append(pkg_warning)
+            else:
+                local_files = (local_meta.get("files") if isinstance(local_meta, dict) else None) or {}
+                local_label_entry = local_files.get("label") if isinstance(local_files, dict) else None
+                local_sha = (
+                    str(local_label_entry.get("sha256") or "").strip().lower()
+                    if isinstance(local_label_entry, dict)
+                    else ""
+                )
+                if local_sha and local_sha != trusted_sha:
+                    ref_status = "reference_metadata_conflict"
+                    warnings_tr.append(
+                        "Yerel metadata etiket özeti izlenen paketle çelişiyor; referans değerlendirmesi kapatıldı."
+                    )
+                elif not ref_exists:
+                    ref_status = "reference_file_missing"
+                    warnings_tr.append(
+                        "Yerel referans maskesi bulunamadı; geri yükleme komutuyla yenilenebilir."
+                    )
+
+                if isinstance(local_meta, dict) and "reviewed" in local_meta:
+                    local_rev = local_meta.get("reviewed")
+                    if not isinstance(local_rev, bool):
+                        warnings_tr.append("Yerel inceleme alanı geçersiz; insan onayı varsayılmadı.")
+                    elif local_rev != pkg_reviewed:
+                        warnings_tr.append(
+                            "Yerel inceleme durumu izlenen paketle farklı; paket kaydı esas alındı."
+                        )
+
             ref_source = (
                 "project_agent_qa_unreviewed" if not reviewed else "project_human_reviewed"
             )
-            ref_expected = bool(ref_exists or ref_sha or raw_cov in ALLOWED_REFERENCE_COVERAGES)
+            ref_expected = True
+            ref_ready = ref_status == "ready" and ref_exists and trusted_sha is not None
             if coverage == "full_frame":
                 review_suffix = (
                     "İnsan incelemesi tamamlanmamıştır (reviewed=false, ajan + bağımsız QA referansı); "
@@ -460,11 +562,13 @@ def load_external_demo_scenes(
                         "MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl "
                         ".venv/bin/python stage25b_loss_eval.py"
                     ),
-                    "has_reference": ref_exists,
+                    "has_reference": ref_ready,
                     "reference_expected": ref_expected,
                     "reference_file_exists": ref_exists,
                     "reference_path": ref_path if ref_expected else None,
-                    "reference_expected_sha256": ref_sha,
+                    "reference_expected_sha256": trusted_sha,
+                    "reference_status": ref_status,
+                    "reference_warning_tr": " ".join(warnings_tr) if warnings_tr else None,
                     "reference_coverage": coverage if ref_expected else "none",
                     "reference_source": ref_source if ref_expected else "none",
                     "reference_reviewed": reviewed,
