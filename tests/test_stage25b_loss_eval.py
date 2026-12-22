@@ -2,6 +2,8 @@
 
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -236,6 +238,29 @@ class Stage25BLossEvalTests(unittest.TestCase):
         if s25b.DEFAULT_LABELS_ROOT.is_dir():
             self.assertTrue(all(s["has_reference"] for s in stage25b_only))
             self.assertTrue(all(Path(s["t1_path"]).is_file() and Path(s["t2_path"]).is_file() for s in stage25b_only))
+
+    def test_catalog_load_does_not_require_rasterio_or_certifi(self):
+        probe = (
+            "import sys; "
+            "sys.modules['rasterio'] = None; "
+            "sys.modules['rasterio.crs'] = None; "
+            "sys.modules['rasterio.warp'] = None; "
+            "sys.modules['certifi'] = None; "
+            "sys.modules['torch'] = None; "
+            "import stage25b_loss_eval as s25b; "
+            "scenes = s25b.load_external_demo_scenes(); "
+            "assert len(scenes) == 16, len(scenes); "
+            "print(len(scenes))"
+        )
+        completed = subprocess.run(
+            [sys.executable, "-B", "-c", probe],
+            cwd=str(s25b.REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(completed.stdout.strip(), "16")
 
 
 if __name__ == "__main__":

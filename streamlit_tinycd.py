@@ -1,6 +1,5 @@
 """Run the local Turkish TinyCD demonstration."""
 
-import json
 import os
 from pathlib import Path
 import random
@@ -8,18 +7,16 @@ from time import perf_counter
 
 import streamlit as st
 
-from baseline_diff import predict_change
 from levir_data import DEFAULT_DATA_ROOT, OFFICIAL_COUNTS
 import stage25b_loss_eval as s25b
 import tinycd_demo
 from tinycd_demo import (
-    DEMO_SCENES, TEST_DEMO_SCENES, THRESHOLD, count_regions,
-    load_demo_image, load_model, load_multiclass_reference,
-    load_siamese_model, predict_probabilities, predict_siamese_scene,
-    score_prediction, tile_count_for_shape,
+    DEMO_SCENES, MIN_REGION_PIXELS, PIXEL_BASELINE_THRESHOLD, TEST_DEMO_SCENES,
+    THRESHOLD, build_scene_result, classify_reference_scoring_state,
+    load_demo_image, load_model, score_prediction, tile_count_for_shape,
 )
 from tinycd_demo_images import (
-    comparison_image, error_legend_caption, error_overlay, mask_png, png_bytes,
+    comparison_image, error_legend_caption, error_overlay, png_bytes,
     prediction_overlay, probability_heatmap, reference_mask_overlay,
 )
 
@@ -32,8 +29,6 @@ COMPARISON_TEST_SUMMARY = (
     "LEVIR-CD resmi test F1'i (128 çift) · Piksel Farkı %10,22 · "
     "Siamese U-Net %77,64 · TinyCD %90,42"
 )
-PIXEL_BASELINE_THRESHOLD = 30
-MIN_REGION_PIXELS = 16
 SENSITIVITY_OVERLAPS = frozenset(("test_9.png", "test_19.png"))
 CUSTOM_MANIFEST = Path(__file__).resolve().parent / "custom_scenes.json"
 CUSTOM_SCENES_ROOT = Path(
@@ -201,65 +196,26 @@ def make_scene_result(
     before_title="Önce (T1)",
     after_title="Sonra (T2)",
 ):
-    started = perf_counter()
-    probabilities = predict_probabilities(demo_model(), before, after)
-    elapsed = perf_counter() - started
-    prediction = probabilities > THRESHOLD
-    scene = Path(sample).stem
-    full_coverage = (not multiclass_reference) or (reference_coverage == "full_frame")
-    result = {
-        "key": f"{split}/{sample}",
-        "split": split,
-        "scene": scene,
-        "display_title": display_title or scene,
-        "sample": sample,
-        "before_title": before_title,
-        "after_title": after_title,
-        "probabilities": probabilities,
-        "prediction": prediction,
-        "mask_png": mask_png(prediction),
-        "regions": count_regions(prediction, min_pixels=MIN_REGION_PIXELS),
-        "elapsed": elapsed,
-        "baseline_prediction": predict_change(before, after, PIXEL_BASELINE_THRESHOLD),
-        "label_mask": None,
-        "valid_mask": None,
-        "reference_coverage": reference_coverage if has_reference else "none",
-        "full_coverage": bool(full_coverage),
-        "reference_reviewed": bool(reference_reviewed),
-        "is_manual_external_ref": bool(multiclass_reference),
-        "reference_scope_note_tr": reference_scope_note_tr,
-    }
-    if has_reference:
-        resolved_ref = Path(reference_path) if reference_path is not None else (DEFAULT_DATA_ROOT / split / "label" / sample)
-        try:
-            if multiclass_reference:
-                label_mask = load_multiclass_reference(
-                    resolved_ref,
-                    expected_shape=before.shape[:2],
-                    expected_sha256=reference_expected_sha256,
-                )
-                result["label_mask"] = label_mask
-                result["reference"] = (label_mask == 1) | (label_mask == 2)
-                result["valid_mask"] = label_mask != 255
-            else:
-                ref = load_demo_image(resolved_ref, "L") >= 128
-                if ref.shape != before.shape[:2]:
-                    raise ValueError(
-                        f"Referans boyutu {ref.shape} görüntü boyutu {before.shape[:2]} ile uyuşmuyor."
-                    )
-                result["reference"] = ref
-                result["valid_mask"] = None
-        except (OSError, ValueError) as error:
-            result["reference"] = None
-            result["label_mask"] = None
-            result["valid_mask"] = None
-            result["reference_error"] = (
-                f"Referans maskesi doğrulanamadı ({resolved_ref}): {error} "
-                "Karşılaştırma ve metrikler durduruldu; yalnızca tahmin gösteriliyor."
-            )
-    else:
-        result["reference"] = None
-    return result
+    return build_scene_result(
+        demo_model(),
+        split,
+        sample,
+        before,
+        after,
+        has_reference=has_reference,
+        reference_path=reference_path,
+        reference_expected_sha256=reference_expected_sha256,
+        multiclass_reference=multiclass_reference,
+        reference_coverage=reference_coverage,
+        reference_reviewed=reference_reviewed,
+        reference_scope_note_tr=reference_scope_note_tr,
+        display_title=display_title,
+        before_title=before_title,
+        after_title=after_title,
+        data_root=DEFAULT_DATA_ROOT,
+        min_region_pixels=MIN_REGION_PIXELS,
+        baseline_threshold=PIXEL_BASELINE_THRESHOLD,
+    )
 
 
 def ensure_siamese_prediction(result, before, after):
@@ -286,12 +242,6 @@ def ensure_siamese_prediction(result, before, after):
         result["siamese_message"] = f"Siamese U-Net ağırlığı doğrulanamadı: {error}"
 
 
-def _score_mask(prediction, reference, label_mask=None, full_coverage=True):
-    return score_prediction(
-        prediction, reference, label_mask=label_mask, full_coverage=full_coverage
-    )
-
-
 def fmt_pct_opt(value):
     return "Tanımsız" if value is None else fmt_pct(value)
 
@@ -312,11 +262,12 @@ def render_metrics(
     changed_pct = float(prediction.mean())
 
     if reference is not None:
-        counts, metrics = _score_mask(
+        counts, metrics = score_prediction(
             prediction, reference, label_mask=label_mask, full_coverage=full_coverage
         )
         excluded = int(counts.get("excluded_pixels", 0))
-        if counts.get("all_excluded"):
+        state = classify_reference_scoring_state(counts, full_coverage=full_coverage)
+        if state == "all_excluded":
             col1, col2, col3, col4 = st.columns(4)
             col1.metric(
                 "Referans Durumu",
@@ -490,19 +441,20 @@ def render_method_comparison(result, before, after, alpha):
             )
             continue
 
-        counts, metrics = _score_mask(
+        counts, metrics = score_prediction(
             mask, reference, label_mask=label_mask, full_coverage=full_coverage
         )
-        if counts.get("all_excluded"):
+        state = classify_reference_scoring_state(counts, full_coverage=full_coverage)
+        if state == "all_excluded":
             heading = f"{name} · Değerlendirilemez"
             caption = f"Geçerli piksel yok (tümü 255: {fmt_int(counts['excluded_pixels'])} px)"
-        elif not full_coverage:
+        elif state == "partial_or_unknown":
             heading = f"{name} · Etiketli Recall {fmt_pct_opt(metrics['Recall'])}"
             caption = (
                 f"TP {fmt_int(counts['tp'])} · FN {fmt_int(counts['fn'])} px "
                 f"(kısmi/belirsiz kapsam, FP kapalı)"
             )
-        elif int(counts.get("change_pixels", 0)) > 0:
+        elif state == "has_change":
             heading = f"{name} · F1 {fmt_pct_opt(metrics['F1'])}"
             caption = (
                 f"TP {fmt_int(counts['tp'])} · FP {fmt_int(counts['fp'])} · FN {fmt_int(counts['fn'])} px"
@@ -598,7 +550,7 @@ def show_result(result, before, after):
         else:
             show_centered_image(overlay, overlay_caption)
     elif mode == "Hata Analizi":
-        counts, _ = _score_mask(
+        counts, _ = score_prediction(
             prediction, reference, label_mask=label_mask, full_coverage=full_coverage
         )
         has_excluded = valid_mask is not None and bool((~valid_mask).any())

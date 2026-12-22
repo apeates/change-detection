@@ -15,21 +15,17 @@ import re
 import sys
 from tempfile import NamedTemporaryFile
 
-import certifi
 import numpy as np
 from PIL import Image, ImageDraw
-from rasterio.crs import CRS
-from rasterio.warp import transform_bounds
-
-import prepare_custom_scenes as pcs
-import tinycd_demo as td
 
 
 REPO_ROOT = Path(__file__).resolve().parent
+DEFAULT_CUSTOM_MANIFEST = REPO_ROOT / "custom_scenes.json"
+DEFAULT_CUSTOM_SCENES_ROOT = REPO_ROOT / "artifacts" / "custom_scenes"
 DEFAULT_EVAL_MANIFEST = REPO_ROOT / "stage25b_loss_eval.json"
 DEFAULT_LABELS_ROOT = REPO_ROOT / "runs" / "stage25" / "labels"
 
-STAGE25_PRIMARY_CHECKPOINT = td.ARTIFACTS / "epoch_40-485be246.pt"
+STAGE25_PRIMARY_CHECKPOINT = REPO_ROOT / "artifacts" / "tinycd" / "epoch_40-485be246.pt"
 STAGE25_PRIMARY_SHA256 = "d449e610c97c9d222f63e5b4b7f7169f2b35d61eec46b6360d13415080622a5b"
 STAGE25_PRIMARY_EPOCH = 40
 
@@ -108,6 +104,8 @@ def bboxes_overlap(box_a: list[float] | tuple[float, ...], box_b: list[float] | 
 
 def verify_primary_checkpoint_safe(checkpoint: Path | None = None) -> dict:
     """Verify SHA-256, epoch 40, and strict TinyCD architecture load without running inference."""
+    import tinycd_demo as td
+
     path = Path(checkpoint) if checkpoint is not None else STAGE25_PRIMARY_CHECKPOINT
     model, metadata = td.load_verified_model(
         path, STAGE25_PRIMARY_SHA256, expected_epoch=STAGE25_PRIMARY_EPOCH
@@ -263,6 +261,9 @@ def validate_loss_eval_manifest(
             errors.append(f"{sid}: bbox must be [west, south, east, north]")
 
         if isinstance(utm_bbox, list) and len(utm_bbox) == 4 and crs:
+            from rasterio.crs import CRS
+            from rasterio.warp import transform_bounds
+
             width = int(scene.get("width", 0))
             height = int(scene.get("height", 0))
             res = float(scene.get("target_resolution_m", 0.0))
@@ -314,8 +315,8 @@ def validate_loss_eval_manifest(
 
 
 def load_external_demo_scenes(
-    custom_manifest_path: Path = pcs.DEFAULT_MANIFEST_PATH,
-    custom_root: Path = pcs.DEFAULT_OUTPUT_ROOT,
+    custom_manifest_path: Path = DEFAULT_CUSTOM_MANIFEST,
+    custom_root: Path = DEFAULT_CUSTOM_SCENES_ROOT,
     stage25b_manifest_path: Path = DEFAULT_EVAL_MANIFEST,
     labels_root: Path = DEFAULT_LABELS_ROOT,
 ) -> tuple[dict, ...]:
@@ -563,6 +564,8 @@ def prepare_loss_eval_scenes(
     preview_root: Path | None = None,
 ) -> dict[str, dict]:
     """Download/stage/verify Stage 2.5B scenes under runs/stage25/labels/<id>/."""
+    import prepare_custom_scenes as pcs
+
     manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
     scenes = manifest["scenes"]
     if scene_ids:
@@ -690,6 +693,8 @@ def prepare_loss_eval_scenes(
 
 
 def main(argv: list[str] | None = None) -> int:
+    import certifi
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_EVAL_MANIFEST)
     parser.add_argument("--labels-root", type=Path, default=DEFAULT_LABELS_ROOT)

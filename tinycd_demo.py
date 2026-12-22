@@ -31,6 +31,8 @@ MIN_SCENE_SIZE = 64
 MAX_SCENE_SIZE = 2048
 BATCH_SIZE = 8
 THRESHOLD = 0.5
+PIXEL_BASELINE_THRESHOLD = 30
+MIN_REGION_PIXELS = 16
 MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32).reshape(1, 3, 1, 1)
 STD = np.array([0.229, 0.224, 0.225], dtype=np.float32).reshape(1, 3, 1, 1)
 DEMO_SCENES = ("val_56.png", "val_39.png")
@@ -394,6 +396,104 @@ def score_prediction(prediction, reference, *, label_mask=None, full_coverage=Tr
     counts["change_pixels"] = int(np.count_nonzero(reference))
     counts["full_coverage"] = True
     return counts, metrics
+
+
+def build_scene_result(
+    model,
+    split,
+    sample,
+    before,
+    after,
+    *,
+    has_reference=True,
+    reference_path=None,
+    reference_expected_sha256=None,
+    multiclass_reference=False,
+    reference_coverage="full_frame",
+    reference_reviewed=True,
+    reference_scope_note_tr="",
+    display_title=None,
+    before_title="Önce (T1)",
+    after_title="Sonra (T2)",
+    data_root=None,
+    min_region_pixels=MIN_REGION_PIXELS,
+    baseline_threshold=PIXEL_BASELINE_THRESHOLD,
+):
+    """Run TinyCD + pixel-diff baseline and verify any attached reference mask without UI dependencies."""
+    from baseline_diff import predict_change
+    from tinycd_demo_images import mask_png
+
+    started = perf_counter()
+    probabilities = predict_probabilities(model, before, after)
+    elapsed = perf_counter() - started
+    prediction = probabilities > THRESHOLD
+    scene = Path(sample).stem
+    full_coverage = (not multiclass_reference) or (reference_coverage == "full_frame")
+    result = {
+        "key": f"{split}/{sample}",
+        "split": split,
+        "scene": scene,
+        "display_title": display_title or scene,
+        "sample": sample,
+        "before_title": before_title,
+        "after_title": after_title,
+        "probabilities": probabilities,
+        "prediction": prediction,
+        "mask_png": mask_png(prediction),
+        "regions": count_regions(prediction, min_pixels=min_region_pixels),
+        "elapsed": elapsed,
+        "baseline_prediction": predict_change(before, after, baseline_threshold),
+        "label_mask": None,
+        "valid_mask": None,
+        "reference_coverage": reference_coverage if has_reference else "none",
+        "full_coverage": bool(full_coverage),
+        "reference_reviewed": bool(reference_reviewed),
+        "is_manual_external_ref": bool(multiclass_reference),
+        "reference_scope_note_tr": reference_scope_note_tr,
+    }
+    if has_reference:
+        root = Path(data_root) if data_root is not None else DEFAULT_DATA_ROOT
+        resolved_ref = Path(reference_path) if reference_path is not None else (root / split / "label" / sample)
+        try:
+            if multiclass_reference:
+                label_mask = load_multiclass_reference(
+                    resolved_ref,
+                    expected_shape=before.shape[:2],
+                    expected_sha256=reference_expected_sha256,
+                )
+                result["label_mask"] = label_mask
+                result["reference"] = (label_mask == 1) | (label_mask == 2)
+                result["valid_mask"] = label_mask != 255
+            else:
+                ref = load_demo_image(resolved_ref, "L") >= 128
+                if ref.shape != before.shape[:2]:
+                    raise ValueError(
+                        f"Referans boyutu {ref.shape} görüntü boyutu {before.shape[:2]} ile uyuşmuyor."
+                    )
+                result["reference"] = ref
+                result["valid_mask"] = None
+        except (OSError, ValueError) as error:
+            result["reference"] = None
+            result["label_mask"] = None
+            result["valid_mask"] = None
+            result["reference_error"] = (
+                f"Referans maskesi doğrulanamadı ({resolved_ref}): {error} "
+                "Karşılaştırma ve metrikler durduruldu; yalnızca tahmin gösteriliyor."
+            )
+    else:
+        result["reference"] = None
+    return result
+
+
+def classify_reference_scoring_state(counts, *, full_coverage=True):
+    """Return canonical UI-independent scoring mode for a scored mask."""
+    if counts.get("all_excluded"):
+        return "all_excluded"
+    if not full_coverage:
+        return "partial_or_unknown"
+    if int(counts.get("change_pixels", 0)) > 0:
+        return "has_change"
+    return "no_change"
 
 
 def check_validation_scenes(model, metadata, load_seconds):

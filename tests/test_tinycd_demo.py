@@ -698,6 +698,67 @@ class TinyCDDemoTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             reference_mask_overlay(after, np.zeros((64, 64), dtype=np.uint8))
 
+    def test_build_scene_result_and_scoring_states_work_without_streamlit(self):
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as folder:
+            tmp = Path(folder)
+            before = np.full((64, 64, 3), 20, dtype=np.uint8)
+            before[0:20, 0:20, 0] = 220
+            after = np.full((64, 64, 3), 40, dtype=np.uint8)
+            model = _TileSignalModel()
+
+            lbl = np.zeros((64, 64), dtype=np.uint8)
+            lbl[0:20, 0:20] = 1
+            lbl_path = tmp / "label.png"
+            Image.fromarray(lbl, mode="L").save(lbl_path)
+            good_sha = hashlib.sha256(lbl_path.read_bytes()).hexdigest()
+
+            res_ok = tinycd_demo.build_scene_result(
+                model, "custom", "s1", before, after,
+                has_reference=True, reference_path=lbl_path,
+                reference_expected_sha256=good_sha,
+                multiclass_reference=True, reference_coverage="full_frame",
+                reference_reviewed=False, display_title="Test Scene",
+            )
+            self.assertIsNotNone(res_ok["reference"])
+            self.assertTrue(res_ok["full_coverage"])
+            counts, _ = tinycd_demo.score_prediction(
+                res_ok["prediction"], res_ok["reference"],
+                label_mask=res_ok["label_mask"], full_coverage=res_ok["full_coverage"],
+            )
+            self.assertEqual(
+                tinycd_demo.classify_reference_scoring_state(counts, full_coverage=True),
+                "has_change",
+            )
+
+            res_unk = tinycd_demo.build_scene_result(
+                model, "custom", "s2", before, after,
+                has_reference=True, reference_path=lbl_path,
+                reference_expected_sha256=good_sha,
+                multiclass_reference=True, reference_coverage="unknown",
+                reference_reviewed=False,
+            )
+            self.assertFalse(res_unk["full_coverage"])
+            counts_u, _ = tinycd_demo.score_prediction(
+                res_unk["prediction"], res_unk["reference"],
+                label_mask=res_unk["label_mask"], full_coverage=res_unk["full_coverage"],
+            )
+            self.assertEqual(
+                tinycd_demo.classify_reference_scoring_state(counts_u, full_coverage=False),
+                "partial_or_unknown",
+            )
+
+            res_bad = tinycd_demo.build_scene_result(
+                model, "custom", "s3", before, after,
+                has_reference=True, reference_path=lbl_path,
+                reference_expected_sha256="0" * 64,
+                multiclass_reference=True, reference_coverage="full_frame",
+            )
+            self.assertIsNone(res_bad["reference"])
+            self.assertIn("doğrulanamadı", res_bad["reference_error"])
+            self.assertEqual(res_bad["prediction"].shape, (64, 64))
+
     @unittest.skipUnless(_local_checkpoint_ready(),
                          "Local TinyCD checkpoint, pinned model sources, or val scenes not found")
     def test_local_tinycd_matches_recorded_val56_and_val39_counts(self):
