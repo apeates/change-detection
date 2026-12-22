@@ -159,7 +159,7 @@ export function InspectorPanel({
               </div>
 
               <div className="notice-box">
-                İki tarihi sürgüyle karşılaştırın. Hazır olduğunuzda{" "}
+                İki tarihi karşılaştırın. Hazır olduğunuzda{" "}
                 <strong>Değişimi göster</strong> ile <span lang="en">TinyCD</span> tahminini
                 başlatın.
               </div>

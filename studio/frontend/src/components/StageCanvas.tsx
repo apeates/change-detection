@@ -693,7 +693,7 @@ export function StageCanvas({
           {(
             [
               ["before", "Önce"],
-              ["swipe", "Sürgü"],
+              ["swipe", "Kıyas"],
               ["after", "Sonra"],
             ] as const
           ).map(([modeId, label]) => (
@@ -842,9 +842,9 @@ export function StageCanvas({
           role="slider"
           tabIndex={0}
           hidden={viewMode !== "swipe"}
-          aria-label="Önce ve Sonra sürgü ayırıcısı"
-          aria-valuemin={2}
-          aria-valuemax={98}
+          aria-label="Önce ve Sonra karşılaştırma ayırıcısı"
+          aria-valuemin={0}
+          aria-valuemax={100}
           aria-valuenow={splitAriaValue}
           onPointerDown={handleSwipePointerDown}
           onKeyDown={handleSwipeKeyDown}
@@ -886,7 +886,7 @@ export function StageCanvas({
                 Değişim tahmini (p &gt; 0,5)
               </span>
               {viewMode === "swipe" && (
-                <span className="legend-note">Sürgüde sol T1 temiz, sağ T2 katmanlı</span>
+                <span className="legend-note">Kıyasta sol T1 temiz, sağ T2 katmanlı</span>
               )}
             </>
           )}

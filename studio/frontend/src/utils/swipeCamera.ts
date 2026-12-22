@@ -15,8 +15,8 @@ export interface Rect {
 
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 8;
-export const MIN_SPLIT = 0.02;
-export const MAX_SPLIT = 0.98;
+export const MIN_SPLIT = 0;
+export const MAX_SPLIT = 1;
 export const DEFAULT_SPLIT = 0.5;
 
 export function createInitialCamera(): CameraState {

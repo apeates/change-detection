@@ -36,6 +36,10 @@ describe("swipe offset tracking and camera geometry", () => {
     expect(bounds.left).toBeCloseTo(rect.x, 4);
     expect(bounds.width).toBeCloseTo(rect.width, 4);
     expect(computeDividerPixelX(0.5, 900, rect)).toBe(Math.round(rect.x + rect.width * 0.5));
+    expect(computeDividerPixelX(0, 900, rect)).toBe(Math.round(rect.x));
+    expect(computeDividerPixelX(1, 900, rect)).toBe(Math.round(rect.x + rect.width));
+    expect(computeSwipeSplitFromDelta(0.5, 500, -500, 700)).toBe(0);
+    expect(computeSwipeSplitFromDelta(0.5, 500, 1500, 700)).toBe(1);
   });
 
   it("preserves aspect ratio for rectangular images and disables pan at 100% zoom", () => {
