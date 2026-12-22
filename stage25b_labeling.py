@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
+import copy
 import html
 import json
 from pathlib import Path
+import re
 from tempfile import NamedTemporaryFile
 
 import numpy as np
@@ -27,6 +29,16 @@ import tinycd_loss_masks as tlm
 
 REPO_ROOT = Path(__file__).resolve().parent
 DEFAULT_REVIEW_ROOT = REPO_ROOT / "runs" / "stage25" / "review"
+DEFAULT_ANNOTATION_PACKAGE_ROOT = REPO_ROOT / "data" / "annotations" / "naip"
+
+PORTABLE_CLASS_MAP = {
+    "0": "unchanged_or_non_target",
+    "1": "lost_building",
+    "2": "new_building",
+    "255": "uncertain_excluded",
+}
+_LOCAL_PATH_RE = re.compile(r"(/Users/|/home/|[A-Za-z]:\\)")
+_SENSITIVE_QUERY_RE = re.compile(r"[?&](?:sig|se|sp|sv|sr|token|api_key)=", re.IGNORECASE)
 
 CLASS_NAMES = {
     1: "lost_building",
@@ -81,6 +93,109 @@ def ensure_closed_ring(ring: list[list[float]]) -> list[list[float]]:
     return pts
 
 
+def ring_signed_area(ring: list[list[float]]) -> float:
+    """Return signed shoelace area of a closed 2D ring (>0 CCW, <0 CW in right-handed XY/WGS84)."""
+    if len(ring) < 4:
+        return 0.0
+    area = 0.0
+    for idx in range(len(ring) - 1):
+        x0, y0 = float(ring[idx][0]), float(ring[idx][1])
+        x1, y1 = float(ring[idx + 1][0]), float(ring[idx + 1][1])
+        area += x0 * y1 - x1 * y0
+    return 0.5 * area
+
+
+def enforce_rfc7946_ring(ring: list[list[float]], *, is_outer: bool) -> list[list[float]]:
+    """Normalize one closed WGS84 ring to RFC 7946 §3.1.6 (outer CCW > 0, holes CW < 0)."""
+    pts = [[float(p[0]), float(p[1])] for p in ring]
+    if len(pts) >= 3 and pts[0] != pts[-1]:
+        pts.append(list(pts[0]))
+    area = ring_signed_area(pts)
+    if (is_outer and area < 0.0) or ((not is_outer) and area > 0.0):
+        pts = list(reversed(pts))
+    return pts
+
+
+def enforce_rfc7946_winding(wgs_rings: list[list[list[float]]]) -> list[list[list[float]]]:
+    """Normalize a polygon's [outer, *holes] WGS84 rings to RFC 7946 §3.1.6 winding."""
+    return [
+        enforce_rfc7946_ring(ring, is_outer=(idx == 0))
+        for idx, ring in enumerate(wgs_rings)
+    ]
+
+
+def normalize_geojson_rfc7946(geojson: dict) -> tuple[dict, bool]:
+    """Return a deep copy of FeatureCollection with RFC 7946 WGS84 ring winding and a changed flag."""
+    out = copy.deepcopy(geojson)
+    changed = False
+    for feat in out.get("features", ()):
+        geom = feat.get("geometry") or {}
+        if geom.get("type") != "Polygon":
+            continue
+        coords = geom.get("coordinates") or []
+        normalized = enforce_rfc7946_winding(coords)
+        if normalized != coords:
+            geom["coordinates"] = normalized
+            changed = True
+    return out, changed
+
+
+def ring_equivalence_error(ring_a: list[list[float]], ring_b: list[list[float]]) -> float:
+    """Return min L_inf vertex error between two closed rings modulo start rotation and reversal."""
+    a = ensure_closed_ring(ring_a)[:-1]
+    b = ensure_closed_ring(ring_b)[:-1]
+    if len(a) != len(b) or not a:
+        return float("inf")
+    n = len(a)
+    best = float("inf")
+    for seq in (b, list(reversed(b))):
+        for shift in range(n):
+            err = max(
+                max(abs(a[i][0] - seq[(i + shift) % n][0]), abs(a[i][1] - seq[(i + shift) % n][1]))
+                for i in range(n)
+            )
+            if err < best:
+                best = err
+    return float(best)
+
+
+def check_geometry_pixel_ring_consistency(
+    geojson: dict,
+    *,
+    tolerance_px: float = 0.15,
+) -> list[str]:
+    """Verify WGS84 geometry and properties.pixel_rings describe the same polygon rings."""
+    errors: list[str] = []
+    fc_props = geojson.get("properties") or {}
+    crs_code = fc_props.get("crs")
+    utm_bbox = fc_props.get("utm_bbox")
+    res = fc_props.get("target_resolution_m")
+    if not (crs_code and utm_bbox and res):
+        return ["FeatureCollection properties missing crs, utm_bbox, or target_resolution_m"]
+
+    for idx, feat in enumerate(geojson.get("features", ())):
+        props = feat.get("properties") or {}
+        bid = str(props.get("building_id") or f"features[{idx}]")
+        pixel_rings = props.get("pixel_rings")
+        geom = feat.get("geometry") or {}
+        if not pixel_rings or geom.get("type") != "Polygon":
+            continue
+        wgs_rings = geom.get("coordinates") or []
+        if len(wgs_rings) != len(pixel_rings):
+            errors.append(
+                f"{bid}: geometry ring count ({len(wgs_rings)}) != pixel_rings count ({len(pixel_rings)})"
+            )
+            continue
+        for r_idx, (px_ring, wgs_ring) in enumerate(zip(pixel_rings, wgs_rings, strict=True)):
+            projected = wgs84_ring_to_pixel(wgs_ring, crs_code, utm_bbox, float(res))
+            err = ring_equivalence_error(px_ring, projected)
+            if err > float(tolerance_px):
+                errors.append(
+                    f"{bid}: ring[{r_idx}] geometry vs pixel_rings mismatch ({err:.3f} px > {tolerance_px} px)"
+                )
+    return errors
+
+
 def build_polygons_geojson(
     scene_meta: dict,
     features_spec: list[dict],
@@ -114,7 +229,9 @@ def build_polygons_geojson(
         else:
             pixel_rings = [ensure_closed_ring(r) for r in raw_rings]
 
-        wgs_rings = [pixel_ring_to_wgs84(r, crs_code, utm_bbox, res) for r in pixel_rings]
+        wgs_rings = enforce_rfc7946_winding(
+            [pixel_ring_to_wgs84(r, crs_code, utm_bbox, res) for r in pixel_rings]
+        )
         props = {
             "building_id": bid,
             "class_code": code,
@@ -144,7 +261,9 @@ def build_polygons_geojson(
         },
         "features": features,
     }
-    errors = validate_polygons_geojson(fc, width=width, height=height)
+    errors = validate_polygons_geojson(
+        fc, width=width, height=height, check_geometry_consistency=True, check_rfc7946=True
+    )
     if errors:
         raise ValueError("Invalid polygons GeoJSON:\n- " + "\n- ".join(errors))
     return fc
@@ -183,7 +302,15 @@ def _rasterize_feature_rings(rings: list[list[list[float]]], width: int, height:
     return np.asarray(canvas, dtype=np.uint8) > 0
 
 
-def validate_polygons_geojson(geojson: dict, width: int, height: int) -> list[str]:
+def validate_polygons_geojson(
+    geojson: dict,
+    width: int,
+    height: int,
+    *,
+    check_geometry_consistency: bool = True,
+    check_rfc7946: bool = False,
+    geometry_tolerance_px: float = 0.15,
+) -> list[str]:
     """Validate GeoJSON polygon rules; return list of error strings (empty when valid)."""
     errors: list[str] = []
     if not isinstance(geojson, dict) or geojson.get("type") != "FeatureCollection":
@@ -265,6 +392,23 @@ def validate_polygons_geojson(geojson: dict, width: int, height: int) -> list[st
         errors.append(
             f"Unresolved class 1 / class 2 overlap ({int(unmasked_conflict.sum())} px) not covered by class 255"
         )
+
+    if check_rfc7946:
+        for idx, feat in enumerate(features):
+            props = (feat.get("properties") or {}) if isinstance(feat, dict) else {}
+            bid = str(props.get("building_id") or f"features[{idx}]")
+            geom = (feat.get("geometry") or {}) if isinstance(feat, dict) else {}
+            if geom.get("type") != "Polygon":
+                continue
+            for r_idx, wgs_ring in enumerate(geom.get("coordinates") or ()):
+                area = ring_signed_area(wgs_ring)
+                if r_idx == 0 and area <= 0.0:
+                    errors.append(f"{bid}: outer WGS84 ring must be counter-clockwise (RFC 7946 §3.1.6)")
+                elif r_idx > 0 and area >= 0.0:
+                    errors.append(f"{bid}: hole ring[{r_idx}] must be clockwise (RFC 7946 §3.1.6)")
+
+    if check_geometry_consistency and not errors:
+        errors.extend(check_geometry_pixel_ring_consistency(geojson, tolerance_px=geometry_tolerance_px))
 
     return errors
 
@@ -860,14 +1004,463 @@ document.addEventListener('keydown', function(e) {{
     return out_path
 
 
+def _atomic_write_bytes(target: Path, payload: bytes) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path: Path | None = None
+    try:
+        with NamedTemporaryFile(
+            mode="wb",
+            dir=target.parent,
+            prefix=f"{target.stem}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            tmp_path = Path(handle.name)
+            handle.write(payload)
+        tmp_path.replace(target)
+        tmp_path = None
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+
+
+def _assert_no_sensitive_strings(text: str, label: str) -> None:
+    path_hit = _LOCAL_PATH_RE.search(text)
+    if path_hit:
+        raise ValueError(f"{label}: contains local filesystem path ({path_hit.group(0)!r})")
+    query_hit = _SENSITIVE_QUERY_RE.search(text)
+    if query_hit:
+        raise ValueError(f"{label}: contains signed URL or credential query ({query_hit.group(0)!r})")
+
+
+def _select_manifest_scenes(manifest_path: Path, scene_ids: list[str] | None = None) -> list[dict]:
+    manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    scenes = list(manifest.get("scenes") or [])
+    if scene_ids:
+        wanted = set(scene_ids)
+        selected = [s for s in scenes if s["id"] in wanted]
+        missing = wanted - {s["id"] for s in selected}
+        if missing:
+            raise ValueError(f"Unknown scene id(s): {sorted(missing)}")
+        return selected
+    return scenes
+
+
+def export_portable_annotations(
+    labels_root: Path = s25b.DEFAULT_LABELS_ROOT,
+    package_root: Path = DEFAULT_ANNOTATION_PACKAGE_ROOT,
+    manifest_path: Path = s25b.DEFAULT_EVAL_MANIFEST,
+    scene_ids: list[str] | None = None,
+) -> dict[str, dict]:
+    """Export tracked portable NAIP annotations (polygons, mask, streamlined metadata) without touching originals."""
+    labels_root = Path(labels_root)
+    package_root = Path(package_root)
+    scenes = _select_manifest_scenes(manifest_path, scene_ids)
+    results: dict[str, dict] = {}
+
+    for entry in scenes:
+        sid = entry["id"]
+        src_dir = labels_root / sid
+        src_label = src_dir / "label.png"
+        src_geojson = src_dir / "polygons.geojson"
+        src_meta_path = src_dir / "metadata.json"
+        for req in (src_label, src_geojson, src_meta_path):
+            if not req.is_file():
+                raise FileNotFoundError(f"{sid}: missing source annotation file {req}")
+
+        meta = json.loads(src_meta_path.read_text(encoding="utf-8"))
+        license_text = str(meta.get("license") or entry.get("license") or "")
+        if "public domain" not in license_text.lower():
+            raise ValueError(f"{sid}: refusing export for non-public-domain license ({license_text!r})")
+
+        width = int(meta["width"])
+        height = int(meta["height"])
+        src_geojson_bytes = src_geojson.read_bytes()
+        src_geojson_sha = pcs.sha256_file(src_geojson)
+        src_label_bytes = src_label.read_bytes()
+        src_label_sha = pcs.sha256_file(src_label)
+
+        raw_geojson = json.loads(src_geojson_bytes.decode("utf-8"))
+        normalized_geojson, rfc7946_changed = normalize_geojson_rfc7946(raw_geojson)
+        errs = validate_polygons_geojson(
+            normalized_geojson,
+            width=width,
+            height=height,
+            check_geometry_consistency=True,
+            check_rfc7946=True,
+        )
+        if errs:
+            raise ValueError(f"{sid}: invalid polygons GeoJSON:\n- " + "\n- ".join(errs))
+
+        src_mask = tlm.read_mask(src_label, (0, 1, 2, 255))
+        if src_mask.shape != (height, width):
+            raise ValueError(f"{sid}: label.png shape {src_mask.shape} != {(height, width)}")
+        reraster = rasterize_polygons(normalized_geojson, width=width, height=height)
+        if not np.array_equal(src_mask, reraster):
+            diff_px = int(np.count_nonzero(src_mask != reraster))
+            raise ValueError(f"{sid}: re-rasterized polygons differ from source label.png by {diff_px} px")
+
+        if rfc7946_changed:
+            pkg_geojson_text = json.dumps(normalized_geojson, indent=2, ensure_ascii=False) + "\n"
+            pkg_geojson_bytes = pkg_geojson_text.encode("utf-8")
+        else:
+            pkg_geojson_bytes = src_geojson_bytes
+            pkg_geojson_text = pkg_geojson_bytes.decode("utf-8")
+
+        _assert_no_sensitive_strings(pkg_geojson_text, f"{sid}/polygons.geojson")
+
+        dest_dir = package_root / sid
+        dest_label = dest_dir / "label.png"
+        dest_geojson = dest_dir / "polygons.geojson"
+        dest_annotation = dest_dir / "annotation.json"
+
+        _atomic_write_bytes(dest_label, src_label_bytes)
+        _atomic_write_bytes(dest_geojson, pkg_geojson_bytes)
+
+        pkg_label_sha = pcs.sha256_file(dest_label)
+        pkg_geojson_sha = pcs.sha256_file(dest_geojson)
+
+        demo_cat = entry.get("demo_catalog") or meta.get("demo_catalog") or {}
+        label_summary = meta.get("label_pixel_summary") or {
+            **s25b.summarize_label_mask(src_mask),
+            "uncertain_percent": round(s25b.summarize_label_mask(src_mask)["uncertain_ratio"] * 100.0, 4),
+        }
+        counts = defaultdict(int)
+        for feat in normalized_geojson["features"]:
+            counts[int(feat["properties"]["class_code"])] += 1
+        labeled_counts = meta.get("labeled_counts") or {
+            "lost_buildings": int(counts[1]),
+            "new_buildings": int(counts[2]),
+            "uncertain_regions": int(counts[255]),
+            "total_polygons": int(len(normalized_geojson["features"])),
+        }
+
+        annotation = {
+            "schema_version": 1,
+            "source_of_truth": f"data/annotations/naip/{sid}",
+            "target_working_dir": f"runs/stage25/labels/{sid}",
+            "scene_id": sid,
+            "display_name_tr": meta.get("display_name_tr") or entry["display_name_tr"],
+            "city": meta.get("city") or entry["city"],
+            "state": meta.get("state") or entry["state"],
+            "country": meta.get("country") or entry.get("country", "USA"),
+            "group": meta.get("group") or entry["group"],
+            "scenario_bucket": meta.get("scenario_bucket") or entry["scenario_bucket"],
+            "evidence_type": meta.get("evidence_type") or entry["evidence_type"],
+            "source": meta.get("source") or entry["source"],
+            "license": license_text,
+            "license_url": meta.get("license_url") or entry["license_url"],
+            "attribution": meta.get("attribution") or entry.get("attribution", ""),
+            "t1_date": meta.get("t1_date") or entry["t1_date"],
+            "t2_date": meta.get("t2_date") or entry["t2_date"],
+            "t1_stac_item_id": meta.get("t1_stac_item_id") or entry.get("t1_stac_item_id", ""),
+            "t2_stac_item_id": meta.get("t2_stac_item_id") or entry.get("t2_stac_item_id", ""),
+            "crs": meta.get("crs") or entry["crs"],
+            "utm_bbox": meta.get("utm_bbox") or entry["utm_bbox"],
+            "bbox": meta.get("bbox") or entry["bbox"],
+            "target_resolution_m": float(meta.get("target_resolution_m") or entry["target_resolution_m"]),
+            "width": width,
+            "height": height,
+            "classes": dict(PORTABLE_CLASS_MAP),
+            "demo_usage": {
+                "included_in_demo_catalog": bool(demo_cat.get("included", False)),
+                "blind_benchmark_eligible": False,
+                "reference_coverage": str(demo_cat.get("reference_coverage", "unknown")),
+            },
+            "labeling_status": str(meta.get("labeling_status") or "agent_labeled_awaiting_human_review"),
+            "labeling_method": str(meta.get("labeling_method") or ""),
+            "labeler": str(meta.get("labeler") or ""),
+            "qa_auditor": str(meta.get("qa_auditor") or ""),
+            "qa_status": str(meta.get("qa_status") or ""),
+            "reviewer": str(meta.get("reviewer") or "pending_human_review"),
+            "reviewed": bool(meta.get("reviewed", False)),
+            "labeled_counts": labeled_counts,
+            "label_pixel_summary": label_summary,
+            "files": {
+                "label": {
+                    "path": f"data/annotations/naip/{sid}/label.png",
+                    "sha256": pkg_label_sha,
+                    "source_sha256": src_label_sha,
+                    "pixel_identical_to_source": True,
+                },
+                "polygons": {
+                    "path": f"data/annotations/naip/{sid}/polygons.geojson",
+                    "sha256": pkg_geojson_sha,
+                    "source_sha256": src_geojson_sha,
+                    "rfc7946_normalized": bool(rfc7946_changed),
+                },
+            },
+        }
+        if meta.get("qa_notes"):
+            annotation["qa_notes"] = str(meta["qa_notes"])
+        if annotation["reviewed"] is not False:
+            raise ValueError(f"{sid}: refusing to export reviewed=True without verified human sign-off")
+
+        annotation_text = json.dumps(annotation, indent=2, ensure_ascii=False) + "\n"
+        _assert_no_sensitive_strings(annotation_text, f"{sid}/annotation.json")
+        _atomic_write_text(dest_annotation, annotation_text)
+
+        results[sid] = {
+            "status": "exported",
+            "rfc7946_normalized": bool(rfc7946_changed),
+            "label_sha256": pkg_label_sha,
+            "source_label_sha256": src_label_sha,
+            "polygons_sha256": pkg_geojson_sha,
+            "source_polygons_sha256": src_geojson_sha,
+        }
+
+    return results
+
+
+def verify_annotation_package(
+    package_root: Path = DEFAULT_ANNOTATION_PACKAGE_ROOT,
+    manifest_path: Path = s25b.DEFAULT_EVAL_MANIFEST,
+    scene_ids: list[str] | None = None,
+) -> dict[str, dict]:
+    """Verify portable annotation package strictly from package_root and manifest (zero runs/ dependency)."""
+    package_root = Path(package_root)
+    scenes = _select_manifest_scenes(manifest_path, scene_ids)
+    verified: dict[str, dict] = {}
+
+    for entry in scenes:
+        sid = entry["id"]
+        pkg_dir = package_root / sid
+        ann_path = pkg_dir / "annotation.json"
+        lbl_path = pkg_dir / "label.png"
+        geo_path = pkg_dir / "polygons.geojson"
+        for req in (ann_path, lbl_path, geo_path):
+            if not req.is_file():
+                raise FileNotFoundError(f"{sid}: missing package file {req}")
+
+        ann_text = ann_path.read_text(encoding="utf-8")
+        geo_text = geo_path.read_text(encoding="utf-8")
+        _assert_no_sensitive_strings(ann_text, f"{sid}/annotation.json")
+        _assert_no_sensitive_strings(geo_text, f"{sid}/polygons.geojson")
+
+        ann = json.loads(ann_text)
+        if ann.get("scene_id") != sid:
+            raise ValueError(f"{sid}: annotation.json scene_id mismatch ({ann.get('scene_id')!r})")
+        if ann.get("reviewed") is not False:
+            raise ValueError(f"{sid}: annotation.json must keep reviewed=False")
+
+        width = int(entry["width"])
+        height = int(entry["height"])
+        if int(ann.get("width", 0)) != width or int(ann.get("height", 0)) != height:
+            raise ValueError(f"{sid}: annotation.json size does not match manifest {(width, height)}")
+
+        files_meta = ann.get("files") or {}
+        exp_lbl_sha = str((files_meta.get("label") or {}).get("sha256", "")).lower()
+        exp_geo_sha = str((files_meta.get("polygons") or {}).get("sha256", "")).lower()
+        got_lbl_sha = pcs.sha256_file(lbl_path)
+        got_geo_sha = pcs.sha256_file(geo_path)
+        if not exp_lbl_sha or got_lbl_sha != exp_lbl_sha:
+            raise ValueError(f"{sid}: package label.png SHA-256 mismatch ({got_lbl_sha} != {exp_lbl_sha})")
+        if not exp_geo_sha or got_geo_sha != exp_geo_sha:
+            raise ValueError(f"{sid}: package polygons.geojson SHA-256 mismatch ({got_geo_sha} != {exp_geo_sha})")
+
+        gj = json.loads(geo_text)
+        errs = validate_polygons_geojson(
+            gj, width=width, height=height, check_geometry_consistency=True, check_rfc7946=True
+        )
+        if errs:
+            raise ValueError(f"{sid}: package GeoJSON invalid:\n- " + "\n- ".join(errs))
+
+        mask = tlm.read_mask(lbl_path, (0, 1, 2, 255))
+        if mask.shape != (height, width):
+            raise ValueError(f"{sid}: package label.png shape {mask.shape} != {(height, width)}")
+        reraster = rasterize_polygons(gj, width=width, height=height)
+        diff_px = int(np.count_nonzero(mask != reraster))
+        if diff_px != 0:
+            raise ValueError(f"{sid}: package polygons.geojson rasterizes with {diff_px} differing pixels")
+
+        verified[sid] = {
+            "status": "verified",
+            "annotation": ann,
+            "label_sha256": got_lbl_sha,
+            "polygons_sha256": got_geo_sha,
+            "rerasterized_pixel_diffs": 0,
+            "width": width,
+            "height": height,
+        }
+
+    return verified
+
+
+def _merge_annotation_into_metadata(entry: dict, ann: dict, existing_meta: dict | None) -> dict:
+    """Merge portable annotation metadata into a working metadata.json dict without losing t1/t2 info."""
+    sid = entry["id"]
+    base = json.loads(json.dumps(existing_meta)) if isinstance(existing_meta, dict) else json.loads(json.dumps(entry))
+    for key in (
+        "labeling_status",
+        "labeling_method",
+        "labeler",
+        "qa_auditor",
+        "qa_status",
+        "qa_notes",
+        "labeled_counts",
+        "label_pixel_summary",
+    ):
+        if key in ann and ann[key] is not None:
+            base[key] = json.loads(json.dumps(ann[key]))
+    base["reviewer"] = ann.get("reviewer", "pending_human_review")
+    base["reviewed"] = False
+    rel_dir = f"runs/stage25/labels/{sid}"
+    files = base.setdefault("files", {})
+    files["label"] = {
+        "path": f"{rel_dir}/label.png",
+        "sha256": ann["files"]["label"]["sha256"],
+    }
+    files["polygons"] = {
+        "path": f"{rel_dir}/polygons.geojson",
+        "sha256": ann["files"]["polygons"]["sha256"],
+    }
+    return base
+
+
+def restore_annotations_from_package(
+    package_root: Path = DEFAULT_ANNOTATION_PACKAGE_ROOT,
+    labels_root: Path = s25b.DEFAULT_LABELS_ROOT,
+    manifest_path: Path = s25b.DEFAULT_EVAL_MANIFEST,
+    scene_ids: list[str] | None = None,
+) -> dict[str, dict]:
+    """Safely restore tracked NAIP annotations into runs/stage25/labels/<id>/.
+
+    Single source of truth direction: ``data/annotations/naip/<id>/`` -> ``runs/stage25/labels/<id>/``.
+    - Rejects any corrupt package BEFORE writing any file.
+    - No-op when local working copy already matches the verified package.
+    - Never overwrites diverging local files; reports exact diffs with ``status="conflict"``.
+    """
+    package_root = Path(package_root)
+    labels_root = Path(labels_root)
+    scenes = _select_manifest_scenes(manifest_path, scene_ids)
+    verified = verify_annotation_package(
+        package_root=package_root, manifest_path=manifest_path, scene_ids=scene_ids
+    )
+    results: dict[str, dict] = {}
+
+    for entry in scenes:
+        sid = entry["id"]
+        info = verified[sid]
+        ann = info["annotation"]
+        pkg_dir = package_root / sid
+        dst_dir = labels_root / sid
+
+        pkg_label_bytes = (pkg_dir / "label.png").read_bytes()
+        pkg_geo_bytes = (pkg_dir / "polygons.geojson").read_bytes()
+        dst_label = dst_dir / "label.png"
+        dst_geo = dst_dir / "polygons.geojson"
+        dst_meta = dst_dir / "metadata.json"
+
+        conflicts: list[dict] = []
+        for fname, pkg_bytes, pkg_sha, dst_path in (
+            ("label.png", pkg_label_bytes, info["label_sha256"], dst_label),
+            ("polygons.geojson", pkg_geo_bytes, info["polygons_sha256"], dst_geo),
+        ):
+            if dst_path.is_file():
+                dst_bytes = dst_path.read_bytes()
+                if dst_bytes != pkg_bytes:
+                    conflict = {
+                        "file": fname,
+                        "target_path": str(dst_path),
+                        "target_sha256": pcs.sha256_file(dst_path),
+                        "package_sha256": pkg_sha,
+                    }
+                    if fname == "label.png":
+                        try:
+                            a_mask = tlm.read_mask(dst_path, (0, 1, 2, 255))
+                            b_mask = tlm.read_mask(pkg_dir / "label.png", (0, 1, 2, 255))
+                            conflict["differing_pixels"] = (
+                                int(np.count_nonzero(a_mask != b_mask))
+                                if a_mask.shape == b_mask.shape
+                                else None
+                            )
+                        except Exception:
+                            conflict["differing_pixels"] = None
+                    conflicts.append(conflict)
+
+        if conflicts:
+            results[sid] = {
+                "status": "conflict",
+                "conflicts": conflicts,
+                "label_sha256": info["label_sha256"],
+                "polygons_sha256": info["polygons_sha256"],
+            }
+            continue
+
+        wrote_any = False
+        if not dst_label.is_file():
+            _atomic_write_bytes(dst_label, pkg_label_bytes)
+            wrote_any = True
+        if not dst_geo.is_file():
+            _atomic_write_bytes(dst_geo, pkg_geo_bytes)
+            wrote_any = True
+
+        existing_meta = None
+        if dst_meta.is_file():
+            existing_meta = json.loads(dst_meta.read_text(encoding="utf-8"))
+        merged_meta = _merge_annotation_into_metadata(entry, ann, existing_meta)
+        if existing_meta != merged_meta:
+            _atomic_write_text(dst_meta, json.dumps(merged_meta, indent=2, ensure_ascii=False) + "\n")
+            wrote_any = True
+
+        dst_mask = tlm.read_mask(dst_label, (0, 1, 2, 255))
+        pkg_mask = tlm.read_mask(pkg_dir / "label.png", (0, 1, 2, 255))
+        results[sid] = {
+            "status": "restored" if wrote_any else "up_to_date",
+            "label_sha256": pcs.sha256_file(dst_label),
+            "polygons_sha256": pcs.sha256_file(dst_geo),
+            "png_byte_identical": dst_label.read_bytes() == pkg_label_bytes,
+            "decoded_pixel_identical": bool(np.array_equal(dst_mask, pkg_mask)),
+            "rerasterized_pixel_diffs": 0,
+        }
+
+    return results
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-gallery", action="store_true")
+    parser.add_argument("--export-annotations", action="store_true")
+    parser.add_argument("--verify-annotations", action="store_true")
+    parser.add_argument("--restore-annotations", action="store_true")
     parser.add_argument("--manifest", type=Path, default=s25b.DEFAULT_EVAL_MANIFEST)
     parser.add_argument("--labels-root", type=Path, default=s25b.DEFAULT_LABELS_ROOT)
+    parser.add_argument("--package-root", type=Path, default=DEFAULT_ANNOTATION_PACKAGE_ROOT)
     parser.add_argument("--review-root", type=Path, default=DEFAULT_REVIEW_ROOT)
     parser.add_argument("--disagreements", type=Path, default=None)
+    parser.add_argument("--scene", action="append", dest="scenes")
     args = parser.parse_args(argv)
+    if args.export_annotations:
+        res = export_portable_annotations(
+            labels_root=args.labels_root,
+            package_root=args.package_root,
+            manifest_path=args.manifest,
+            scene_ids=args.scenes,
+        )
+        print(f"Exported {len(res)} portable annotation scenes to {args.package_root}")
+        return 0
+    if args.verify_annotations:
+        res = verify_annotation_package(
+            package_root=args.package_root,
+            manifest_path=args.manifest,
+            scene_ids=args.scenes,
+        )
+        print(f"Verified {len(res)} portable annotation scenes in {args.package_root}")
+        return 0
+    if args.restore_annotations:
+        res = restore_annotations_from_package(
+            package_root=args.package_root,
+            labels_root=args.labels_root,
+            manifest_path=args.manifest,
+            scene_ids=args.scenes,
+        )
+        conflicts = [sid for sid, info in res.items() if info["status"] == "conflict"]
+        for sid, info in res.items():
+            print(f"[{info['status'].upper()}] {sid}")
+        if conflicts:
+            print(f"Conflicts detected (not overwritten): {conflicts}")
+            return 1
+        return 0
     if args.build_gallery:
         out = build_review_gallery(
             manifest_path=args.manifest,

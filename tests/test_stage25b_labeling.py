@@ -88,12 +88,20 @@ class Stage25BLabelingTests(unittest.TestCase):
             self.assertEqual(int(mask[44, 44]), 2)   # N01
             self.assertEqual(int(mask[22, 22]), 255) # U01 takes precedence over L01 overlap
 
-            # Round-trip WGS84 geometry -> pixel space matches within 0.05 px
+            # RFC 7946 §3.1.6 winding: outer WGS84 rings CCW (>0), interior holes CW (<0),
+            # and geometry projects back to pixel_rings modulo start rotation/reversal within 0.05 px.
+            outer_l01 = fc["features"][0]["geometry"]["coordinates"][0]
+            hole_l01 = fc["features"][0]["geometry"]["coordinates"][1]
+            self.assertGreater(s25l.ring_signed_area(outer_l01), 0.0)
+            self.assertLess(s25l.ring_signed_area(hole_l01), 0.0)
             geom_ring = fc["features"][1]["geometry"]["coordinates"][0]
+            self.assertGreater(s25l.ring_signed_area(geom_ring), 0.0)
             back_px = s25l.wgs84_ring_to_pixel(geom_ring, meta["crs"], meta["utm_bbox"], 0.6)
-            for orig, rt in zip([[34, 34], [54, 34], [54, 54], [34, 54], [34, 34]], back_px, strict=True):
-                self.assertAlmostEqual(orig[0], rt[0], delta=0.05)
-                self.assertAlmostEqual(orig[1], rt[1], delta=0.05)
+            self.assertLessEqual(
+                s25l.ring_equivalence_error([[34, 34], [54, 34], [54, 54], [34, 54], [34, 34]], back_px),
+                0.05,
+            )
+            self.assertEqual(s25l.check_geometry_pixel_ring_consistency(fc), [])
 
     def test_validator_rejects_duplicate_ids_and_unmasked_class1_class2_overlap(self):
         with tempfile.TemporaryDirectory() as tmp:

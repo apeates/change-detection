@@ -87,6 +87,16 @@ TINYCD_LOSS_MASKS_REQUIRED_KEYS = (
     "group",
 )
 VALID_MASK_CODES = (0, 1, 2, 255)
+ANNOTATION_METADATA_KEYS = (
+    "labeling_status",
+    "labeling_method",
+    "labeler",
+    "qa_auditor",
+    "qa_status",
+    "qa_notes",
+    "labeled_counts",
+    "label_pixel_summary",
+)
 
 
 def bboxes_overlap(box_a: list[float] | tuple[float, ...], box_b: list[float] | tuple[float, ...]) -> bool:
@@ -464,10 +474,28 @@ def load_external_demo_scenes(
     return tuple(unified)
 
 
-def build_scene_metadata(scene: dict, t1_sha: str, t2_sha: str, src_info: dict | None = None) -> dict:
-    """Build tinycd_loss_masks-compatible metadata.json record for runs/stage25/labels/<id>/."""
+def build_scene_metadata(
+    scene: dict,
+    t1_sha: str,
+    t2_sha: str,
+    src_info: dict | None = None,
+    existing_meta: dict | None = None,
+) -> dict:
+    """Build tinycd_loss_masks-compatible metadata.json while preserving existing annotations."""
     record = json.loads(json.dumps(scene))
     record["reviewed"] = False
+    if isinstance(existing_meta, dict):
+        for key in ANNOTATION_METADATA_KEYS:
+            if key in existing_meta and existing_meta[key] is not None:
+                record[key] = json.loads(json.dumps(existing_meta[key]))
+        if existing_meta.get("reviewer"):
+            record["reviewer"] = existing_meta["reviewer"]
+        existing_files = existing_meta.get("files")
+        if isinstance(existing_files, dict):
+            files_out = record.setdefault("files", {})
+            for key in ("label", "polygons"):
+                if isinstance(existing_files.get(key), dict):
+                    files_out[key] = json.loads(json.dumps(existing_files[key]))
     record.setdefault("files", {}).setdefault("t1", {})["sha256"] = t1_sha
     record.setdefault("files", {}).setdefault("t2", {})["sha256"] = t2_sha
     if src_info is not None:
@@ -621,8 +649,18 @@ def prepare_loss_eval_scenes(
             if expected_t2 and t2_sha != expected_t2:
                 raise RuntimeError(f"{sid} t2.png SHA-256 mismatch: {t2_sha} != {expected_t2}")
 
+            existing_meta = None
+            if meta_path.is_file():
+                try:
+                    existing_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    existing_meta = None
             meta_record = build_scene_metadata(
-                scene, t1_sha=t1_sha, t2_sha=t2_sha, src_info={"t1": t1_info, "t2": t2_info}
+                scene,
+                t1_sha=t1_sha,
+                t2_sha=t2_sha,
+                src_info={"t1": t1_info, "t2": t2_info},
+                existing_meta=existing_meta,
             )
             meta_tmp = _stage_json(meta_record, meta_path)
             t1_tmp.replace(t1_path)
