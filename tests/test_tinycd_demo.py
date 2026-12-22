@@ -1140,6 +1140,7 @@ class TinyCDDemoTests(unittest.TestCase):
 
     @unittest.skipUnless(_streamlit_available(), "Streamlit demo dependencies not found")
     def test_streamlit_apptest_corrupt_all255_and_unknown_reference_states(self):
+        import streamlit as st
         from streamlit.testing.v1 import AppTest
         import prepare_custom_scenes as pcs
         import stage25b_loss_eval as s25b
@@ -1204,50 +1205,60 @@ class TinyCDDemoTests(unittest.TestCase):
             mpath.write_text(json.dumps(manifest), encoding="utf-8")
 
             fake_model = _TileSignalModel()
-            with (
-                mock.patch.dict(os.environ, {"STAGE25B_LABELS_ROOT": str(labels_root)}),
-                mock.patch.object(pcs, "DEFAULT_MANIFEST_PATH", empty_custom),
-                mock.patch.object(s25b, "DEFAULT_EVAL_MANIFEST", mpath),
-                mock.patch.object(tinycd_demo, "load_model", return_value=(fake_model, {"epoch": 40, "sha256": CHECKPOINT_SHA256, "path": "mock"})),
-            ):
-                orig_loader = s25b.load_external_demo_scenes
+            mock_sha = "a" * 64
+            try:
+                with (
+                    mock.patch.dict(os.environ, {"STAGE25B_LABELS_ROOT": str(labels_root)}),
+                    mock.patch.object(pcs, "DEFAULT_MANIFEST_PATH", empty_custom),
+                    mock.patch.object(s25b, "DEFAULT_EVAL_MANIFEST", mpath),
+                    mock.patch.object(tinycd_demo, "CHECKPOINT_NAME", "mock_corrupt_ref_test.pt"),
+                    mock.patch.object(tinycd_demo, "CHECKPOINT_SHA256", mock_sha),
+                    mock.patch.object(
+                        tinycd_demo,
+                        "load_model",
+                        return_value=(fake_model, {"epoch": 40, "sha256": mock_sha, "path": "mock"}),
+                    ),
+                ):
+                    orig_loader = s25b.load_external_demo_scenes
 
-                def _fake_load(**_kw):
-                    return orig_loader(
-                        custom_manifest_path=empty_custom,
-                        custom_root=tmp / "c",
-                        stage25b_manifest_path=mpath,
-                        labels_root=labels_root,
-                    )
+                    def _fake_load(**_kw):
+                        return orig_loader(
+                            custom_manifest_path=empty_custom,
+                            custom_root=tmp / "c",
+                            stage25b_manifest_path=mpath,
+                            labels_root=labels_root,
+                        )
 
-                with mock.patch.object(s25b, "load_external_demo_scenes", side_effect=_fake_load):
-                    at = AppTest.from_file(APP_PATH, default_timeout=30).run()
-                    at.segmented_control(key="split").set_value("custom").run()
+                    with mock.patch.object(s25b, "load_external_demo_scenes", side_effect=_fake_load):
+                        at = AppTest.from_file(APP_PATH, default_timeout=30).run()
+                        at.segmented_control(key="split").set_value("custom").run()
 
-                    # 1) Corrupt reference: prediction still runs, warning shown, no Sahne F1
-                    at.selectbox(key="scene_custom").set_value("corrupt_ref").run()
-                    _button_by_label(at, "Değişimi göster").click().run()
-                    self.assertEqual(len(at.exception), 0, at.exception)
-                    self.assertTrue(any("doğrulanamadı" in w.value for w in at.warning), [w.value for w in at.warning])
-                    self.assertNotIn("Sahne F1 (manuel ref.)", {m.label for m in at.metric})
-                    self.assertEqual(at.session_state["scene_result"]["prediction"].shape, (64, 64))
+                        # 1) Corrupt reference: prediction still runs, warning shown, no Sahne F1
+                        at.selectbox(key="scene_custom").set_value("corrupt_ref").run()
+                        _button_by_label(at, "Değişimi göster").click().run()
+                        self.assertEqual(len(at.exception), 0, at.exception)
+                        self.assertTrue(any("doğrulanamadı" in w.value for w in at.warning), [w.value for w in at.warning])
+                        self.assertNotIn("Sahne F1 (manuel ref.)", {m.label for m in at.metric})
+                        self.assertEqual(at.session_state["scene_result"]["prediction"].shape, (64, 64))
 
-                    # 2) All-255 reference: NEVER shown as "Değişim yok"
-                    at.selectbox(key="scene_custom").set_value("all255_ref").run()
-                    _button_by_label(at, "Değişimi göster").click().run()
-                    self.assertEqual(len(at.exception), 0, at.exception)
-                    metrics_map = {m.label: m.value for m in at.metric}
-                    self.assertEqual(metrics_map.get("Referans Durumu"), "Değerlendirilemez")
-                    self.assertNotIn("Değişim yok", metrics_map.values())
+                        # 2) All-255 reference: NEVER shown as "Değişim yok"
+                        at.selectbox(key="scene_custom").set_value("all255_ref").run()
+                        _button_by_label(at, "Değişimi göster").click().run()
+                        self.assertEqual(len(at.exception), 0, at.exception)
+                        metrics_map = {m.label: m.value for m in at.metric}
+                        self.assertEqual(metrics_map.get("Referans Durumu"), "Değerlendirilemez")
+                        self.assertNotIn("Değişim yok", metrics_map.values())
 
-                    # 3) Unknown coverage: FP/F1 disabled, orange FP hidden from legend caption
-                    at.selectbox(key="scene_custom").set_value("unknown_cov").run()
-                    _button_by_label(at, "Değişimi göster").click().run()
-                    self.assertEqual(len(at.exception), 0, at.exception)
-                    metrics_map = {m.label: m.value for m in at.metric}
-                    self.assertIn("Etiketli Değişim Recall", metrics_map)
-                    self.assertNotIn("Sahne F1 (manuel ref.)", metrics_map)
-                    self.assertFalse(any("Turuncu" in c.value for c in at.caption), [c.value for c in at.caption])
+                        # 3) Unknown coverage: FP/F1 disabled, orange FP hidden from legend caption
+                        at.selectbox(key="scene_custom").set_value("unknown_cov").run()
+                        _button_by_label(at, "Değişimi göster").click().run()
+                        self.assertEqual(len(at.exception), 0, at.exception)
+                        metrics_map = {m.label: m.value for m in at.metric}
+                        self.assertIn("Etiketli Değişim Recall", metrics_map)
+                        self.assertNotIn("Sahne F1 (manuel ref.)", metrics_map)
+                        self.assertFalse(any("Turuncu" in c.value for c in at.caption), [c.value for c in at.caption])
+            finally:
+                st.cache_resource.clear()
 
 
 if __name__ == "__main__":
