@@ -13,6 +13,7 @@ import {
   formatSeconds,
   isBenchmarkModelAligned,
 } from "../utils/formatters";
+import { resolvePrimaryMetricKind } from "../utils/studioState";
 
 interface InspectorPanelProps {
   scene: SceneItem | null;
@@ -98,6 +99,11 @@ export function InspectorPanel({
 
   const dateRange = scene ? formatDateRange(scene.t1_date, scene.t2_date) : null;
   const modelAligned = isBenchmarkModelAligned(benchmark, activeResult);
+  const primaryMetric = resolvePrimaryMetricKind(scene, ref);
+  const splitBadgeText =
+    scene?.category_tr && scene?.split_purpose_tr
+      ? `${scene.category_tr} · ${scene.split_purpose_tr}`
+      : scene?.category_tr ?? scene?.split_purpose_tr ?? null;
 
   return (
     <aside className="inspector-gutter" aria-label="Katmanlar ve sonuçlar">
@@ -219,76 +225,30 @@ export function InspectorPanel({
                   <span lang="en">TinyCD</span> · Tek sahne özeti
                 </h3>
 
-                <div className="metric-primary">
-                  <span className="metric-primary-label">İşaretlenen alan</span>
-                  <span className="metric-primary-value mono">
-                    {formatPercent(activeResult.summary.changed_ratio)}
-                  </span>
-                  <span className="metric-primary-sub tabular-nums">
-                    {formatInteger(activeResult.summary.changed_pixels)} /{" "}
-                    {formatInteger(activeResult.summary.total_pixels)} px
-                  </span>
-                </div>
-
-                <div className="kv-list">
-                  <div className="kv-row">
-                    <span className="kv-key">
-                      En az {activeResult.summary.regions_min_pixels} px kümeler
-                    </span>
-                    <span className="kv-val mono">
-                      {formatInteger(activeResult.summary.region_count)} bölge
-                    </span>
-                  </div>
-                </div>
-                <p className="subtle-footnote">
-                  Bağlı piksel kümesi sayısıdır; bina adedi olarak yorumlanmamalıdır.
-                </p>
-
-                {ref?.error_tr && (
-                  <div className="notice-box notice-err">
-                    <Warning size={14} weight="fill" style={{ verticalAlign: "-2px", marginRight: 6 }} />
-                    {ref.error_tr}
-                  </div>
-                )}
-
-                {ref && !ref.available && !ref.error_tr && (
-                  <div className="notice-box">
-                    Bu sahnede referans maskesi yok; doğruluk metriği üretilmez.
-                  </div>
-                )}
-
-                {ref?.available && scoringState === "all_excluded" && (
-                  <div className="notice-box notice-warn">
-                    <strong>Değerlendirilemez:</strong> Referans maskesindeki tüm pikseller
-                    değerlendirme dışı (255) sınıfındadır.
-                  </div>
-                )}
-
-                {ref?.available && scoringState === "partial_or_unknown" && (
+                {primaryMetric === "scene_f1" ? (
                   <>
-                    <div className="kv-list">
-                      <div className="kv-row">
-                        <span className="kv-key">Recall</span>
-                        <span className="kv-val mono">{formatPercent(metrics?.Recall)}</span>
-                      </div>
+                    <div className="metric-primary">
+                      <span className="metric-primary-label">Sahne F1</span>
+                      <span className="metric-primary-value mono">
+                        {formatPercent(metrics?.F1)}
+                      </span>
+                      {splitBadgeText && (
+                        <span className="metric-primary-sub">{splitBadgeText}</span>
+                      )}
                     </div>
-                    <div className="notice-box notice-warn">
-                      Referans kapsamı kısmi veya bilinmiyor ({ref.coverage}); FP, F1, IoU ve
-                      Precision gösterilmez.
-                    </div>
-                  </>
-                )}
 
-                {ref?.available &&
-                  (scoringState === "has_change" || scoringState === "no_change") && (
                     <div className="kv-list">
-                      <div className="kv-row">
-                        <span className="kv-key">Sahne F1</span>
-                        <span className="kv-val mono">{formatPercent(metrics?.F1)}</span>
-                      </div>
                       <div className="kv-row">
                         <span className="kv-key">Sahne IoU</span>
                         <span className="kv-val mono">{formatPercent(metrics?.IoU)}</span>
+                      </div>
+                      <div className="kv-row">
+                        <span className="kv-key">Precision</span>
+                        <span className="kv-val mono">{formatPercent(metrics?.Precision)}</span>
+                      </div>
+                      <div className="kv-row">
+                        <span className="kv-key">Recall</span>
+                        <span className="kv-val mono">{formatPercent(metrics?.Recall)}</span>
                       </div>
                       {scoringState === "no_change" && (
                         <div className="kv-row">
@@ -296,8 +256,119 @@ export function InspectorPanel({
                           <span className="kv-val mono">{formatInteger(counts?.fp)} px</span>
                         </div>
                       )}
+                      <div className="kv-row">
+                        <span className="kv-key">İşaretlenen alan</span>
+                        <span className="kv-val mono">
+                          {formatPercent(activeResult.summary.changed_ratio)}
+                        </span>
+                      </div>
+                      <div className="kv-row">
+                        <span className="kv-key">İşaretlenen piksel</span>
+                        <span className="kv-val mono">
+                          {formatInteger(activeResult.summary.changed_pixels)} /{" "}
+                          {formatInteger(activeResult.summary.total_pixels)}
+                        </span>
+                      </div>
+                      <div className="kv-row">
+                        <span className="kv-key">
+                          En az {activeResult.summary.regions_min_pixels} px kümeler
+                        </span>
+                        <span className="kv-val mono">
+                          {formatInteger(activeResult.summary.region_count)} bölge
+                        </span>
+                      </div>
                     </div>
-                  )}
+                    <p className="subtle-footnote">
+                      Bağlı piksel kümesi sayısıdır; bina adedi olarak yorumlanmamalıdır.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="metric-primary">
+                      <span className="metric-primary-label">İşaretlenen alan</span>
+                      <span className="metric-primary-value mono">
+                        {formatPercent(activeResult.summary.changed_ratio)}
+                      </span>
+                      <span className="metric-primary-sub tabular-nums">
+                        {formatInteger(activeResult.summary.changed_pixels)} /{" "}
+                        {formatInteger(activeResult.summary.total_pixels)} px
+                      </span>
+                    </div>
+
+                    <div className="kv-list">
+                      <div className="kv-row">
+                        <span className="kv-key">
+                          En az {activeResult.summary.regions_min_pixels} px kümeler
+                        </span>
+                        <span className="kv-val mono">
+                          {formatInteger(activeResult.summary.region_count)} bölge
+                        </span>
+                      </div>
+                    </div>
+                    <p className="subtle-footnote">
+                      Bağlı piksel kümesi sayısıdır; bina adedi olarak yorumlanmamalıdır.
+                    </p>
+
+                    {ref?.error_tr && (
+                      <div className="notice-box notice-err">
+                        <Warning
+                          size={14}
+                          weight="fill"
+                          style={{ verticalAlign: "-2px", marginRight: 6 }}
+                        />
+                        {ref.error_tr}
+                      </div>
+                    )}
+
+                    {ref && !ref.available && !ref.error_tr && (
+                      <div className="notice-box">
+                        Bu sahnede referans maskesi yok; doğruluk metriği üretilmez.
+                      </div>
+                    )}
+
+                    {ref?.available && scoringState === "all_excluded" && (
+                      <div className="notice-box notice-warn">
+                        <strong>Değerlendirilemez:</strong> Referans maskesindeki tüm pikseller
+                        değerlendirme dışı (255) sınıfındadır.
+                      </div>
+                    )}
+
+                    {ref?.available && scoringState === "partial_or_unknown" && (
+                      <>
+                        <div className="kv-list">
+                          <div className="kv-row">
+                            <span className="kv-key">Recall</span>
+                            <span className="kv-val mono">{formatPercent(metrics?.Recall)}</span>
+                          </div>
+                        </div>
+                        <div className="notice-box notice-warn">
+                          Referans kapsamı kısmi veya bilinmiyor ({ref.coverage}); FP, F1, IoU ve
+                          Precision gösterilmez.
+                        </div>
+                      </>
+                    )}
+
+                    {ref?.available &&
+                      (scoringState === "has_change" || scoringState === "no_change") && (
+                        <div className="kv-list">
+                          <div className="kv-row">
+                            <span className="kv-key">Sahne F1</span>
+                            <span className="kv-val mono">{formatPercent(metrics?.F1)}</span>
+                          </div>
+                          <div className="kv-row">
+                            <span className="kv-key">Sahne IoU</span>
+                            <span className="kv-val mono">{formatPercent(metrics?.IoU)}</span>
+                          </div>
+                          {scoringState === "no_change" && (
+                            <div className="kv-row">
+                              <span className="kv-key">Yanlış alarm (FP)</span>
+                              <span className="kv-val mono">{formatInteger(counts?.fp)} px</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                  </>
+                )}
 
                 {ref?.warning_tr && (
                   <div className="notice-box notice-warn">{ref.warning_tr}</div>
@@ -324,16 +395,18 @@ export function InspectorPanel({
                   <div className="kv-list">
                     {ref?.available && scoringState !== "all_excluded" && (
                       <>
-                        {ref.full_coverage && (
+                        {primaryMetric !== "scene_f1" && ref.full_coverage && (
                           <div className="kv-row">
                             <span className="kv-key">Precision</span>
                             <span className="kv-val mono">{formatPercent(metrics?.Precision)}</span>
                           </div>
                         )}
-                        <div className="kv-row">
-                          <span className="kv-key">Recall</span>
-                          <span className="kv-val mono">{formatPercent(metrics?.Recall)}</span>
-                        </div>
+                        {primaryMetric !== "scene_f1" && (
+                          <div className="kv-row">
+                            <span className="kv-key">Recall</span>
+                            <span className="kv-val mono">{formatPercent(metrics?.Recall)}</span>
+                          </div>
+                        )}
                         {counts && counts.lost_pixels !== null && (
                           <div className="kv-row">
                             <span className="kv-key">Kayıp yapı recall</span>

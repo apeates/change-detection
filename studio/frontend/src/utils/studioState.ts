@@ -1,8 +1,9 @@
-import type { LayerKey, SceneGroupId, ViewMode } from "../types/studio";
+import type { LayerKey, ResultReferenceInfo, SceneGroupId, SceneItem, ViewMode } from "../types/studio";
 import { DEFAULT_SPLIT } from "./swipeCamera";
 
 export type TopCatalogMode = "external" | "levir";
 export type LevirSubGroup = "levir_train" | "levir_val" | "levir_test";
+export type PrimaryMetricKind = "scene_f1" | "changed_area";
 
 export const DEFAULT_CATALOG_GROUP: SceneGroupId = "external_all";
 export const DEFAULT_LEVIR_SUBGROUP: LevirSubGroup = "levir_val";
@@ -27,6 +28,32 @@ export function resolveGroupForTopMode(
     return "external_all";
   }
   return lastLevirSubGroup;
+}
+
+/**
+ * Decide which metric takes primary hero placement in InspectorPanel:
+ * - LEVIR-CD train/val/test with a valid full-frame reference: "scene_f1"
+ * - External scenes (with or without reference) or missing/partial/all-excluded refs: "changed_area"
+ */
+export function resolvePrimaryMetricKind(
+  scene: Pick<SceneItem, "group"> | null,
+  reference: Pick<
+    ResultReferenceInfo,
+    "available" | "full_coverage" | "scoring_state" | "error_tr"
+  > | null,
+): PrimaryMetricKind {
+  if (
+    scene &&
+    isLevirGroup(scene.group) &&
+    reference &&
+    reference.available &&
+    reference.full_coverage &&
+    !reference.error_tr &&
+    (reference.scoring_state === "has_change" || reference.scoring_state === "no_change")
+  ) {
+    return "scene_f1";
+  }
+  return "changed_area";
 }
 
 export interface PredictionRevealResult {

@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { formatPercent } from "./formatters";
 import {
   DEFAULT_CATALOG_GROUP,
   DEFAULT_LEVIR_SUBGROUP,
   isLevirGroup,
   resolveGroupForTopMode,
   resolvePredictionReveal,
+  resolvePrimaryMetricKind,
   topModeForGroup,
 } from "./studioState";
 
-describe("studio state rules (reveal and catalog groups)", () => {
+describe("studio state rules (reveal, catalog groups, and metric priority)", () => {
   it("opens a new prediction in centered swipe mode once and ignores repeats for the same result", () => {
     const first = resolvePredictionReveal("res_1", null);
     expect(first).toEqual({
@@ -42,5 +44,49 @@ describe("studio state rules (reveal and catalog groups)", () => {
     expect(resolveGroupForTopMode("external", "levir_train")).toBe("external_all");
     expect(resolveGroupForTopMode("levir", "levir_train")).toBe("levir_train");
     expect(resolveGroupForTopMode("levir", "levir_test")).toBe("levir_test");
+  });
+
+  it("prioritizes Sahne F1 for LEVIR-CD valid references and İşaretlenen alan for external or invalid refs", () => {
+    const validRef = {
+      available: true,
+      full_coverage: true,
+      scoring_state: "has_change" as const,
+      error_tr: null,
+    };
+    const noChangeRef = {
+      available: true,
+      full_coverage: true,
+      scoring_state: "no_change" as const,
+      error_tr: null,
+    };
+
+    expect(resolvePrimaryMetricKind({ group: "levir_train" }, validRef)).toBe("scene_f1");
+    expect(resolvePrimaryMetricKind({ group: "levir_val" }, validRef)).toBe("scene_f1");
+    expect(resolvePrimaryMetricKind({ group: "levir_test" }, noChangeRef)).toBe("scene_f1");
+
+    // External scenes keep changed_area as primary metric even with full manual reference.
+    expect(resolvePrimaryMetricKind({ group: "external_all" }, validRef)).toBe("changed_area");
+    expect(resolvePrimaryMetricKind({ group: "featured" }, validRef)).toBe("changed_area");
+
+    // Missing, partial, all-excluded, or errored refs fall back to changed_area.
+    expect(
+      resolvePrimaryMetricKind({ group: "levir_val" }, { ...validRef, available: false }),
+    ).toBe("changed_area");
+    expect(
+      resolvePrimaryMetricKind(
+        { group: "levir_val" },
+        { ...validRef, full_coverage: false, scoring_state: "partial_or_unknown" },
+      ),
+    ).toBe("changed_area");
+    expect(
+      resolvePrimaryMetricKind(
+        { group: "levir_val" },
+        { ...validRef, scoring_state: "all_excluded" },
+      ),
+    ).toBe("changed_area");
+
+    // Valid zero F1 stays %0,00 while undefined null F1 renders Tanımsız.
+    expect(formatPercent(0)).toBe("%0,00");
+    expect(formatPercent(null)).toBe("Tanımsız");
   });
 });
