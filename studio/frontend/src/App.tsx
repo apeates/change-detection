@@ -222,7 +222,7 @@ export function App() {
       }
       setResult(response);
       setActiveLayer("prediction");
-      setViewMode("after");
+      setViewMode("swipe");
       setPredicting(false);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {

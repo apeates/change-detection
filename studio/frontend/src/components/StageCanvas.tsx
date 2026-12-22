@@ -17,6 +17,7 @@ import type {
   ViewMode,
 } from "../types/studio";
 import { formatDateRange } from "../utils/formatters";
+import { resolvePredictionReveal } from "../utils/studioState";
 import {
   canPanCamera,
   clamp,
@@ -133,6 +134,7 @@ export function StageCanvas({
     key: null,
     image: null,
   });
+  const lastCenteredResultIdRef = useRef<string | null>(null);
   const rafRef = useRef<number | null>(null);
 
   const [zoomPercent, setZoomPercent] = useState(100);
@@ -285,12 +287,25 @@ export function StageCanvas({
     };
   }, [schedulePaint, syncZoomUi]);
 
-  // Clear all cached overlays when result changes or clears (prevents stale masks on new scenes).
+  // Clear all cached overlays when result changes or clears, and center swipe divider ONCE
+  // per newly arrived result_id without resetting zoom or camera focus.
   useEffect(() => {
     const prevCache = overlayCacheRef.current;
     prevCache.forEach((img) => closeDecoded(img));
     prevCache.clear();
     activeOverlayRef.current = { key: null, image: null };
+
+    const resultId = result?.result_id ?? null;
+    if (!resultId) {
+      lastCenteredResultIdRef.current = null;
+    } else {
+      const reveal = resolvePredictionReveal(resultId, lastCenteredResultIdRef.current);
+      if (reveal?.shouldCenterDivider) {
+        lastCenteredResultIdRef.current = resultId;
+        splitRef.current = reveal.centeredSplit;
+        setSplitAriaValue(Math.round(reveal.centeredSplit * 100));
+      }
+    }
     schedulePaint();
   }, [result?.result_id, schedulePaint]);
 
