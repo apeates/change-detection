@@ -1563,6 +1563,7 @@ class TinyCDDemoTests(unittest.TestCase):
     def test_streamlit_apptest_corrupt_all255_and_unknown_reference_states(self):
         import streamlit as st
         from streamlit.testing.v1 import AppTest
+        from change_detection.scenes import external_catalog
         from change_detection.scenes import prepare_custom_scenes as pcs
         from change_detection.scenes import stage25b_loss_eval as s25b
 
@@ -1653,7 +1654,7 @@ class TinyCDDemoTests(unittest.TestCase):
                         return_value=(fake_model, {"epoch": 40, "sha256": mock_sha, "path": "mock"}),
                     ),
                 ):
-                    orig_loader = s25b.load_external_demo_scenes
+                    orig_loader = external_catalog.load_external_demo_scenes
 
                     def _fake_load(**_kw):
                         return orig_loader(
@@ -1664,7 +1665,7 @@ class TinyCDDemoTests(unittest.TestCase):
                             annotation_package_root=pkg_root,
                         )
 
-                    with mock.patch.object(s25b, "load_external_demo_scenes", side_effect=_fake_load):
+                    with mock.patch.object(external_catalog, "load_external_demo_scenes", side_effect=_fake_load):
                         at = AppTest.from_file(APP_PATH, default_timeout=30).run()
                         at.segmented_control(key="split").set_value("custom").run()
 
