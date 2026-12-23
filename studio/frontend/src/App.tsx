@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  downloadPngFromUrl,
   fetchBenchmark,
   fetchHealth,
   fetchScenes,
@@ -19,6 +20,7 @@ import {
 } from "./designSystem";
 import type {
   BenchmarkResponse,
+  DownloadKind,
   InputDirection,
   LayerKey,
   PredictResponse,
@@ -76,8 +78,11 @@ export function App() {
   const [result, setResult] = useState<PredictResponse | null>(null);
   const [resultExpired, setResultExpired] = useState<boolean>(false);
   const [bannerError, setBannerError] = useState<BannerNotice | null>(null);
+  const [downloadMenuOpen, setDownloadMenuOpen] = useState<boolean>(false);
+  const [downloadingKind, setDownloadingKind] = useState<DownloadKind | null>(null);
 
   const predictAbortRef = useRef<AbortController | null>(null);
+  const downloadAbortRef = useRef<AbortController | null>(null);
   const predictTokenRef = useRef<number>(0);
   const selectedSceneRef = useRef<SceneItem | null>(null);
   const directionRef = useRef<InputDirection>(direction);
@@ -147,9 +152,13 @@ export function App() {
     predictTokenRef.current += 1;
     predictAbortRef.current?.abort();
     predictAbortRef.current = null;
+    downloadAbortRef.current?.abort();
+    downloadAbortRef.current = null;
     setPredicting(false);
     setResult(null);
     setResultExpired(false);
+    setDownloadMenuOpen(false);
+    setDownloadingKind(null);
     setActiveLayer("original");
     if (resetViewMode) {
       setViewMode("swipe");
@@ -278,6 +287,8 @@ export function App() {
   const handleResultExpired = useCallback((message: string) => {
     setResult(null);
     setActiveLayer("original");
+    setDownloadMenuOpen(false);
+    setDownloadingKind(null);
     setResultExpired(true);
     setBannerError({ message, isExpired: true, isWarning: true });
   }, []);
@@ -293,6 +304,58 @@ export function App() {
   )
     ? result
     : null;
+
+  const handleDownloadPng = useCallback(
+    async (kind: DownloadKind) => {
+      if (!activeSceneResult || downloadingKind !== null) return;
+      const url =
+        activeSceneResult.downloads?.[kind] ??
+        (kind === "comparison" ? activeSceneResult.comparison_download_url : undefined);
+      if (!url) return;
+
+      downloadAbortRef.current?.abort();
+      const controller = new AbortController();
+      downloadAbortRef.current = controller;
+      const targetResultId = activeSceneResult.result_id;
+      const dirSlug = activeSceneResult.direction === "reverse" ? "t2-t1" : "t1-t2";
+      const kindSlug =
+        kind === "comparison"
+          ? "karsilastirma"
+          : kind === "prediction"
+            ? "tahmin"
+            : kind === "error"
+              ? "hata_analizi"
+              : "olasilik";
+      const fallbackName = `${activeSceneResult.scene_id ?? "sahne"}_${dirSlug}_${kindSlug}.png`;
+
+      setDownloadingKind(kind);
+      try {
+        await downloadPngFromUrl(url, fallbackName, controller.signal);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        if (result?.result_id !== targetResultId) {
+          return;
+        }
+        if (err instanceof StudioApiError && err.status === 410) {
+          handleResultExpired(err.messageTr);
+          return;
+        }
+        setBannerError({
+          message:
+            err instanceof StudioApiError
+              ? err.messageTr
+              : "Görsel indirilirken bir hata oluştu.",
+        });
+      } finally {
+        if (!controller.signal.aborted) {
+          setDownloadingKind(null);
+        }
+      }
+    },
+    [activeSceneResult, downloadingKind, result?.result_id, handleResultExpired],
+  );
 
   return (
     <div className="studio-shell">
@@ -360,7 +423,14 @@ export function App() {
             onChangeOpacity={setOpacityPercent}
             benchmark={benchmark}
             benchmarkError={benchmarkError}
-            onClose={() => setInspectorOpen(false)}
+            onDownloadPng={handleDownloadPng}
+            downloadingKind={downloadingKind}
+            downloadMenuOpen={downloadMenuOpen}
+            onToggleDownloadMenu={setDownloadMenuOpen}
+            onClose={() => {
+              setDownloadMenuOpen(false);
+              setInspectorOpen(false);
+            }}
           />
         </div>
       </main>

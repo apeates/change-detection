@@ -1,4 +1,5 @@
-import { CaretDown, Info, Stack, Warning, X } from "@phosphor-icons/react";
+import { useEffect, useRef } from "react";
+import { CaretDown, DownloadSimple, Info, Stack, Warning, X } from "@phosphor-icons/react";
 import { SEMANTIC_COLORS } from "../designSystem";
 import type {
   BenchmarkResponse,
@@ -121,11 +122,92 @@ export function InspectorPanel({
   const primaryMetric = resolvePrimaryMetricKind(scene, ref);
   const splitBadgeText = scene?.category_tr ?? null;
   const actualOrderText = isReverse ? "T2 → T1" : "T1 → T2";
-  // Keep optional download props referenced until Commit 2 wires the dropdown UI.
-  void onDownloadPng;
-  void downloadingKind;
-  void downloadMenuOpen;
-  void onToggleDownloadMenu;
+
+  const downloadWrapRef = useRef<HTMLDivElement | null>(null);
+  const downloadTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  useEffect(() => {
+    if (!downloadMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (downloadWrapRef.current && !downloadWrapRef.current.contains(e.target as Node)) {
+        onToggleDownloadMenu?.(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [downloadMenuOpen, onToggleDownloadMenu]);
+
+  useEffect(() => {
+    if (!downloadMenuOpen) return;
+    const firstEnabled = menuItemRefs.current.find((el) => el && !el.disabled);
+    firstEnabled?.focus();
+  }, [downloadMenuOpen]);
+
+  const canDownloadError = Boolean(hasErrorLayer && activeResult?.downloads?.error);
+  const downloadOptions: Array<{
+    kind: DownloadKind;
+    label: string;
+    desc: string;
+    enabled: boolean;
+    reason?: string;
+  }> = [
+    {
+      kind: "comparison",
+      label: "Karşılaştırma görseli",
+      desc: "İki tarih, TinyCD tahmini ve uygun referansta hata analizi",
+      enabled: Boolean(activeResult?.downloads?.comparison || activeResult?.comparison_download_url),
+    },
+    {
+      kind: "prediction",
+      label: "Tahmin görseli",
+      desc: "İkinci girdi üzerinde mavi TinyCD değişim tahmini",
+      enabled: Boolean(activeResult?.downloads?.prediction),
+    },
+    {
+      kind: "error",
+      label: "Hata analizi",
+      desc: "İkinci girdi üzerinde hata renkleri ve Türkçe lejant",
+      enabled: canDownloadError,
+      reason: canDownloadError ? undefined : errorDisabledReason,
+    },
+    {
+      kind: "probability",
+      label: "Olasılık haritası",
+      desc: "0–1 değişim skoru ve eşik ölçeği (termal ölçüm değil)",
+      enabled: Boolean(activeResult?.downloads?.probability),
+    },
+  ];
+
+  const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const enabledItems = menuItemRefs.current.filter(
+      (el): el is HTMLButtonElement => Boolean(el && !el.disabled),
+    );
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      onToggleDownloadMenu?.(false);
+      downloadTriggerRef.current?.focus();
+      return;
+    }
+    if (enabledItems.length === 0) return;
+    const currentIdx = enabledItems.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      const next = enabledItems[(currentIdx + 1) % enabledItems.length];
+      next?.focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      const prev = enabledItems[(currentIdx - 1 + enabledItems.length) % enabledItems.length];
+      prev?.focus();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      enabledItems[0]?.focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      enabledItems[enabledItems.length - 1]?.focus();
+    }
+  };
 
   return (
     <aside className="inspector-gutter" aria-label="Katmanlar ve sonuçlar">
@@ -253,6 +335,63 @@ export function InspectorPanel({
                     onChange={(e) => onChangeOpacity(Number(e.target.value))}
                   />
                 </div>
+
+                {onDownloadPng && onToggleDownloadMenu && (
+                  <div className="download-menu-wrap" ref={downloadWrapRef}>
+                    <button
+                      ref={downloadTriggerRef}
+                      type="button"
+                      className="download-trigger-btn"
+                      aria-haspopup="menu"
+                      aria-expanded={downloadMenuOpen}
+                      disabled={downloadingKind !== null}
+                      onClick={() => onToggleDownloadMenu(!downloadMenuOpen)}
+                    >
+                      <span className="download-trigger-left">
+                        <DownloadSimple size={16} weight="regular" aria-hidden="true" />
+                        <span>{downloadingKind ? "Hazırlanıyor..." : "Görseli indir"}</span>
+                      </span>
+                      <CaretDown size={14} aria-hidden="true" />
+                    </button>
+
+                    {downloadMenuOpen && (
+                      <div
+                        className="download-menu"
+                        role="menu"
+                        aria-label="PNG indirme seçenekleri"
+                        onKeyDown={handleMenuKeyDown}
+                      >
+                        <div className="download-menu-hint">
+                          Tam sahne, sabit rapor opaklığıyla indirilir.
+                        </div>
+                        {downloadOptions.map((opt, idx) => (
+                          <button
+                            key={opt.kind}
+                            ref={(el) => {
+                              menuItemRefs.current[idx] = el;
+                            }}
+                            type="button"
+                            role="menuitem"
+                            className="download-menu-item"
+                            disabled={!opt.enabled || downloadingKind !== null}
+                            onClick={() => {
+                              onToggleDownloadMenu(false);
+                              onDownloadPng(opt.kind);
+                            }}
+                          >
+                            <span className="download-item-top">
+                              <span className="download-item-label">{opt.label}</span>
+                              {!opt.enabled && opt.reason && (
+                                <span className="layer-disabled-reason">{opt.reason}</span>
+                              )}
+                            </span>
+                            <span className="download-item-desc">{opt.desc}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="inspector-section">
