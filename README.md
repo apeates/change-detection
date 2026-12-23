@@ -1,6 +1,8 @@
 # Uydu Görüntülerinden Otomatik Bina Değişimi Tespiti
 
-Bu proje, aynı bölgenin iki farklı tarihte çekilmiş yüksek çözünürlüklü RGB görüntüsünü karşılaştırarak yeni yapılan veya yıkılan binaları piksel düzeyinde tespit eder. Çalışma klasik fark yöntemlerinden kendi küçük U-Net modellerimize, ardından TinyCD mimarisinin standart ve Temporal Swap eğitimlerine ilerler ve Mac üzerinde çevrimdışı çalışan bir Streamlit uygulaması sunar.
+Bu proje, aynı bölgenin iki farklı tarihte çekilmiş yüksek çözünürlüklü RGB görüntülerinden bina değişimlerini piksel düzeyinde tespit eder. TinyCD tek bir değişim maskesi üretir. Yapım ve kayıp ayrımı, varsa yön bilgisi içeren referans etiketlerinden gelir.
+
+Ana uygulama **Building Change Detection Studio** (React ve FastAPI), ilk kurulumdan sonra yerel çalışır. Görüntüleri iki sırada da inceleyebilir, Piksel Farkı, Siamese U-Net ve TinyCD sonuçlarını aynı kadrajda karşılaştırabilir ve PNG indirebilirsiniz. Streamlit sürümü yedek olarak korunur.
 
 ## Veri ve Değerlendirme Protokolü
 
@@ -107,27 +109,33 @@ Demo ilk kurulum tamamlandıktan sonra çevrimdışı çalışır. Doğrulama g�
      .venv/bin/python -B stage25b_labeling.py --restore-annotations
      ```
 
-7. **Canlı demo ve yerel Studio API:** Kurulum sonrası çevrimdışı olarak başlat:
+7. **Studio kurulumu ve çalıştırma**. Node.js ve npm kurulu olmalı. Proje kökünde bağımlılıkları bir kez kur:
 
-   - Streamlit demosu (**http://127.0.0.1:8501**):
+   ```sh
+   .venv/bin/python -m pip install --target artifacts/studio/deps -r requirements-studio.txt
+   npm --prefix studio/frontend ci
+   ```
 
-     ```sh
-     ./run_tinycd_demo.sh
-     ```
+   İlk terminalde [yerel API'yi](docs/studio_api.md) başlat:
 
-   - Yerel FastAPI arka ucu (**http://127.0.0.1:8000**, ayrıntılar için [docs/studio_api.md](docs/studio_api.md)):
+   ```sh
+   ./run_studio_api.sh
+   ```
 
-     ```sh
-     .venv/bin/python -m pip install --target artifacts/studio/deps -r requirements-studio.txt
-     ./run_studio_api.sh
-     ```
+   İkinci terminalde proje kökünden arayüzü başlat:
+
+   ```sh
+   npm --prefix studio/frontend run dev
+   ```
+
+   [Studio'yu aç](http://127.0.0.1:5173/). Katalogdan bir sahne seçip **Değişimi göster** düğmesine bas. **Kıyas** iki tarih arasında geçiş sağlar. **Yöntem kıyası** üç yöntemin sonucunu yan yana gösterir. Girdi sırası değiştiğinde yeniden tahmin başlat. **Görseli indir** menüsünde karşılaştırma, tahmin, olasılık haritası ve uygun referans varsa hata analizi bulunur.
 
 Ayrıntılı sunum adımları için [docs/tinycd_demo.md](docs/tinycd_demo.md) dosyasına, yerel API sözleşmesi için [docs/studio_api.md](docs/studio_api.md) dosyasına, geçmiş deney kayıtları ve araçları için [research_summary.md](research_summary.md) ile [docs/tinycd_models.md](docs/tinycd_models.md) dosyalarına bak.
 
 ## Komut Ayrımı (Demo, API, Hazırlama, Araştırma)
 
 - **Streamlit demosu (yedek):** `./run_tinycd_demo.sh` (varsayılan `epoch_40-485be246.pt`, çevrimdışı).
-- **Yerel Studio API:** `./run_studio_api.sh` (`http://127.0.0.1:8000`, tek worker, 5 seçili dış sahne + yükleme + kıyas).
+- **Yerel Studio API:** `./run_studio_api.sh` (`http://127.0.0.1:8000`, tek worker, 16 dış sahne ve yerelde bulunan LEVIR-CD bölümleri).
 - **Veri hazırlama ve etiket kurtarma:** `prepare_custom_scenes.py`, `stage25b_loss_eval.py` (NAIP görüntüleri), `stage25b_labeling.py --restore-annotations` (izlenen 9 sahne etiketi).
 - **Geçmiş deneyler ve denetim (tarihsel / araştırma):** `results/tinycd/` arşivleri, `tinycd_direction_audit.py` (açıkça eski `epoch_40-cae2a604.pt` doğrulama kaydı için sabitlenmiştir), `train_tinycd.py`, `train_unet.py`, `evaluate_test.py`, `benchmark_levir.py`, `levir_bit_crosscheck.py`, `oscd_pilot.py`.
 
@@ -140,7 +148,8 @@ MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl PYTHONPATH=artifacts/studio/dep
 
 ## Proje Yapısı
 
-- `studio/backend/`, `run_studio_api.sh`, `requirements-studio.txt`: Yerel FastAPI arka ucu (`127.0.0.1:8000`), 5 sahnelik ana seçki, multipart yükleme doğrulaması, sınırlı bellek deposu ve tek karşılaştırma PNG dışa aktarımı.
+- `studio/backend/`, `run_studio_api.sh`, `requirements-studio.txt`: Yerel FastAPI arka ucu (`127.0.0.1:8000`), sahne kataloğu, sıralı görüntü çiftleri, yöntem kıyası ve PNG çıktıları.
+- `studio/frontend/`: React ve TypeScript ile görüntü inceleme, katmanlar ve eş zamanlı yöntem kıyası.
 - `streamlit_tinycd.py`, `tinycd_demo.py`, `tinycd_demo_images.py`, `run_tinycd_demo.sh`: Ortak Temporal Swap TinyCD çıkarım/metrik çekirdeği (`64-2048 px` yansıtmalı parçalama, 255-hariç hata analizi) ve çalışan Streamlit yedek demosu.
 - `prepare_custom_scenes.py`, `custom_scenes.json`: 7 etiketsiz LEVIR dışı NAIP sahnesi hazırlık betiği ve kataloğu.
 - `data/annotations/naip/`: 9 NAIP sahnesi için Git'te izlenen taşınabilir etiket kaynak paketi (`polygons.geojson`, `label.png`, `annotation.json`; tek doğruluk kaynağı).
