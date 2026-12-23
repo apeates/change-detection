@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from levir_tiles import iter_tiles, orient_tile
+from change_detection.data.levir_tiles import iter_tiles, orient_tile
 
 
 class LevirTileTests(unittest.TestCase):

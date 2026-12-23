@@ -7,9 +7,9 @@ from dataclasses import dataclass
 from functools import partial
 from itertools import islice
 
-from evaluate_s2looking import IMAGE_SHAPE, S2LookingSplit
-from levir_data import DatasetError, list_samples, load_pair
-from levir_tiles import TILE_SIZE, iter_tiles
+from change_detection.data.levir_data import DatasetError, list_samples, load_pair
+from change_detection.data.levir_tiles import TILE_SIZE, iter_tiles
+from change_detection.data.s2looking_data import IMAGE_SHAPE, S2LookingSplit
 
 
 LEVIR = "LEVIR-CD"

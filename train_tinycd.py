@@ -24,12 +24,12 @@ import numpy as np
 import torch
 from torch import nn
 
-from baseline_diff import metrics_from_counts
-from levir_data import split_fingerprint
-from tinycd_data import (
+from change_detection.data.levir_data import split_fingerprint
+from change_detection.data.tinycd_data import (
     BATCH_SIZE, COORDINATES, SEED, TILE_SIZE, PatchDataset, atomic_json, batch_signature,
     file_hash, hash_json, inventory, make_loader, prepare_cache, rng_for,
 )
+from change_detection.evaluation.metrics import metrics_from_counts
 
 
 PILOT_EPOCHS = 10

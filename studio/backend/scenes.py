@@ -13,9 +13,9 @@ from dataclasses import dataclass
 from pathlib import Path
 import re
 
-import levir_data
+from change_detection.data import levir_data
 import stage25b_loss_eval as s25b
-import tinycd_demo as td
+from change_detection.inference import tinycd as td
 
 
 FEATURED_EXTERNAL_SCENES: tuple[tuple[str, str], ...] = (

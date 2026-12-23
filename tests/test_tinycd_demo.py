@@ -13,12 +13,12 @@ import numpy as np
 from PIL import Image
 import torch
 
-from baseline_diff import change_counts, metrics_from_counts
-import levir_data
-from levir_data import DEFAULT_DATA_ROOT
-from levir_tiles import TILE_SIZE
-import tinycd_demo
-from tinycd_demo import (
+from change_detection.evaluation.metrics import change_counts, metrics_from_counts
+from change_detection.data import levir_data
+from change_detection.data.levir_data import DEFAULT_DATA_ROOT
+from change_detection.data.levir_tiles import TILE_SIZE
+from change_detection.inference import tinycd as tinycd_demo
+from change_detection.inference.tinycd import (
     ARTIFACTS, CHECKPOINT_NAME, CHECKPOINT_SHA256, LEGACY_CHECKPOINT_NAME,
     LEGACY_CHECKPOINT_SHA256, MAX_SCENE_SIZE, MIN_SCENE_SIZE,
     MODEL_SOURCE_HASHES, SCENE_SIZE, SIAMESE_CHECKPOINT, SIAMESE_SHA256,
@@ -27,7 +27,7 @@ from tinycd_demo import (
     metrics_from_counts_with_ignore, pad_for_tiling, predict_probabilities,
     predict_scene, predict_siamese_scene, tile_count_for_shape,
 )
-from tinycd_demo_images import (
+from change_detection.visualization.tinycd_demo_images import (
     _layout_comparison_footer, comparison_image, error_legend_caption,
     error_legend_items, error_overlay, mask_png, prediction_overlay,
     probability_heatmap, reference_mask_overlay,
@@ -420,7 +420,7 @@ class TinyCDDemoTests(unittest.TestCase):
 
             corrupt = Path(folder) / "corrupt.pt"
             corrupt.write_bytes(b"not-a-valid-siamese-checkpoint")
-            with mock.patch("train_unet.load_model") as loader:
+            with mock.patch("change_detection.inference.siamese.load_unet_model") as loader:
                 with self.assertRaisesRegex(ValueError, "SHA-256"):
                     load_siamese_model(corrupt)
                 loader.assert_not_called()
@@ -1033,7 +1033,7 @@ class TinyCDDemoTests(unittest.TestCase):
     )
     def test_shared_python_pipeline_val_and_external_scenes_without_ui(self):
         import stage25b_loss_eval as s25b
-        from tinycd_demo_images import triptych_comparison_image
+        from change_detection.visualization.tinycd_demo_images import triptych_comparison_image
 
         bench = tinycd_demo.load_archived_benchmark()
         self.assertEqual(bench["official_pairs"], 128)
@@ -1293,7 +1293,7 @@ class TinyCDDemoTests(unittest.TestCase):
             corrupt = Path(folder) / "siamese_bad.pt"
             corrupt.write_bytes(b"corrupted-checkpoint-bytes")
             with mock.patch.object(tinycd_demo, "SIAMESE_CHECKPOINT", corrupt):
-                with mock.patch("train_unet.load_model") as loader:
+                with mock.patch("change_detection.inference.siamese.load_unet_model") as loader:
                     at = AppTest.from_file(APP_PATH, default_timeout=30).run()
                     _button_by_label(at, "Değişimi göster").click().run()
                     at.segmented_control(key="view_mode_ref").set_value("Yöntem Kıyası").run()

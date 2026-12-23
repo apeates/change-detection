@@ -14,17 +14,16 @@ from matplotlib.patches import Patch
 import numpy as np
 import torch
 
-from baseline_diff import change_counts, metrics_from_counts
-from early_fusion_unet import EarlyFusionUNet
+from change_detection.data.levir_data import DEFAULT_DATA_ROOT, list_samples, load_pair
+from change_detection.data.levir_tiles import TILE_SIZE, iter_tiles
+from change_detection.evaluation.metrics import COUNT_FIELDS, change_counts, metrics_from_counts, resampled_f1
+from change_detection.models.early_fusion_unet import EarlyFusionUNet
 from evaluate_baseline import CSV_FIELDS, ERROR_COLORS, select_examples
-from levir_data import DEFAULT_DATA_ROOT, list_samples, load_pair
-from levir_tiles import TILE_SIZE, iter_tiles
 from train_unet import batch_tiles, load_model
 
 
 SWEEP_THRESHOLDS = (0.15, 0.25, 0.35, 0.50, 0.65, 0.75, 0.85)
 SWEEP_FIELDS = ("threshold", *CSV_FIELDS[1:], "blank_mask_fp_pixels", "blank_mask_fp_rate")
-COUNT_FIELDS = ("tp", "fp", "fn")
 
 
 @torch.inference_mode()
@@ -135,11 +134,6 @@ def write_per_image(path, rows):
         writer = csv.DictWriter(file, fieldnames=CSV_FIELDS)
         writer.writeheader()
         writer.writerows(rows)
-
-
-def resampled_f1(counts, indices):
-    totals = counts[indices].sum(axis=1)
-    return np.array([metrics_from_counts(*row)["F1"] for row in totals.tolist()])
 
 
 def compare_validation(baseline_dir, candidate_dir):

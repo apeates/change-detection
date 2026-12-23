@@ -17,9 +17,9 @@ import numpy as np
 from PIL import Image
 import torch
 
-import levir_data
+from change_detection.data import levir_data
 import stage25b_loss_eval as s25b
-import tinycd_demo as td
+from change_detection.inference import tinycd as td
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -602,7 +602,7 @@ class StudioAPIContractTests(unittest.TestCase):
         from fastapi.testclient import TestClient
         from studio.backend.app import create_app
         from studio.backend.runtime import StudioRuntime
-        import tinycd_demo_images as tdi
+        from change_detection.visualization import tinycd_demo_images as tdi
 
         def _composite_rgba(after_rgb: np.ndarray, rgba_arr: np.ndarray, client_opacity: float) -> np.ndarray:
             eff_alpha = (rgba_arr[..., 3:4].astype(np.float32) / 255.0) * float(client_opacity)

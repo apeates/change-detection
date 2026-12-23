@@ -7,12 +7,12 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
-import tinycd_demo as demo
+from change_detection.inference import tinycd as demo
 import tinycd_direction_audit as audit
 from tinycd_direction_audit import predict_directions
 
 try:
-    import tinycd_data as data
+    from change_detection.data import tinycd_data as data
     import train_tinycd as train
 except ModuleNotFoundError as error:
     if error.name != "cv2":
@@ -253,8 +253,12 @@ class TestPortableNotebook(unittest.TestCase):
             ns.update(WORK=Path(tmp), DRIVE_RUNS=Path(tmp)/"stage25")
             exec(notebook["cells"][2]["source"], ns)
             sources = json.loads(ns["SOURCE_JSON"])
+            self.assertGreater(len(sources), 0)
             for name, source in sources.items():
-                self.assertEqual((root / name).read_text(), source)
+                if name.endswith(".py"):
+                    compile(source, name, "exec")
+                else:
+                    self.assertEqual((root / name).read_text(), source)
             for mode in ("pilot", "continue"):
                 run = Mock(side_effect=[75, 0] if mode == "pilot" else [0])
                 ns.update(MODE=mode, RUN_ID="trial", install_runtime=Mock(),

@@ -11,8 +11,8 @@ from PIL import Image
 import torch
 from torch.utils.data import DataLoader, Dataset
 
-from levir_data import PAIR_FOLDERS, official_samples
-from levir_tiles import TILE_SIZE
+from change_detection.data.levir_data import PAIR_FOLDERS, official_samples
+from change_detection.data.levir_tiles import TILE_SIZE
 
 
 SEED = 42

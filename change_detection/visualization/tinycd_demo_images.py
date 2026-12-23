@@ -8,16 +8,19 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 
-PREDICTION_COLOR = (56, 189, 248)
-EXCLUDED_COLOR = (245, 158, 11)
+from change_detection.constants import SEMANTIC_COLORS_RGB
+
+
+PREDICTION_COLOR = SEMANTIC_COLORS_RGB["prediction"]
+EXCLUDED_COLOR = SEMANTIC_COLORS_RGB["excluded"]
 COMPARISON_COLORS = (
-    ("Doğru yakalanan", (34, 197, 94)),
-    ("Kaçırılan", (168, 85, 247)),
-    ("Fazladan işaretlenen", (249, 115, 22)),
+    ("Doğru yakalanan", SEMANTIC_COLORS_RGB["tp"]),
+    ("Kaçırılan", SEMANTIC_COLORS_RGB["fn"]),
+    ("Fazladan işaretlenen", SEMANTIC_COLORS_RGB["fp"]),
 )
 REFERENCE_CLASS_COLORS = (
-    ("Kayıp yapı (1)", (239, 68, 68)),
-    ("Yeni yapı (2)", (6, 182, 212)),
+    ("Kayıp yapı (1)", SEMANTIC_COLORS_RGB["ref_lost"]),
+    ("Yeni yapı (2)", SEMANTIC_COLORS_RGB["ref_new"]),
     ("Belirsiz / hariç (255)", EXCLUDED_COLOR),
 )
 FONT = Path(matplotlib.get_data_path()) / "fonts" / "ttf" / "DejaVuSans.ttf"

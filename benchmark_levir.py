@@ -10,14 +10,15 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
-from baseline_diff import change_counts, metrics_from_counts
+from change_detection.constants import SENSITIVITY_EXCLUSIONS
+from change_detection.data.levir_data import DEFAULT_DATA_ROOT, OFFICIAL_COUNTS, load_pair, official_samples
+from change_detection.evaluation.metrics import change_counts, metrics_from_counts
 from evaluate_baseline import CSV_FIELDS
 from evaluate_test import (
     EARLY_FUSION, METHOD_LABELS, PIXEL_METHOD, PIXEL_THRESHOLD, SIAMESE,
-    SENSITIVITY_EXCLUSIONS, load_frozen_models, write_table,
+    load_frozen_models, write_table,
 )
 from evaluate_unet import benchmark_checkpoints, predict_mask
-from levir_data import DEFAULT_DATA_ROOT, OFFICIAL_COUNTS, load_pair, official_samples
 
 
 SHIFTS = (0, 1, 2, 3, 4)

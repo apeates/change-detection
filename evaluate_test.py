@@ -11,12 +11,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
-from baseline_diff import change_counts, metrics_from_counts, predict_change
-from bit import BIT
+from change_detection.constants import SENSITIVITY_EXCLUSIONS
+from change_detection.data.levir_data import DEFAULT_DATA_ROOT, DatasetError, list_samples, load_pair
+from change_detection.evaluation.metrics import COUNT_FIELDS, change_counts, metrics_from_counts, predict_change, resampled_f1
+from change_detection.models.bit import BIT
 from evaluate_baseline import CSV_FIELDS, ERROR_COLORS, select_examples
 from evaluate_bit import read_bit_selection
-from evaluate_unet import COUNT_FIELDS, predict_mask, resampled_f1
-from levir_data import DEFAULT_DATA_ROOT, DatasetError, list_samples, load_pair
+from evaluate_unet import predict_mask
 from train_unet import load_model
 
 
@@ -36,8 +37,6 @@ FROZEN_MODELS = {
     SIAMESE: ("siamese_v1_linear_e30", 30, 0.50),
 }
 TEST_SAMPLES = frozenset(f"test_{index}.png" for index in range(1, 129))
-# These two test footprints partially overlap train. See docs/levir_split_audit.md.
-SENSITIVITY_EXCLUSIONS = frozenset(("test_9.png", "test_19.png"))
 
 
 def load_frozen_model(runs_root, method, device):

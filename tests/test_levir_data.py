@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from levir_data import DatasetError, audit_split, list_samples, load_pair
+from change_detection.data.levir_data import DatasetError, audit_split, list_samples, load_pair
 
 
 class LevirDataTests(unittest.TestCase):

@@ -8,9 +8,9 @@ from pathlib import Path
 
 import torch
 
-from bit import BIT
+from change_detection.data.levir_data import DEFAULT_DATA_ROOT, official_samples, split_fingerprint
+from change_detection.models.bit import BIT
 from evaluate_unet import SWEEP_THRESHOLDS, evaluate
-from levir_data import DEFAULT_DATA_ROOT, official_samples, split_fingerprint
 from train_unet import best_row, load_model
 
 

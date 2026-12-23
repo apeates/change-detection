@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from baseline_diff import metrics_from_counts
+from change_detection.evaluation.metrics import metrics_from_counts
 from evaluate_baseline import evaluate_split, select_examples
 
 

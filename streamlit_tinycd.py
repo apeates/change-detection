@@ -6,15 +6,15 @@ import random
 
 import streamlit as st
 
-from levir_data import DEFAULT_DATA_ROOT, OFFICIAL_COUNTS
+from change_detection.data.levir_data import DEFAULT_DATA_ROOT, OFFICIAL_COUNTS
 import stage25b_loss_eval as s25b
-import tinycd_demo
-from tinycd_demo import (
+from change_detection.inference import tinycd as tinycd_demo
+from change_detection.inference.tinycd import (
     DEMO_SCENES, MIN_REGION_PIXELS, PIXEL_BASELINE_THRESHOLD, TEST_DEMO_SCENES,
     THRESHOLD, build_scene_result, classify_reference_scoring_state,
     load_demo_image, load_model, score_prediction, tile_count_for_shape,
 )
-from tinycd_demo_images import (
+from change_detection.visualization.tinycd_demo_images import (
     comparison_image, error_legend_caption, error_overlay, png_bytes,
     prediction_overlay, probability_heatmap, reference_mask_overlay,
 )

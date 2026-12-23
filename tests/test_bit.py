@@ -19,8 +19,8 @@ class BITTests(unittest.TestCase):
         import torch
 
         import train_unet
-        from bit import BIT
-        from levir_tiles import iter_tiles
+        from change_detection.models.bit import BIT
+        from change_detection.data.levir_tiles import iter_tiles
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

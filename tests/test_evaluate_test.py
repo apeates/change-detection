@@ -68,7 +68,7 @@ class FinalEvaluationTests(unittest.TestCase):
     def test_frozen_models_accept_legacy_early_fusion_and_reject_a_different_epoch(self):
         import torch
 
-        from early_fusion_unet import UNET_MODELS
+        from change_detection.models.early_fusion_unet import UNET_MODELS
         from evaluate_test import EARLY_FUSION, FROZEN_MODELS, SIAMESE, load_frozen_models
 
         with tempfile.TemporaryDirectory() as directory:

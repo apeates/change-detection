@@ -8,14 +8,14 @@ import numpy as np
 @unittest.skipUnless(importlib.util.find_spec("torch"), "Install requirements-train.txt to test U-Net")
 class MixedTrainingTests(unittest.TestCase):
     def test_batches_balance_sources_and_seek_across_corpus_cycles(self):
-        from mixed_data import LEVIR, S2LOOKING, Split, mixed_batches
+        from change_detection.data.mixed_data import LEVIR, S2LOOKING, Split, mixed_batches
 
         datasets = {
             LEVIR: {"train": Split(["l1", "l2"], lambda sample: (sample,))},
             S2LOOKING: {"train": Split(["s1", "s2", "s3"], lambda sample: (sample,))},
         }
-        with patch("mixed_data.TILES_PER_PAIR", 2), patch(
-                "mixed_data.iter_tiles", side_effect=lambda sample: [f"{sample}-0", f"{sample}-1"]):
+        with patch("change_detection.data.mixed_data.TILES_PER_PAIR", 2), patch(
+                "change_detection.data.mixed_data.iter_tiles", side_effect=lambda sample: [f"{sample}-0", f"{sample}-1"]):
             complete = list(mixed_batches(datasets, seed=42, start=0, steps=19))
             resumed = list(mixed_batches(datasets, seed=42, start=7, steps=12))
 
@@ -39,8 +39,8 @@ class MixedTrainingTests(unittest.TestCase):
         self.assertEqual(select_epoch(no_eligible, 0.79)["epoch"], 3)
 
     def test_audit_detects_decoded_duplicates_between_sources_and_splits(self):
-        from levir_data import DatasetError
-        from mixed_data import LEVIR, S2LOOKING, Split, audit_splits
+        from change_detection.data import DatasetError
+        from change_detection.data.mixed_data import LEVIR, S2LOOKING, Split, audit_splits
 
         def reader(value):
             image = np.full((2, 2, 3), value, dtype=np.uint8)
@@ -50,12 +50,12 @@ class MixedTrainingTests(unittest.TestCase):
             LEVIR: {"train": Split(["a.png"], reader(1))},
             S2LOOKING: {"val": Split(["b.png"], reader(1))},
         }
-        with patch("mixed_data.IMAGE_SHAPE", (2, 2)):
+        with patch("change_detection.data.mixed_data.IMAGE_SHAPE", (2, 2)):
             with self.assertRaisesRegex(DatasetError, r"LEVIR-CD/train/a.png.*S2Looking/val/b.png"):
                 audit_splits(datasets)
 
     def test_audit_preserves_test_and_filters_s2looking_pairs_with_shared_images(self):
-        from mixed_data import S2LOOKING, Split, audit_splits
+        from change_detection.data.mixed_data import S2LOOKING, Split, audit_splits
 
         def split(pairs):
             def read_sample(sample):
@@ -71,7 +71,7 @@ class MixedTrainingTests(unittest.TestCase):
             "val": split({"val_test.png": (3, 1), "val_ok.png": (2, 10)}),
             "test": split({"test_a.png": (1, 11), "test_b.png": (1, 12)}),
         }}
-        with patch("mixed_data.IMAGE_SHAPE", (2, 2)):
+        with patch("change_detection.data.mixed_data.IMAGE_SHAPE", (2, 2)):
             cleaned, manifest = audit_splits(datasets)
             _, rechecked = audit_splits(cleaned)
 

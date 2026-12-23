@@ -32,7 +32,7 @@ class UNetTrainingTests(unittest.TestCase):
     def test_output_matches_input_spatial_shape(self):
         import torch
 
-        from early_fusion_unet import EarlyFusionUNet
+        from change_detection.models.early_fusion_unet import EarlyFusionUNet
 
         model = EarlyFusionUNet().eval()
         with torch.inference_mode():
@@ -43,7 +43,7 @@ class UNetTrainingTests(unittest.TestCase):
     def test_siamese_prediction_is_symmetric_and_survives_checkpoint_reload(self):
         import torch
 
-        from early_fusion_unet import SiameseUNet
+        from change_detection.models.early_fusion_unet import SiameseUNet
         from train_unet import load_model, save_checkpoint
 
         torch.manual_seed(42)
@@ -65,8 +65,8 @@ class UNetTrainingTests(unittest.TestCase):
     def test_training_updates_model_and_checkpoint_restores_prediction(self):
         import torch
 
-        from early_fusion_unet import EarlyFusionUNet
-        from levir_tiles import PairTile
+        from change_detection.models.early_fusion_unet import EarlyFusionUNet
+        from change_detection.data.levir_tiles import PairTile
         from train_unet import load_model, save_checkpoint, train_epoch
 
         torch.manual_seed(42)

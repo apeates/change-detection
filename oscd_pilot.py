@@ -15,16 +15,16 @@ import rasterio
 from rasterio.warp import Resampling, calculate_default_transform, reproject
 import torch
 
-from baseline_diff import change_counts, metrics_from_counts
+from change_detection.constants import SIAMESE_SHA256
+from change_detection.data.levir_tiles import TILE_SIZE
+from change_detection.evaluation.metrics import change_counts, metrics_from_counts
 from benchmark_levir import otsu_threshold
 from evaluate_bit import checkpoint_hash
 from evaluate_unet import predict_logits
-from levir_tiles import TILE_SIZE
 from train_unet import load_model
 
 RGB = ("B04", "B03", "B02")
 NODATA = 255
-SIAMESE_SHA256 = "9ea5ebb4ac896b708576f5e6fa169d29ac846f5b0420b421995e1a64ef1df5f9"
 
 
 def extract_city(images, labels, staging):

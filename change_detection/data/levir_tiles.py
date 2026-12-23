@@ -7,11 +7,12 @@ from pathlib import Path
 
 import numpy as np
 
-from levir_data import DEFAULT_DATA_ROOT, load_pair
+from change_detection.constants import TILE_SIZE
+from change_detection.data.levir_data import DEFAULT_DATA_ROOT, load_pair
+from change_detection.paths import OUTPUTS_ROOT
 
 
-TILE_SIZE = 256
-OUTPUT_ROOT = Path(__file__).resolve().parent / "outputs"
+OUTPUT_ROOT = OUTPUTS_ROOT
 
 
 @dataclass(frozen=True)

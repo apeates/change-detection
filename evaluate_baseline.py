@@ -10,8 +10,8 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 import numpy as np
 
-from baseline_diff import change_counts, metrics_from_counts, predict_change
-from levir_data import DEFAULT_DATA_ROOT, DatasetError, list_samples, load_pair
+from change_detection.data.levir_data import DEFAULT_DATA_ROOT, DatasetError, list_samples, load_pair
+from change_detection.evaluation.metrics import change_counts, metrics_from_counts, predict_change
 
 
 DEFAULT_OUTPUT_ROOT = Path(__file__).resolve().parent / "outputs"

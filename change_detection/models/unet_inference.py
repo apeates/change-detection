@@ -9,26 +9,20 @@ import numpy as np
 import torch
 
 from change_detection.constants import TILE_SIZE
+from change_detection.models.bit import BIT
+from change_detection.models.early_fusion_unet import EarlyFusionUNet, UNET_MODELS
 
 
-def _model_registry():
-    try:
-        from change_detection.models.bit import BIT
-        from change_detection.models.early_fusion_unet import EarlyFusionUNet, UNET_MODELS
-    except ModuleNotFoundError:
-        from bit import BIT
-        from early_fusion_unet import EarlyFusionUNet, UNET_MODELS
-    return {**UNET_MODELS, BIT.architecture: BIT}, EarlyFusionUNet.architecture
+MODELS = {**UNET_MODELS, BIT.architecture: BIT}
 
 
 def load_unet_model(path, device="cpu"):
     """Load a verified U-Net or BIT state_dict checkpoint using weights_only=True."""
-    models, default_arch = _model_registry()
     checkpoint = torch.load(path, map_location="cpu", weights_only=True)
-    architecture = checkpoint.get("architecture", default_arch)
-    if architecture not in models:
+    architecture = checkpoint.get("architecture", EarlyFusionUNet.architecture)
+    if architecture not in MODELS:
         raise ValueError(f"Unknown model architecture in {path}: {architecture}")
-    model = models[architecture]()
+    model = MODELS[architecture]()
     model.load_state_dict(checkpoint["model_state"])
     return model.to(device).eval()
 

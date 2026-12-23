@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-from levir_data import DEFAULT_DATA_ROOT, DatasetError, load_pair
+from change_detection.data.levir_data import DEFAULT_DATA_ROOT, DatasetError, load_pair
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent

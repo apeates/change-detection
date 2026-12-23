@@ -8,9 +8,9 @@ from time import perf_counter
 import numpy as np
 import torch
 
-from baseline_diff import change_counts, metrics_from_counts
-from levir_data import DEFAULT_DATA_ROOT, load_pair, official_samples, split_fingerprint
-import tinycd_demo as demo
+from change_detection.data.levir_data import DEFAULT_DATA_ROOT, load_pair, official_samples, split_fingerprint
+from change_detection.evaluation.metrics import change_counts, metrics_from_counts
+from change_detection.inference import tinycd as demo
 
 
 LEGACY_CHECKPOINT_PATH = demo.ARTIFACTS / demo.LEGACY_CHECKPOINT_NAME

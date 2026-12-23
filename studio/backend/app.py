@@ -19,8 +19,8 @@ from fastapi.responses import JSONResponse, Response
 from PIL import Image
 from pydantic import BaseModel, Field
 
-import tinycd_demo as td
-import tinycd_demo_images as tdi
+from change_detection.inference import tinycd as td
+from change_detection.visualization import tinycd_demo_images as tdi
 from studio.backend.runtime import (
     ResultExpiredError,
     ResultNotFoundError,

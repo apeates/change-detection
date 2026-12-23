@@ -16,7 +16,7 @@ class S2LookingTestArchiveTests(unittest.TestCase):
         archive.writestr(path, buffer.getvalue())
 
     def test_uses_test_split_and_unions_directional_labels(self):
-        from evaluate_s2looking import S2LookingTest
+        from change_detection.data.s2looking_data import S2LookingTest
 
         rgb = np.zeros((8, 8, 3), dtype=np.uint8)
         added = np.zeros((8, 8), dtype=np.uint8)
@@ -24,8 +24,8 @@ class S2LookingTestArchiveTests(unittest.TestCase):
         added[1, 2] = 1
         removed[3, 4] = 255
         with zipfile.ZipFile(io.BytesIO(), "w") as archive, \
-             patch("evaluate_s2looking.TEST_PAIR_COUNT", 1), \
-             patch("evaluate_s2looking.IMAGE_SHAPE", (8, 8)):
+             patch("change_detection.data.s2looking_data.TEST_PAIR_COUNT", 1), \
+             patch("change_detection.data.s2looking_data.IMAGE_SHAPE", (8, 8)):
             self.write_png(archive, "S2Looking/train/Image1/train.png", rgb)
             for folder, pixels in (("Image1", rgb), ("Image2", rgb), ("label1", added), ("label2", removed)):
                 self.write_png(archive, f"S2Looking/test/{folder}/example.png", pixels)
@@ -41,10 +41,10 @@ class S2LookingTestArchiveTests(unittest.TestCase):
             np.testing.assert_array_equal(dataset.load_pair("example.png")[2], reference)
 
     def test_rejects_mismatched_names(self):
-        from evaluate_s2looking import S2LookingTest
-        from levir_data import DatasetError
+        from change_detection.data.s2looking_data import S2LookingTest
+        from change_detection.data import DatasetError
 
-        with zipfile.ZipFile(io.BytesIO(), "w") as archive, patch("evaluate_s2looking.TEST_PAIR_COUNT", 1):
+        with zipfile.ZipFile(io.BytesIO(), "w") as archive, patch("change_detection.data.s2looking_data.TEST_PAIR_COUNT", 1):
             archive.writestr("test/Image1/first.png", b"")
             archive.writestr("test/Image2/second.png", b"")
             archive.writestr("test/label/first.png", b"")
@@ -52,8 +52,8 @@ class S2LookingTestArchiveTests(unittest.TestCase):
                 S2LookingTest(archive)
 
     def test_unions_colored_directional_labels_and_rejects_other_colors(self):
-        from evaluate_s2looking import S2LookingSplit
-        from levir_data import DatasetError
+        from change_detection.data.s2looking_data import S2LookingSplit
+        from change_detection.data import DatasetError
 
         rgb = np.zeros((8, 8, 3), dtype=np.uint8)
         added, removed = rgb.copy(), rgb.copy()
@@ -61,7 +61,7 @@ class S2LookingTestArchiveTests(unittest.TestCase):
         removed[3, 4] = (0, 0, 255)
         expected = np.zeros((8, 8), dtype=bool)
         expected[1, 2] = expected[3, 4] = True
-        with zipfile.ZipFile(io.BytesIO(), "w") as archive, patch("evaluate_s2looking.IMAGE_SHAPE", (8, 8)):
+        with zipfile.ZipFile(io.BytesIO(), "w") as archive, patch("change_detection.data.s2looking_data.IMAGE_SHAPE", (8, 8)):
             for folder, pixels in (("Image1", rgb), ("Image2", rgb), ("label1", added), ("label2", removed)):
                 self.write_png(archive, f"S2Looking/train/{folder}/valid.png", pixels)
                 invalid = pixels.copy()
@@ -74,8 +74,8 @@ class S2LookingTestArchiveTests(unittest.TestCase):
                 dataset.load_pair("invalid.png")
 
     def test_read_error_identifies_the_corrupt_zip_member(self):
-        from evaluate_s2looking import S2LookingSplit
-        from levir_data import DatasetError
+        from change_detection.data.s2looking_data import S2LookingSplit
+        from change_detection.data import DatasetError
 
         buffer = io.BytesIO()
         member = "S2Looking/train/Image1/example.png"

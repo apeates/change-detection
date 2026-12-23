@@ -7,14 +7,13 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from change_detection.constants import OFFICIAL_COUNTS
+from change_detection.data import DatasetError
+from change_detection.paths import LEVIR_DATA_ROOT
 
-DEFAULT_DATA_ROOT = Path(__file__).resolve().parent / "data" / "levir-cd"
+
+DEFAULT_DATA_ROOT = LEVIR_DATA_ROOT
 PAIR_FOLDERS = ("A", "B", "label")
-OFFICIAL_COUNTS = {"train": 445, "val": 64, "test": 128}
-
-
-class DatasetError(ValueError):
-    """A dataset file is missing, unreadable, or incompatible with its pair."""
 
 
 def list_samples(split: Path) -> list[str]:
