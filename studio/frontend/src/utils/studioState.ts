@@ -2,6 +2,7 @@ import type {
   CompareLayerMode,
   CompareMethodId,
   CompareMethodItem,
+  CompareResponse,
   InputDirection,
   LayerKey,
   PredictResponse,
@@ -10,6 +11,7 @@ import type {
   SceneItem,
   ViewMode,
 } from "../types/studio";
+import { formatInteger, formatPercent } from "./formatters";
 import { DEFAULT_SPLIT } from "./swipeCamera";
 
 export const COMPARE_METHOD_ORDER: readonly CompareMethodId[] = [
@@ -177,6 +179,108 @@ export function resolveCompareLayerMode(
     return "error";
   }
   return "prediction";
+}
+
+export type EscapeAction = "close_download_menu" | "exit_compare" | "none";
+
+export function resolveEscapeAction(state: {
+  downloadMenuOpen: boolean;
+  compareMode: boolean;
+}): EscapeAction {
+  if (state.downloadMenuOpen) return "close_download_menu";
+  if (state.compareMode) return "exit_compare";
+  return "none";
+}
+
+export function canReuseCompareCache(
+  cached: Pick<CompareResponse, "result_id"> | null,
+  activeResultId: string | null,
+): boolean {
+  return Boolean(cached && activeResultId && cached.result_id === activeResultId);
+}
+
+export function shouldAcceptCompareResponse(params: {
+  token: number;
+  currentToken: number;
+  compareModeOpen: boolean;
+  targetResultId: string;
+  currentResultId: string | null;
+}): boolean {
+  return (
+    params.compareModeOpen &&
+    params.token === params.currentToken &&
+    params.targetResultId === params.currentResultId
+  );
+}
+
+export interface CompareColumnMetric {
+  label: string;
+  value: string;
+  subtext: string | null;
+}
+
+export function resolveCompareMethodMetric(
+  method: Pick<CompareMethodItem, "status" | "summary" | "scoring_state" | "counts" | "metrics">,
+  reference: Pick<ResultReferenceInfo, "available" | "full_coverage" | "error_tr"> | null,
+): CompareColumnMetric | null {
+  if (method.status !== "ready") {
+    return null;
+  }
+
+  const validRef = Boolean(reference && reference.available && !reference.error_tr);
+  if (validRef && reference?.full_coverage) {
+    if (method.scoring_state === "has_change") {
+      return {
+        label: "Sahne F1",
+        value: formatPercent(method.metrics?.F1 ?? null),
+        subtext:
+          method.summary != null
+            ? `Alan ${formatPercent(method.summary.changed_ratio)}`
+            : null,
+      };
+    }
+    if (method.scoring_state === "no_change") {
+      return {
+        label: "Sahne F1",
+        value: formatPercent(method.metrics?.F1 ?? null),
+        subtext:
+          method.counts?.fp != null
+            ? `Yanlış alarm ${formatInteger(method.counts.fp)} px`
+            : null,
+      };
+    }
+  }
+
+  if (validRef && method.scoring_state === "partial_or_unknown") {
+    return {
+      label: "Recall",
+      value: formatPercent(method.metrics?.Recall ?? null),
+      subtext:
+        method.summary != null
+          ? `Alan ${formatPercent(method.summary.changed_ratio)}`
+          : null,
+    };
+  }
+
+  if (validRef && method.scoring_state === "all_excluded") {
+    return {
+      label: "Değerlendirme",
+      value: "Hariç tutuldu",
+      subtext:
+        method.summary != null
+          ? `Alan ${formatPercent(method.summary.changed_ratio)}`
+          : null,
+    };
+  }
+
+  return {
+    label: "İşaretlenen alan",
+    value: formatPercent(method.summary?.changed_ratio ?? null),
+    subtext:
+      method.summary != null
+        ? `${formatInteger(method.summary.changed_pixels)} px`
+        : null,
+  };
 }
 
 export function resolvePredictionReveal(

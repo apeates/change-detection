@@ -3,6 +3,7 @@ import { parseFilenameFromDisposition } from "../api/studioClient";
 import type { CompareMethodItem, SceneItem } from "../types/studio";
 import { formatOrderedDateSummary, formatPercent } from "./formatters";
 import {
+  canReuseCompareCache,
   DEFAULT_CATALOG_GROUP,
   DEFAULT_LEVIR_SUBGROUP,
   getSceneCardSubtitle,
@@ -10,10 +11,13 @@ import {
   isResultValidForSceneAndDirection,
   orderCompareMethods,
   resolveCompareLayerMode,
+  resolveCompareMethodMetric,
+  resolveEscapeAction,
   resolveGroupForTopMode,
   resolvePredictionReveal,
   resolvePrimaryMetricKind,
   resolveSceneAfterCatalogLoad,
+  shouldAcceptCompareResponse,
   shouldAcceptPredictResponse,
   toggleInputDirection,
   topModeForGroup,
@@ -218,5 +222,164 @@ describe("studio state rules (reveal, catalog groups, and metric priority)", () 
       parseFilenameFromDisposition('attachment; filename="denver_t2-t1_olasilik.png"', "fallback.png"),
     ).toBe("denver_t2-t1_olasilik.png");
     expect(parseFilenameFromDisposition(null, "fallback.png")).toBe("fallback.png");
+  });
+
+  it("enforces Escape priority, compare cache reuse, late-response rejection, and honest compare metrics", () => {
+    // Escape closes open download menu BEFORE exiting compare mode.
+    expect(resolveEscapeAction({ downloadMenuOpen: true, compareMode: true })).toBe(
+      "close_download_menu",
+    );
+    expect(resolveEscapeAction({ downloadMenuOpen: false, compareMode: true })).toBe(
+      "exit_compare",
+    );
+    expect(resolveEscapeAction({ downloadMenuOpen: false, compareMode: false })).toBe("none");
+
+    // Re-entering compare for the same result_id reuses cache; new result invalidates it.
+    expect(canReuseCompareCache({ result_id: "res_1" }, "res_1")).toBe(true);
+    expect(canReuseCompareCache({ result_id: "res_1" }, "res_2")).toBe(false);
+    expect(canReuseCompareCache(null, "res_1")).toBe(false);
+
+    // Late compare response after exiting compare mode or switching result MUST be rejected.
+    expect(
+      shouldAcceptCompareResponse({
+        token: 2,
+        currentToken: 2,
+        compareModeOpen: false,
+        targetResultId: "res_1",
+        currentResultId: "res_1",
+      }),
+    ).toBe(false);
+    expect(
+      shouldAcceptCompareResponse({
+        token: 1,
+        currentToken: 2,
+        compareModeOpen: true,
+        targetResultId: "res_1",
+        currentResultId: "res_1",
+      }),
+    ).toBe(false);
+    expect(
+      shouldAcceptCompareResponse({
+        token: 2,
+        currentToken: 2,
+        compareModeOpen: true,
+        targetResultId: "res_1",
+        currentResultId: "res_2",
+      }),
+    ).toBe(false);
+    expect(
+      shouldAcceptCompareResponse({
+        token: 2,
+        currentToken: 2,
+        compareModeOpen: true,
+        targetResultId: "res_2",
+        currentResultId: "res_2",
+      }),
+    ).toBe(true);
+
+    // Missing Siamese returns null metric (no fake score).
+    const fullRef = { available: true, full_coverage: true, error_tr: null };
+    expect(
+      resolveCompareMethodMetric(
+        { status: "missing", summary: null, scoring_state: null, counts: null, metrics: null },
+        fullRef,
+      ),
+    ).toBeNull();
+
+    // Valid zero F1 stays %0,00; no_change undefined F1 stays Tanımsız with FP pixel readout.
+    expect(
+      resolveCompareMethodMetric(
+        {
+          status: "ready",
+          summary: {
+            changed_pixels: 120,
+            total_pixels: 4096,
+            changed_ratio: 120 / 4096,
+            regions_min_pixels: 16,
+            region_count: 1,
+            filtered_region_pixels: 120,
+          },
+          scoring_state: "has_change",
+          counts: null,
+          metrics: { Precision: 0, Recall: 0, F1: 0, IoU: 0, lost_recall: null, new_recall: null },
+        },
+        fullRef,
+      )?.value,
+    ).toBe("%0,00");
+
+    const noChangeMetric = resolveCompareMethodMetric(
+      {
+        status: "ready",
+        summary: {
+          changed_pixels: 15,
+          total_pixels: 4096,
+          changed_ratio: 15 / 4096,
+          regions_min_pixels: 16,
+          region_count: 0,
+          filtered_region_pixels: 0,
+        },
+        scoring_state: "no_change",
+        counts: {
+          tp: 0,
+          fp: 15,
+          fn: 0,
+          lost_hits: null,
+          lost_pixels: null,
+          new_hits: null,
+          new_pixels: null,
+          change_pixels: 0,
+          valid_pixels: 4096,
+          excluded_pixels: 0,
+          all_excluded: false,
+          full_coverage: true,
+        },
+        metrics: { Precision: 0, Recall: null, F1: null, IoU: 0, lost_recall: null, new_recall: null },
+      },
+      fullRef,
+    );
+    expect(noChangeMetric?.value).toBe("Tanımsız");
+    expect(noChangeMetric?.subtext).toContain("15 px");
+
+    // Partial coverage shows Recall only (never F1/FP).
+    const partialMetric = resolveCompareMethodMetric(
+      {
+        status: "ready",
+        summary: {
+          changed_pixels: 50,
+          total_pixels: 4096,
+          changed_ratio: 50 / 4096,
+          regions_min_pixels: 16,
+          region_count: 1,
+          filtered_region_pixels: 50,
+        },
+        scoring_state: "partial_or_unknown",
+        counts: null,
+        metrics: { Precision: null, Recall: 0.75, F1: null, IoU: null, lost_recall: null, new_recall: null },
+      },
+      { available: true, full_coverage: false, error_tr: null },
+    );
+    expect(partialMetric?.label).toBe("Recall");
+    expect(partialMetric?.value).toBe("%75,00");
+
+    // Unlabeled scene shows changed area only (never F1).
+    const noRefMetric = resolveCompareMethodMetric(
+      {
+        status: "ready",
+        summary: {
+          changed_pixels: 2048,
+          total_pixels: 4096,
+          changed_ratio: 0.5,
+          regions_min_pixels: 16,
+          region_count: 1,
+          filtered_region_pixels: 2048,
+        },
+        scoring_state: null,
+        counts: null,
+        metrics: null,
+      },
+      { available: false, full_coverage: false, error_tr: null },
+    );
+    expect(noRefMetric?.label).toBe("İşaretlenen alan");
+    expect(noRefMetric?.value).toBe("%50,00");
   });
 });

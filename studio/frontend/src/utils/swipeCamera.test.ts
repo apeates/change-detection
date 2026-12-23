@@ -76,4 +76,32 @@ describe("swipe offset tracking and camera geometry", () => {
     expect(pickRandomOther(items, "b", () => 0.99)?.id).toBe("c");
     expect(pickRandomOther([{ id: "only" }], "only")).toBeNull();
   });
+
+  it("keeps the exact same normalized image coordinate centered across 3 compare panels", () => {
+    // Rectangular image (960x640) zoomed and panned from panel 1, then rendered in panels 1, 2, 3.
+    const imgW = 960;
+    const imgH = 640;
+    const panelSizes = [
+      { width: 420, height: 520 },
+      { width: 421, height: 520 },
+      { width: 420, height: 520 },
+    ];
+    let cam = createInitialCamera();
+    cam = zoomCameraAtPoint(cam, 2.5, 160, 210, panelSizes[0].width, panelSizes[0].height, imgW, imgH, 10);
+    cam = panCameraByPixels(cam, -45, 30, panelSizes[0].width, panelSizes[0].height, imgW, imgH, 10);
+
+    const centerCoords = panelSizes.map((sz) => {
+      const rect = computeDrawRect(sz.width, sz.height, imgW, imgH, cam, 10);
+      expect(rect.width / rect.height).toBeCloseTo(imgW / imgH, 5);
+      return {
+        u: (sz.width / 2 - rect.x) / rect.width,
+        v: (sz.height / 2 - rect.y) / rect.height,
+      };
+    });
+
+    expect(centerCoords[1].u).toBeCloseTo(centerCoords[0].u, 6);
+    expect(centerCoords[1].v).toBeCloseTo(centerCoords[0].v, 6);
+    expect(centerCoords[2].u).toBeCloseTo(centerCoords[0].u, 6);
+    expect(centerCoords[2].v).toBeCloseTo(centerCoords[0].v, 6);
+  });
 });
