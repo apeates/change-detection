@@ -658,8 +658,16 @@ class StudioAPIContractTests(unittest.TestCase):
                 self.assertLessEqual(max_diff, 1, f"{layer} blended vs RGBA parity exceeded 1 level ({max_diff})")
 
             # Cache isolation: blended and rgba entries coexist without collision and never re-run model
-            self.assertIn(("rgba", "prediction", 100), record.layer_cache)
-            self.assertIn(("blended", "prediction", 55), record.layer_cache)
+            self.assertIn(("rgba", "prediction"), record.layer_cache)
+            self.assertIn(("blended", "prediction"), record.layer_cache)
+            self.assertEqual(tiny.calls, 1)
+
+            # A fractional opacity must not reuse the cached 55% PNG.
+            for alpha in (0.554, 0.55):
+                response = client.get(f"/api/results/{rid}/layers/prediction?alpha={alpha}")
+                expected = tdi.prediction_overlay(after_sq, record.raw_result["prediction"], alpha)
+                with Image.open(BytesIO(response.content)) as image:
+                    np.testing.assert_array_equal(np.asarray(image), np.asarray(expected))
             self.assertEqual(tiny.calls, 1)
 
             # 2) Rectangular 112x80 (W=112, H=80) corner alignment and exact scientific RGB colors

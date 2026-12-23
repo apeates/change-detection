@@ -34,7 +34,7 @@ class StoredResult:
     raw_result: dict
     direction: str = "forward"
     comparison_methods: list[dict] | None = None
-    layer_cache: dict[tuple[str, str, int], bytes] = field(default_factory=dict)
+    layer_cache: dict[tuple[str, str], bytes] = field(default_factory=dict)
     comparison_png_cache: bytes | None = None
 
 
