@@ -1,6 +1,6 @@
 export type DecodedImage = ImageBitmap | HTMLImageElement;
 
-export function isBitmap(img: DecodedImage): img is ImageBitmap {
+function isBitmap(img: DecodedImage): img is ImageBitmap {
   return typeof ImageBitmap !== "undefined" && img instanceof ImageBitmap;
 }
 

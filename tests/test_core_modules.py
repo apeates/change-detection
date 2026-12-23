@@ -414,6 +414,21 @@ class CoreModulesTests(unittest.TestCase):
             entry_updated = next(s for s in listing_updated["scenes"] if s["id"] == "denver_case_4")
             self.assertEqual(entry_updated["display_name_tr"], "Denver 4 Updated")
 
+    def test_compare_method_ids_match_frontend_order(self):
+        from change_detection.constants import COMPARE_METHOD_IDS
+        from change_detection.paths import REPO_ROOT
+
+        studio_state = (REPO_ROOT / "studio" / "frontend" / "src" / "utils" / "studioState.ts").read_text(
+            encoding="utf-8"
+        )
+        match = re.search(
+            r"export const COMPARE_METHOD_ORDER\b[^=]*=\s*\[([^\]]+)\]",
+            studio_state,
+        )
+        self.assertIsNotNone(match, "COMPARE_METHOD_ORDER not found in studioState.ts")
+        frontend_ids = tuple(re.findall(r'"([^"]+)"', match.group(1)))
+        self.assertEqual(COMPARE_METHOD_IDS, frontend_ids)
+
 
 if __name__ == "__main__":
     unittest.main()
