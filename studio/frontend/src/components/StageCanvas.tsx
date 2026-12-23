@@ -15,7 +15,6 @@ import {
   Warning,
 } from "@phosphor-icons/react";
 import { fetchImageBlob, rawLayerUrl, sceneImageUrl, StudioApiError } from "../api/studioClient";
-import { INFERNO_GRADIENT_STOPS, SEMANTIC_COLORS } from "../designSystem";
 import type {
   InputDirection,
   LayerKey,
@@ -23,6 +22,7 @@ import type {
   SceneItem,
   ViewMode,
 } from "../types/studio";
+import { StageLegend } from "./StageLegend";
 import { formatOrderedDateSummary } from "../utils/formatters";
 import {
   closeDecoded,
@@ -618,14 +618,10 @@ export function StageCanvas({
   const hasOverlay = Boolean(hasValidResult && activeLayer !== "original");
   const showFpInLegend = result?.reference.full_coverage ?? true;
   const hasExcludedPixels = (result?.reference.counts?.excluded_pixels ?? 0) > 0;
-  const infernoCss = `linear-gradient(90deg, ${INFERNO_GRADIENT_STOPS.join(", ")})`;
 
   const dimWidth = result?.image.width ?? scene?.width;
   const dimHeight = result?.image.height ?? scene?.height;
   const nextThemeLabel = theme === "dark" ? "Açık temaya geç (Paper)" : "Koyu temaya geç (Graphite)";
-  const swipeOrderNote = isReverse
-    ? "Kıyasta sol T2 temiz, sağ T1 katmanlı"
-    : "Kıyasta sol T1 temiz, sağ T2 katmanlı";
   const modeButtons: ReadonlyArray<readonly [ViewMode, string]> = isReverse
     ? [
         ["before", "İlk girdi"],
@@ -879,91 +875,15 @@ export function StageCanvas({
       </div>
 
       <footer className="stage-footer">
-        <div className="legend-group">
-          {!hasOverlay && (
-            <span className="legend-note">
-              {viewMode === "swipe"
-                ? isReverse
-                  ? "Sol: İlk girdi (T2) · Sağ: İkinci girdi (T1) · Ayırıcıyı sürükleyin veya ok tuşlarını kullanın"
-                  : "Sol: Önce (T1) · Sağ: Sonra (T2) · Ayırıcıyı sürükleyin veya ok tuşlarını kullanın"
-                : viewMode === "before"
-                  ? isReverse
-                    ? "İlk girdi (T2) görüntüsü"
-                    : "Önce (T1) görüntüsü"
-                  : isReverse
-                    ? "İkinci girdi (T1) görüntüsü"
-                    : "Sonra (T2) görüntüsü"}
-            </span>
-          )}
-
-          {hasOverlay && activeLayer === "prediction" && (
-            <>
-              <span className="legend-item">
-                <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.prediction }} />
-                Değişim tahmini (p &gt; 0,5)
-              </span>
-              {viewMode === "swipe" && <span className="legend-note">{swipeOrderNote}</span>}
-            </>
-          )}
-
-          {hasOverlay && activeLayer === "error" && (
-            <>
-              <span className="legend-item">
-                <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.tp }} />
-                Doğru (TP)
-              </span>
-              <span className="legend-item">
-                <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.fn }} />
-                Kaçırılan (FN)
-              </span>
-              {showFpInLegend && (
-                <span className="legend-item">
-                  <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.fp }} />
-                  Fazladan (FP)
-                </span>
-              )}
-              {hasExcludedPixels && (
-                <span className="legend-item">
-                  <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.excluded }} />
-                  Hariç (255)
-                </span>
-              )}
-              {viewMode === "swipe" && <span className="legend-note">{swipeOrderNote}</span>}
-            </>
-          )}
-
-          {hasOverlay && activeLayer === "reference" && (
-            <>
-              <span className="legend-item">
-                <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.refLost }} />
-                Kayıp yapı (1)
-              </span>
-              <span className="legend-item">
-                <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.refNew }} />
-                Yeni yapı (2)
-              </span>
-              {hasExcludedPixels && (
-                <span className="legend-item">
-                  <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.excluded }} />
-                  Hariç (255)
-                </span>
-              )}
-              {viewMode === "swipe" && <span className="legend-note">{swipeOrderNote}</span>}
-            </>
-          )}
-
-          {hasOverlay && activeLayer === "probability" && (
-            <div className="prob-scale">
-              <span className="mono">0,00</span>
-              <div className="prob-bar-wrap" style={{ background: infernoCss }}>
-                <span className="prob-threshold-tick" title="Karar eşiği: 0,50" />
-              </div>
-              <span className="mono">1,00</span>
-              <span className="legend-note">Eşik 0,50</span>
-              {viewMode === "swipe" && <span className="legend-note">· {swipeOrderNote}</span>}
-            </div>
-          )}
-        </div>
+        <StageLegend
+          variant="stage"
+          layer={activeLayer}
+          hasOverlay={hasOverlay}
+          isReverse={isReverse}
+          viewMode={viewMode}
+          fullCoverage={showFpInLegend}
+          hasExcludedPixels={hasExcludedPixels}
+        />
 
         <div className="stage-tech-meta tabular-nums">
           {dimWidth && dimHeight ? `${dimWidth} × ${dimHeight} px` : ""}

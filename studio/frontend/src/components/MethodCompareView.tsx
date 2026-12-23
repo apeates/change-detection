@@ -11,7 +11,6 @@ import {
   Warning,
 } from "@phosphor-icons/react";
 import { fetchImageBlob, rawLayerUrl, sceneImageUrl, StudioApiError } from "../api/studioClient";
-import { SEMANTIC_COLORS } from "../designSystem";
 import type {
   CompareLayerMode,
   CompareMethodItem,
@@ -20,6 +19,7 @@ import type {
   PredictResponse,
   SceneItem,
 } from "../types/studio";
+import { StageLegend } from "./StageLegend";
 import { formatOrderedDateSummary } from "../utils/formatters";
 import {
   closeDecoded,
@@ -723,55 +723,14 @@ export function MethodCompareView({
       </div>
 
       <footer className="stage-footer">
-        <div className="legend-group">
-          {effectiveMode === "prediction" && (
-            <>
-              <span className="legend-item">
-                <span
-                  className="legend-swatch"
-                  style={{ background: SEMANTIC_COLORS.prediction }}
-                />
-                Değişim tahmini
-              </span>
-              <span className="legend-note">
-                {isReverse
-                  ? "İkinci girdi (T1) üstünde katman"
-                  : "İkinci girdi (T2) üstünde katman"}
-              </span>
-            </>
-          )}
-
-          {effectiveMode === "error" && (
-            <>
-              <span className="legend-item">
-                <span className="legend-swatch" style={{ background: SEMANTIC_COLORS.tp }} />
-                Doğru tespit (TP)
-              </span>
-              <span className="legend-item">
-                <span className="legend-swatch" style={{ background: SEMANTIC_COLORS.fn }} />
-                Kaçırılan (FN)
-              </span>
-              {showFpInLegend ? (
-                <span className="legend-item">
-                  <span className="legend-swatch" style={{ background: SEMANTIC_COLORS.fp }} />
-                  Yanlış alarm (FP)
-                </span>
-              ) : (
-                <span className="legend-note">Kısmi kapsam: FP gösterilmez</span>
-              )}
-              {hasExcludedPixels && (
-                <span className="legend-item">
-                  <span
-                    className="legend-swatch"
-                    style={{ background: SEMANTIC_COLORS.excluded }}
-                  />
-                  Belirsiz / hariç (255)
-                </span>
-              )}
-              {isReverse && <span className="legend-note">Ters sıra · İkili değişim</span>}
-            </>
-          )}
-        </div>
+        <StageLegend
+          variant="compare"
+          layer={effectiveMode}
+          hasOverlay={true}
+          isReverse={isReverse}
+          fullCoverage={showFpInLegend}
+          hasExcludedPixels={hasExcludedPixels}
+        />
 
         <div className="stage-tech-meta mono">
           {dimWidth && dimHeight ? `${dimWidth} × ${dimHeight} px` : ""}
