@@ -40,9 +40,21 @@ paths.py, constants.py
 
 - **Kanonik yollar ve ortam geçersiz kılmaları:** `change_detection/paths.py` (`CUSTOM_SCENES_ROOT`, `STAGE25B_LABELS_ROOT`).
 - **Sabit eşikler, SHA-256 değerleri ve katman renkleri:** `change_detection/constants.py` (`THRESHOLD = 0.5`, `PIXEL_BASELINE_THRESHOLD = 30`, `MIN_REGION_PIXELS = 16`, `SEMANTIC_COLORS_RGB`). Renkler `studio/frontend/src/designSystem.ts` ve `studio/frontend/src/styles/tokens.css` ile birebir eşleşir.
-- **Resmi LEVIR-CD test özeti:** `results/tinycd/` arşiv dosyaları. API ve arayüz özet metinleri `format_official_benchmark_note_tr()` üzerinden bu kayıtlardan dinamik okunur; test görüntü dizini taranmaz.
+- **Resmi LEVIR-CD test özeti (`load_archived_benchmark` / `format_official_benchmark_note_tr`):** Aktif ve tarihsel TinyCD değerleri `results/tinycd/` JSON arşivlerinden dinamik okunur; Piksel Farkı ve Siamese U-Net 128 çiftlik test değerleri ise `change_detection/inference/tinycd.py` içinde kodda sabit tarihsel kayıtlardır. Test görüntü dizini taranmaz.
 - **9 NAIP sahnesi manuel piksel etiketleri:** Git'te izlenen `data/annotations/naip/<id>/` paketi (`polygons.geojson`, `label.png`, `annotation.json`). Yerel `runs/stage25/labels/<id>/` çalışma kopyası buradan doğrulanır ve geri yüklenir.
 - **Dış sahne manifestleri:** `custom_scenes.json` (7 etiketsiz sahne) ve `stage25b_loss_eval.json` (9 manuel piksel referanslı sahne).
+
+### Skor Kaynakları ve Doğrulama Sınırı
+
+Aşağıdaki tablo, API (`/api/benchmark`, `/api/results/{id}/compare`) ve arayüzde görünen skorların okunduğu gerçek kaynağı ve doğrulama sınırını ayırır. 128 çiftlik resmi test skoru, 126 çiftlik duyarlılık sonucu ve açık sahne F1'i ayrı kavramlardır; ters sıralı (`T2 -> T1`) sahne değerlendirmesi resmi test sonucu değildir.
+
+| Yöntem / Skor | Kapsam | Okunduğu kaynak | Doğrulama sınırı |
+|---|---|---|---|
+| **TinyCD Temporal Swap** (`%90,42` F1, `%82,51` IoU, `%91,86` P, `%89,03` R; 126 çift `%90,45`) | 128 çift resmi test + 126 çift duyarlılık | `results/tinycd/temporal_swap/summary.json` (`official`, `sensitivity`) üzerinden dinamik okunur | Takip edilen makine okunabilir arşiv; `results/tinycd/temporal_swap/per_image.csv` piksel toplamlarıyla uyumlu |
+| **TinyCD Standart** (`%90,47` F1, `%82,60` IoU, `%92,28` P, `%88,73` R; 126 çift `%90,50`) | 128 çift resmi test + 126 çift duyarlılık | `results/tinycd/summary.json` (`official`, `sensitivity`) üzerinden dinamik okunur | Takip edilen makine okunabilir arşiv; `results/tinycd/per_image.csv` ve `test_results.csv` ile uyumlu |
+| **Siamese U-Net** (`%77,64` F1, `%63,45` IoU, `%79,84` P, `%75,56` R) | 128 çift tarihsel test | `change_detection/inference/tinycd.py` içinde kodda sabit tarihsel değerler | Depoda bağımsız makine okunabilir test JSON/CSV dosyası yok; önceki deney kaydına (`research_summary.md`) dayanır, bu turda yeniden üretilmedi |
+| **Piksel Farkı (`eşik 30`)** (`%10,22` F1) | 128 çift tarihsel test | `change_detection/inference/tinycd.py` içinde kodda sabit tarihsel değer | Depoda test için bağımsız makine okunabilir JSON/CSV yok (`outputs/baseline_val_t30/summary.json` yalnız 64 çift doğrulama setidir); bu turda yeniden üretilmedi |
+| **Açık sahne skoru (normal / ters sıra)** | Seçili tek sahne | O anki sahnenin geçerli referansı ile anlık hesaplanır | 128 çiftlik resmi testten ve 126 çiftlik duyarlılıktan ayrıdır; ters sırada yönlü sınıflar gizlenir ve resmi test sonucu olarak sunulmaz |
 
 ## 4. Colab Defterleri ve Yeniden Üretilebilirlik Sınırı
 

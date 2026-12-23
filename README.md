@@ -30,7 +30,7 @@ Yüzdeler değişim sınıfına aittir. Makale referansı, hazır ağırlığın
 | TinyCD standart (epoch 40, `p > 0,5`, korunan temel) | LEVIR-CD test (128 çift, 2.048 parça) | Kendi eğitimimiz (ImageNet, 40 epoch, standart sıra) | %90,47 | IoU %82,60, P %92,28, R %88,73 (126 çift: %90,50; ters val: %28,55) | [results/tinycd/summary.json](results/tinycd/summary.json), [results/tinycd/per_image.csv](results/tinycd/per_image.csv) |
 | **TinyCD Temporal Swap (epoch 40, `p > 0,5`, varsayılan)** | **LEVIR-CD test (128 çift, 2.048 parça)** | **Kendi eğitimimiz (ImageNet, 40 epoch, %50 Temporal Swap)** | **%90,42** | **IoU %82,51, P %91,86, R %89,03 (126 çift: %90,45; ters val: %90,81)** | [results/tinycd/temporal_swap/summary.json](results/tinycd/temporal_swap/summary.json), [results/tinycd/temporal_swap/per_image.csv](results/tinycd/temporal_swap/per_image.csv) |
 
-Kayıtlı `results/tinycd/temporal_swap/per_image.csv` dosyasındaki 128 sahnenin piksel toplamları **TP 6.087.003, FP 539.524, FN 750.401** (`%90,42` F1); korunan standart modelin `results/tinycd/per_image.csv` toplamları **TP 6.067.116, FP 507.370, FN 770.288** (`%90,47` F1) değerlerini verir.
+Kayıtlı `results/tinycd/temporal_swap/per_image.csv` dosyasındaki 128 sahnenin piksel toplamları **TP 6.087.003, FP 539.524, FN 750.401** (`%90,42` F1); korunan standart modelin `results/tinycd/per_image.csv` toplamları **TP 6.067.116, FP 507.370, FN 770.288** (`%90,47` F1) değerlerini verir. Uygulama içinde hangi skorun arşiv JSON'undan dinamik okunduğu, hangisinin kodda sabit tarihsel değer olduğu ve 128 çift / 126 çift / açık sahne ayrımı için [docs/architecture.md](docs/architecture.md#skor-kaynakları-ve-doğrulama-sınırı) tablosuna bak.
 
 ## Bilinen Sınırlar ve 16 LEVIR Dışı NAIP Örneği
 
