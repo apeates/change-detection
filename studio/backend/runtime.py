@@ -12,8 +12,15 @@ from typing import Callable
 
 import numpy as np
 
-import tinycd_demo as td
-from studio.backend.scenes import SceneCatalogConfig
+from change_detection.constants import (
+    CHECKPOINT_NAME,
+    EPOCH,
+    MODEL_SOURCE_HASHES,
+    THRESHOLD,
+    UPSTREAM_COMMIT,
+)
+from change_detection.paths import SIAMESE_CHECKPOINT_PATH, TINYCD_ARTIFACTS_ROOT
+from studio.backend.scenes import ManifestCache, SceneCatalogConfig
 
 
 DEFAULT_MAX_RESULTS = 2
@@ -165,9 +172,12 @@ class StudioRuntime:
         clock: Callable[[], float] = time.monotonic,
     ):
         self.catalog_config = catalog_config or SceneCatalogConfig()
-        self.checkpoint_path = Path(checkpoint_path) if checkpoint_path is not None else (td.ARTIFACTS / td.CHECKPOINT_NAME)
+        self.manifest_cache = ManifestCache()
+        self.checkpoint_path = (
+            Path(checkpoint_path) if checkpoint_path is not None else (TINYCD_ARTIFACTS_ROOT / CHECKPOINT_NAME)
+        )
         self.siamese_checkpoint_path = (
-            Path(siamese_checkpoint_path) if siamese_checkpoint_path is not None else Path(td.SIAMESE_CHECKPOINT)
+            Path(siamese_checkpoint_path) if siamese_checkpoint_path is not None else SIAMESE_CHECKPOINT_PATH
         )
         self.results_root = Path(results_root) if results_root is not None else None
         self._tinycd_loader = tinycd_loader
@@ -197,8 +207,8 @@ class StudioRuntime:
             ready = True
             reason = None
         else:
-            src_root = td.ARTIFACTS / f"tinycd-{td.UPSTREAM_COMMIT}"
-            sources_ok = all((src_root / rel).is_file() for rel in td.MODEL_SOURCE_HASHES)
+            src_root = TINYCD_ARTIFACTS_ROOT / f"tinycd-{UPSTREAM_COMMIT}"
+            sources_ok = all((src_root / rel).is_file() for rel in MODEL_SOURCE_HASHES)
             ckpt_ok = self.checkpoint_path.is_file()
             ready = sources_ok and ckpt_ok
             if not ckpt_ok:
@@ -215,9 +225,9 @@ class StudioRuntime:
             "model": {
                 "name": "TinyCD",
                 "role": "default_temporal_swap",
-                "checkpoint_file": td.CHECKPOINT_NAME,
-                "epoch": td.EPOCH,
-                "threshold": td.THRESHOLD,
+                "checkpoint_file": CHECKPOINT_NAME,
+                "epoch": EPOCH,
+                "threshold": THRESHOLD,
                 "decision": "p > 0.5",
                 "direction": "T1 -> T2",
                 "loaded": self._tinycd_model is not None,
@@ -239,6 +249,8 @@ class StudioRuntime:
                 if self._tinycd_loader is not None:
                     model, meta = self._tinycd_loader()
                 else:
+                    from change_detection.inference import tinycd as td
+
                     model, meta = td.load_model(self.checkpoint_path)
                 self._tinycd_model = model
                 self._tinycd_meta = meta
@@ -253,6 +265,8 @@ class StudioRuntime:
                 if self._siamese_loader is not None:
                     self._siamese_model = self._siamese_loader(checkpoint_path)
                 else:
+                    from change_detection.inference import tinycd as td
+
                     model, _ = td.load_siamese_model(checkpoint_path)
                     self._siamese_model = model
             return self._siamese_model

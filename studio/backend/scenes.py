@@ -1,21 +1,34 @@
 """Curated five-scene Studio selection, all external scenes, and LEVIR split catalog helpers.
 
-Reuses ``stage25b_loss_eval.load_external_demo_scenes`` (keeping all 16 external scenes
-and zero duplicated files) and ``levir_data.DEFAULT_DATA_ROOT``.
-The ``levir_test`` split is ONLY scanned or resolved when explicitly requested by group
-or exact allowlisted ``test_<n>`` scene ID; default catalog, health, train, val, and
-benchmark endpoints never touch the test directory.
+Lightweight stdlib-only module (zero torch, matplotlib, numpy, or PIL imports).
+Reuses ``change_detection.scenes.external_catalog`` for full listing, single-scene
+resolution (<=4 JSON reads), and thumbnail image-path resolution (0 annotation/metadata
+JSON reads). The ``levir_test`` split is ONLY scanned or resolved when explicitly
+requested by group or exact allowlisted ``test_<n>`` scene ID.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 from pathlib import Path
 import re
+import threading
 
-from change_detection.data import levir_data
-import stage25b_loss_eval as s25b
-from change_detection.inference import tinycd as td
+from change_detection.constants import DEMO_SCENES, OFFICIAL_COUNTS, SCENE_SIZE
+from change_detection.paths import (
+    LEVIR_DATA_ROOT,
+    default_custom_scenes_root,
+    default_stage25b_labels_root,
+)
+from change_detection.scenes.external_catalog import (
+    DEFAULT_ANNOTATION_PACKAGE_ROOT,
+    DEFAULT_CUSTOM_MANIFEST,
+    DEFAULT_EVAL_MANIFEST,
+    load_external_demo_scenes,
+    resolve_external_scene_image_paths,
+    resolve_external_scene_record,
+)
 
 
 FEATURED_EXTERNAL_SCENES: tuple[tuple[str, str], ...] = (
@@ -68,27 +81,69 @@ LEVIR_SPLIT_GROUPS: dict[str, dict[str, str]] = {
 SPLIT_TO_GROUP: dict[str, str] = {meta["split"]: grp for grp, meta in LEVIR_SPLIT_GROUPS.items()}
 
 
+class ManifestCache:
+    """Per-runtime thread-safe JSON manifest cache keyed by (resolved_path, mtime_ns, size).
+
+    Never caches ``is_file()`` or scene ``ready`` flags so newly restored or deleted
+    image/label files are reflected immediately.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._entries: dict[Path, tuple[tuple[int, int], dict]] = {}
+
+    def read_json(self, path: Path) -> dict:
+        resolved = Path(path).resolve()
+        stat = resolved.stat()
+        stamp = (stat.st_mtime_ns, stat.st_size)
+        with self._lock:
+            cached = self._entries.get(resolved)
+            if cached is not None and cached[0] == stamp:
+                return cached[1]
+        parsed = json.loads(resolved.read_text(encoding="utf-8"))
+        with self._lock:
+            self._entries[resolved] = (stamp, parsed)
+        return parsed
+
+    def clear(self) -> None:
+        with self._lock:
+            self._entries.clear()
+
+
 @dataclass(frozen=True)
 class SceneCatalogConfig:
-    custom_manifest_path: Path = s25b.DEFAULT_CUSTOM_MANIFEST
-    custom_root: Path = s25b.DEFAULT_CUSTOM_SCENES_ROOT
-    stage25b_manifest_path: Path = s25b.DEFAULT_EVAL_MANIFEST
-    labels_root: Path = s25b.DEFAULT_LABELS_ROOT
-    annotation_package_root: Path = s25b.DEFAULT_ANNOTATION_PACKAGE_ROOT
+    custom_manifest_path: Path = DEFAULT_CUSTOM_MANIFEST
+    custom_root: Path | None = None
+    stage25b_manifest_path: Path = DEFAULT_EVAL_MANIFEST
+    labels_root: Path | None = None
+    annotation_package_root: Path = DEFAULT_ANNOTATION_PACKAGE_ROOT
     levir_data_root: Path | None = None
 
     @property
+    def resolved_custom_root(self) -> Path:
+        return Path(self.custom_root) if self.custom_root is not None else default_custom_scenes_root()
+
+    @property
+    def resolved_labels_root(self) -> Path:
+        return Path(self.labels_root) if self.labels_root is not None else default_stage25b_labels_root()
+
+    @property
     def resolved_levir_root(self) -> Path:
-        return Path(self.levir_data_root) if self.levir_data_root is not None else Path(levir_data.DEFAULT_DATA_ROOT)
+        return Path(self.levir_data_root) if self.levir_data_root is not None else LEVIR_DATA_ROOT
 
 
-def _load_external_by_id(config: SceneCatalogConfig) -> tuple[tuple[dict, ...], dict[str, dict]]:
-    all_scenes = s25b.load_external_demo_scenes(
+def _load_external_by_id(
+    config: SceneCatalogConfig,
+    *,
+    manifest_cache: ManifestCache | None = None,
+) -> tuple[tuple[dict, ...], dict[str, dict]]:
+    all_scenes = load_external_demo_scenes(
         custom_manifest_path=config.custom_manifest_path,
-        custom_root=config.custom_root,
+        custom_root=config.resolved_custom_root,
         stage25b_manifest_path=config.stage25b_manifest_path,
-        labels_root=config.labels_root,
+        labels_root=config.resolved_labels_root,
         annotation_package_root=config.annotation_package_root,
+        manifest_loader=manifest_cache.read_json if manifest_cache is not None else None,
     )
     return all_scenes, {scene["id"]: scene for scene in all_scenes}
 
@@ -158,8 +213,8 @@ def _levir_public_dict(group: str, stem: str, *, has_label: bool, order: int | N
         "category_tr": meta["category_tr"],
         "t1_date": None,
         "t2_date": None,
-        "width": td.SCENE_SIZE,
-        "height": td.SCENE_SIZE,
+        "width": SCENE_SIZE,
+        "height": SCENE_SIZE,
         "target_resolution_m": 0.5,
         "ground_extent_m": [512.0, 512.0],
         "provider": "LEVIR-CD (Beihang University)",
@@ -200,12 +255,12 @@ def _levir_split_scenes(group: str, config: SceneCatalogConfig) -> tuple[dict, .
     if not (a_dir.is_dir() and b_dir.is_dir()):
         return ()
 
-    all_names = [f"{split}_{idx}" for idx in range(1, levir_data.OFFICIAL_COUNTS[split] + 1)]
+    all_names = [f"{split}_{idx}" for idx in range(1, OFFICIAL_COUNTS[split] + 1)]
     existing = {
         stem for stem in all_names if (a_dir / f"{stem}.png").is_file() and (b_dir / f"{stem}.png").is_file()
     }
     if split == "val":
-        featured_names = [Path(name).stem for name in td.DEMO_SCENES]
+        featured_names = [Path(name).stem for name in DEMO_SCENES]
         ordered = [stem for stem in featured_names if stem in existing]
         ordered.extend(stem for stem in all_names if stem in existing and stem not in ordered)
     else:
@@ -217,11 +272,16 @@ def _levir_split_scenes(group: str, config: SceneCatalogConfig) -> tuple[dict, .
     )
 
 
-def list_scenes(group: str = "featured", *, config: SceneCatalogConfig | None = None) -> dict:
+def list_scenes(
+    group: str = "featured",
+    *,
+    config: SceneCatalogConfig | None = None,
+    manifest_cache: ManifestCache | None = None,
+) -> dict:
     """List Studio scenes for ``featured``, ``external_all``, ``levir_train``, ``levir_val``, or ``levir_test``."""
     cfg = config or SceneCatalogConfig()
     if group == "featured":
-        all_scenes, by_id = _load_external_by_id(cfg)
+        all_scenes, by_id = _load_external_by_id(cfg, manifest_cache=manifest_cache)
         selected = []
         for idx, (sid, scenario_tr) in enumerate(FEATURED_EXTERNAL_SCENES, start=1):
             scene = by_id.get(sid)
@@ -268,7 +328,7 @@ def list_scenes(group: str = "featured", *, config: SceneCatalogConfig | None = 
         }
 
     if group == "external_all":
-        all_scenes, _ = _load_external_by_id(cfg)
+        all_scenes, _ = _load_external_by_id(cfg, manifest_cache=manifest_cache)
         items = [
             _external_to_public_dict(scene, group="external_all", order=idx)
             for idx, scene in enumerate(all_scenes, start=1)
@@ -300,62 +360,121 @@ def list_scenes(group: str = "featured", *, config: SceneCatalogConfig | None = 
     raise ValueError(f"Desteklenmeyen sahne grubu: {group!r}")
 
 
-def resolve_scene_internal(scene_id: str, *, config: SceneCatalogConfig | None = None) -> dict | None:
+def _resolve_levir_paths(
+    scene_id: str,
+    cfg: SceneCatalogConfig,
+) -> tuple[str, Path, Path, Path] | None:
+    match = LEVIR_SPLIT_ID_RE.match(scene_id)
+    if not match:
+        return None
+    split = match.group(1)
+    idx = int(match.group(2))
+    if not (1 <= idx <= OFFICIAL_COUNTS[split]):
+        return None
+    root_resolved = cfg.resolved_levir_root.resolve()
+    split_root = (root_resolved / split).resolve()
+    if not split_root.is_relative_to(root_resolved):
+        return None
+    t1_path = (split_root / "A" / f"{scene_id}.png").resolve()
+    t2_path = (split_root / "B" / f"{scene_id}.png").resolve()
+    ref_path = (split_root / "label" / f"{scene_id}.png").resolve()
+    if not (
+        t1_path.is_relative_to(split_root)
+        and t2_path.is_relative_to(split_root)
+        and ref_path.is_relative_to(split_root)
+    ):
+        return None
+    return split, t1_path, t2_path, ref_path
+
+
+def resolve_scene_image_path(
+    scene_id: str,
+    date: str,
+    *,
+    config: SceneCatalogConfig | None = None,
+    manifest_cache: ManifestCache | None = None,
+) -> Path | None:
+    """Resolve an allowlisted scene's t1/t2 image path with zero annotation/metadata JSON reads."""
+    if not scene_id or not ALLOWED_SCENE_ID_RE.match(scene_id) or date not in ("t1", "t2"):
+        return None
+    cfg = config or SceneCatalogConfig()
+
+    if LEVIR_SPLIT_ID_RE.match(scene_id):
+        resolved_levir = _resolve_levir_paths(scene_id, cfg)
+        if resolved_levir is None:
+            return None
+        _split, t1_path, t2_path, _ref_path = resolved_levir
+        if not (t1_path.is_file() and t2_path.is_file()):
+            return None
+        return t1_path if date == "t1" else t2_path
+
+    paths = resolve_external_scene_image_paths(
+        scene_id,
+        custom_manifest_path=cfg.custom_manifest_path,
+        custom_root=cfg.resolved_custom_root,
+        stage25b_manifest_path=cfg.stage25b_manifest_path,
+        labels_root=cfg.resolved_labels_root,
+        manifest_loader=manifest_cache.read_json if manifest_cache is not None else None,
+    )
+    if paths is None:
+        return None
+    return paths[0] if date == "t1" else paths[1]
+
+
+def resolve_scene_internal(
+    scene_id: str,
+    *,
+    config: SceneCatalogConfig | None = None,
+    manifest_cache: ManifestCache | None = None,
+) -> dict | None:
     """Resolve an allowlisted scene_id to internal file paths and public metadata."""
     if not scene_id or not ALLOWED_SCENE_ID_RE.match(scene_id):
         return None
     cfg = config or SceneCatalogConfig()
 
-    match = LEVIR_SPLIT_ID_RE.match(scene_id)
-    if match:
-        split = match.group(1)
-        idx = int(match.group(2))
-        if 1 <= idx <= levir_data.OFFICIAL_COUNTS[split]:
-            root_resolved = cfg.resolved_levir_root.resolve()
-            split_root = (root_resolved / split).resolve()
-            if not split_root.is_relative_to(root_resolved):
-                return None
-            t1_path = (split_root / "A" / f"{scene_id}.png").resolve()
-            t2_path = (split_root / "B" / f"{scene_id}.png").resolve()
-            ref_path = (split_root / "label" / f"{scene_id}.png").resolve()
-            if not (
-                t1_path.is_relative_to(split_root)
-                and t2_path.is_relative_to(split_root)
-                and ref_path.is_relative_to(split_root)
-            ):
-                return None
-            if not (t1_path.is_file() and t2_path.is_file()):
-                return None
-            group = SPLIT_TO_GROUP[split]
-            meta = LEVIR_SPLIT_GROUPS[group]
-            has_label = ref_path.is_file()
-            public = _levir_public_dict(group, scene_id, has_label=has_label)
-            return {
-                "id": scene_id,
-                "split": split,
-                "sample": f"{scene_id}.png",
-                "t1_path": t1_path,
-                "t2_path": t2_path,
-                "before_title": "Önce (T1)",
-                "after_title": "Sonra (T2)",
-                "display_title": f"LEVIR-CD {scene_id}",
-                "has_reference": has_label,
-                "reference_expected": True,
-                "reference_path": ref_path if has_label else None,
-                "reference_expected_sha256": None,
-                "multiclass_reference": False,
-                "reference_coverage": "full_frame",
-                "reference_reviewed": True,
-                "reference_status": "ready" if has_label else "reference_file_missing",
-                "reference_warning_tr": None,
-                "reference_scope_note_tr": meta["scope_note_tr"],
-                "public": public,
-            }
-        return None
+    if LEVIR_SPLIT_ID_RE.match(scene_id):
+        resolved_levir = _resolve_levir_paths(scene_id, cfg)
+        if resolved_levir is None:
+            return None
+        split, t1_path, t2_path, ref_path = resolved_levir
+        if not (t1_path.is_file() and t2_path.is_file()):
+            return None
+        group = SPLIT_TO_GROUP[split]
+        meta = LEVIR_SPLIT_GROUPS[group]
+        has_label = ref_path.is_file()
+        public = _levir_public_dict(group, scene_id, has_label=has_label)
+        return {
+            "id": scene_id,
+            "split": split,
+            "sample": f"{scene_id}.png",
+            "t1_path": t1_path,
+            "t2_path": t2_path,
+            "before_title": "Önce (T1)",
+            "after_title": "Sonra (T2)",
+            "display_title": f"LEVIR-CD {scene_id}",
+            "has_reference": has_label,
+            "reference_expected": True,
+            "reference_path": ref_path if has_label else None,
+            "reference_expected_sha256": None,
+            "multiclass_reference": False,
+            "reference_coverage": "full_frame",
+            "reference_reviewed": True,
+            "reference_status": "ready" if has_label else "reference_file_missing",
+            "reference_warning_tr": None,
+            "reference_scope_note_tr": meta["scope_note_tr"],
+            "public": public,
+        }
 
-    # External NAIP scene (all 16 external scenes are addressable by exact ID; featured is the 5-scene subset)
-    _, by_id = _load_external_by_id(cfg)
-    scene = by_id.get(scene_id)
+    # Single-scene external resolution (reads at most target scene's annotation.json + metadata.json)
+    scene = resolve_external_scene_record(
+        scene_id,
+        custom_manifest_path=cfg.custom_manifest_path,
+        custom_root=cfg.resolved_custom_root,
+        stage25b_manifest_path=cfg.stage25b_manifest_path,
+        labels_root=cfg.resolved_labels_root,
+        annotation_package_root=cfg.annotation_package_root,
+        manifest_loader=manifest_cache.read_json if manifest_cache is not None else None,
+    )
     if scene is None:
         return None
     group = "featured" if scene_id in FEATURED_SCENARIO_BY_ID else "external_all"

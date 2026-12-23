@@ -1000,6 +1000,75 @@ class StudioAPIContractTests(unittest.TestCase):
                         px = im.getpixel((15, 15))
                         self.assertGreater(px[2], px[0])
 
+    def test_predict_omits_mask_png_serializes_concurrent_compare_and_closes_uploads(self):
+        from fastapi.testclient import TestClient
+        from studio.backend.app import create_app
+        from studio.backend.runtime import StudioRuntime
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = self._build_temp_catalog(Path(tmp))
+            rt = StudioRuntime(
+                catalog_config=cfg,
+                tinycd_loader=lambda: (_CountingTinyModel(), {"epoch": 40, "sha256": "0" * 64}),
+                siamese_loader=lambda _p: _CountingSiameseModel(),
+                health_probe=lambda: {"status": "ok", "ready": True},
+            )
+            client = TestClient(create_app(rt))
+
+            r = client.post("/api/predict", json={"scene_id": "val_56"})
+            self.assertEqual(r.status_code, 200)
+            rid = r.json()["result_id"]
+            record = rt.store.get(rid)
+            self.assertNotIn("mask_png", record.raw_result)
+
+            # Concurrent first /compare calls execute compute_method_comparison exactly once.
+            real_compare = td.compute_method_comparison
+            compare_calls = 0
+            compare_lock = threading.Lock()
+
+            def slow_compare(*args, **kwargs):
+                nonlocal compare_calls
+                time.sleep(0.05)
+                with compare_lock:
+                    compare_calls += 1
+                return real_compare(*args, **kwargs)
+
+            results = []
+            with mock.patch("studio.backend.app.td.compute_method_comparison", side_effect=slow_compare):
+                def _hit():
+                    results.append(client.post(f"/api/results/{rid}/compare"))
+
+                t1 = threading.Thread(target=_hit)
+                t2 = threading.Thread(target=_hit)
+                t1.start()
+                t2.start()
+                t1.join()
+                t2.join()
+
+            self.assertEqual(compare_calls, 1)
+            self.assertEqual([resp.status_code for resp in results], [200, 200])
+            self.assertEqual(results[0].json(), results[1].json())
+
+            # Oversized t1 upload still closes both t1 and t2 UploadFiles.
+            from starlette.datastructures import UploadFile as StarletteUploadFile
+
+            close_count = 0
+            orig_close = StarletteUploadFile.close
+
+            async def counting_close(self_file):
+                nonlocal close_count
+                close_count += 1
+                return await orig_close(self_file)
+
+            with mock.patch("studio.backend.app.MAX_UPLOAD_FILE_BYTES", 32), \
+                 mock.patch.object(StarletteUploadFile, "close", counting_close):
+                resp_big = client.post(
+                    "/api/predict/upload",
+                    files={"t1": ("a.png", b"X" * 64), "t2": ("b.png", b"Y" * 16)},
+                )
+            self.assertEqual(resp_big.status_code, 413)
+            self.assertGreaterEqual(close_count, 2)
+
 
 @unittest.skipUnless(
     _fastapi_available() and _real_models_and_featured_ready(),

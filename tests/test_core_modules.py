@@ -52,7 +52,7 @@ class CoreModulesTests(unittest.TestCase):
         probe = (
             "import sys, change_detection, change_detection.paths, "
             "change_detection.constants, change_detection.scenes.external_catalog, "
-            "change_detection.evaluation.metrics; "
+            "change_detection.evaluation.metrics, studio.backend.scenes, studio.backend.uploads; "
             "heavy = [m for m in ('torch', 'matplotlib', 'fastapi', 'streamlit', 'rasterio') if m in sys.modules]; "
             "assert not heavy, f'Unexpected heavy imports: {heavy}'"
         )
@@ -297,6 +297,122 @@ class CoreModulesTests(unittest.TestCase):
                     stage25b_manifest_path=s25_manifest,
                 )
                 self.assertEqual(env_paths, (custom_root / "custom_0" / "t1.png", custom_root / "custom_0" / "t2.png"))
+
+    def test_studio_scenes_h1_manifest_cache_invalidation_and_live_missing_files(self):
+        from studio.backend.scenes import (
+            ManifestCache,
+            SceneCatalogConfig,
+            list_scenes,
+            resolve_scene_image_path,
+            resolve_scene_internal,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            labels_root = root / "labels"
+            ann_root = root / "ann"
+            custom_root = root / "custom_scenes"
+            custom_manifest = root / "custom_scenes.json"
+            custom_manifest.write_text(json.dumps({"scenes": []}), encoding="utf-8")
+
+            s25_scenes = []
+            for i in range(9):
+                sid = f"denver_case_{i}"
+                sdir = labels_root / sid
+                sdir.mkdir(parents=True)
+                Image.fromarray(np.zeros((16, 16, 3), dtype=np.uint8), "RGB").save(sdir / "t1.png")
+                Image.fromarray(np.zeros((16, 16, 3), dtype=np.uint8), "RGB").save(sdir / "t2.png")
+                lbl_path = sdir / "label.png"
+                Image.fromarray(np.zeros((16, 16), dtype=np.uint8), "L").save(lbl_path)
+                lbl_sha = hashlib.sha256(lbl_path.read_bytes()).hexdigest()
+                (sdir / "metadata.json").write_text(json.dumps({"reviewed": False}), encoding="utf-8")
+                adir = ann_root / sid
+                adir.mkdir(parents=True)
+                (adir / "annotation.json").write_text(
+                    json.dumps(
+                        {
+                            "scene_id": sid,
+                            "width": 16,
+                            "height": 16,
+                            "reviewed": False,
+                            "files": {"label": {"sha256": lbl_sha}},
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                s25_scenes.append(
+                    {
+                        "id": sid,
+                        "display_name_tr": f"Denver {i}",
+                        "city": "Denver",
+                        "state": "CO",
+                        "scenario_bucket": "mixed_change",
+                        "t1_date": "2019-07-01",
+                        "t2_date": "2023-07-01",
+                        "source": "NAIP",
+                        "license": "PD",
+                        "license_url": "https://example.org",
+                        "target_resolution_m": 0.6,
+                        "ground_extent_m": [9.6, 9.6],
+                        "width": 16,
+                        "height": 16,
+                        "crs": "EPSG:32613",
+                        "demo_catalog": {"included": True, "reference_coverage": "full_frame"},
+                    }
+                )
+            s25_manifest = root / "stage25b_loss_eval.json"
+            s25_manifest.write_text(json.dumps({"scenes": s25_scenes}), encoding="utf-8")
+
+            cfg = SceneCatalogConfig(
+                custom_manifest_path=custom_manifest,
+                custom_root=custom_root,
+                stage25b_manifest_path=s25_manifest,
+                labels_root=labels_root,
+                annotation_package_root=ann_root,
+            )
+            cache = ManifestCache()
+
+            real_ext_loads = json.loads
+            ext_reads: list[str] = []
+
+            def track_ext_loads(text, *args, **kwargs):
+                ext_reads.append(text[:40])
+                return real_ext_loads(text, *args, **kwargs)
+
+            with mock.patch("change_detection.scenes.external_catalog.json.loads", side_effect=track_ext_loads):
+                resolved = resolve_scene_internal("denver_case_4", config=cfg)
+                self.assertIsNotNone(resolved)
+                self.assertLessEqual(len(ext_reads), 4)
+
+                # First thumbnail path resolution parses only the 2 manifests (0 annotation/metadata JSON reads!)
+                ext_reads.clear()
+                img_path = resolve_scene_image_path("denver_case_4", "t2", config=cfg, manifest_cache=cache)
+                self.assertEqual(img_path, labels_root / "denver_case_4" / "t2.png")
+                self.assertEqual(len(ext_reads), 2)
+                self.assertTrue(all('"scene_id"' not in snippet and '"reviewed"' not in snippet for snippet in ext_reads))
+
+                # Repeated thumbnail resolutions hit manifest cache (0 manifest parses, 0 annotation parses)
+                ext_reads.clear()
+                img_path_2 = resolve_scene_image_path("denver_case_4", "t1", config=cfg, manifest_cache=cache)
+                self.assertEqual(img_path_2, labels_root / "denver_case_4" / "t1.png")
+                self.assertEqual(len(ext_reads), 0)
+
+            # Missing file must be detected immediately even when manifest cache is warm
+            listing_before = list_scenes("external_all", config=cfg, manifest_cache=cache)
+            entry_before = next(s for s in listing_before["scenes"] if s["id"] == "denver_case_4")
+            self.assertTrue(entry_before["ready"])
+
+            (labels_root / "denver_case_4" / "t2.png").unlink()
+            listing_after = list_scenes("external_all", config=cfg, manifest_cache=cache)
+            entry_after = next(s for s in listing_after["scenes"] if s["id"] == "denver_case_4")
+            self.assertFalse(entry_after["ready"])
+
+            # Manifest content/mtime change invalidates cache immediately
+            s25_scenes[4]["display_name_tr"] = "Denver 4 Updated"
+            s25_manifest.write_text(json.dumps({"scenes": s25_scenes}), encoding="utf-8")
+            listing_updated = list_scenes("external_all", config=cfg, manifest_cache=cache)
+            entry_updated = next(s for s in listing_updated["scenes"] if s["id"] == "denver_case_4")
+            self.assertEqual(entry_updated["display_name_tr"], "Denver 4 Updated")
 
 
 if __name__ == "__main__":

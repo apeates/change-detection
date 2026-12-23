@@ -13,13 +13,13 @@ import re
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-import tinycd_demo as td
+from change_detection.constants import MAX_SCENE_SIZE, MIN_SCENE_SIZE
 
 
 ALLOWED_FORMATS = frozenset({"PNG", "JPEG"})
 MAX_UPLOAD_FILE_BYTES = 16 * 1024 * 1024
 MAX_UPLOAD_TOTAL_BYTES = 32 * 1024 * 1024
-MAX_IMAGE_PIXELS = td.MAX_SCENE_SIZE * td.MAX_SCENE_SIZE
+MAX_IMAGE_PIXELS = MAX_SCENE_SIZE * MAX_SCENE_SIZE
 _TITLE_CLEAN_RE = re.compile(r"[\r\n\t\x00-\x1f]+")
 
 
@@ -77,13 +77,13 @@ def decode_uploaded_rgb_image(payload: bytes, *, field_name: str) -> np.ndarray:
             if raw_w <= 0 or raw_h <= 0 or (raw_w * raw_h) > MAX_IMAGE_PIXELS:
                 raise UploadValidationError(
                     "upload_dimensions_out_of_range",
-                    f"{field_name} piksel boyutu desteklenen [{td.MIN_SCENE_SIZE}, {td.MAX_SCENE_SIZE}] aralığını aşıyor.",
+                    f"{field_name} piksel boyutu desteklenen [{MIN_SCENE_SIZE}, {MAX_SCENE_SIZE}] aralığını aşıyor.",
                     status_code=400,
                 )
-            if not (td.MIN_SCENE_SIZE <= raw_w <= td.MAX_SCENE_SIZE and td.MIN_SCENE_SIZE <= raw_h <= td.MAX_SCENE_SIZE):
+            if not (MIN_SCENE_SIZE <= raw_w <= MAX_SCENE_SIZE and MIN_SCENE_SIZE <= raw_h <= MAX_SCENE_SIZE):
                 raise UploadValidationError(
                     "upload_dimensions_out_of_range",
-                    f"{field_name} boyutları ({raw_w}x{raw_h}) [{td.MIN_SCENE_SIZE}, {td.MAX_SCENE_SIZE}] piksel aralığında olmalıdır.",
+                    f"{field_name} boyutları ({raw_w}x{raw_h}) [{MIN_SCENE_SIZE}, {MAX_SCENE_SIZE}] piksel aralığında olmalıdır.",
                     status_code=400,
                 )
 
@@ -91,10 +91,10 @@ def decode_uploaded_rgb_image(payload: bytes, *, field_name: str) -> np.ndarray:
             oriented = ImageOps.exif_transpose(raw)
             try:
                 w, h = oriented.size
-                if not (td.MIN_SCENE_SIZE <= w <= td.MAX_SCENE_SIZE and td.MIN_SCENE_SIZE <= h <= td.MAX_SCENE_SIZE):
+                if not (MIN_SCENE_SIZE <= w <= MAX_SCENE_SIZE and MIN_SCENE_SIZE <= h <= MAX_SCENE_SIZE):
                     raise UploadValidationError(
                         "upload_dimensions_out_of_range",
-                        f"{field_name} boyutları ({w}x{h}) [{td.MIN_SCENE_SIZE}, {td.MAX_SCENE_SIZE}] piksel aralığında olmalıdır.",
+                        f"{field_name} boyutları ({w}x{h}) [{MIN_SCENE_SIZE}, {MAX_SCENE_SIZE}] piksel aralığında olmalıdır.",
                         status_code=400,
                     )
                 if oriented.mode == "RGB":
