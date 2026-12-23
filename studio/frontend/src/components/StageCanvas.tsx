@@ -23,6 +23,12 @@ import type {
   ViewMode,
 } from "../types/studio";
 import { formatOrderedDateSummary } from "../utils/formatters";
+import {
+  closeDecoded,
+  decodeBlob,
+  imageDimensions,
+  type DecodedImage,
+} from "../utils/imageDecode";
 import { isResultValidForSceneAndDirection, resolvePredictionReveal } from "../utils/studioState";
 import {
   canPanCamera,
@@ -43,44 +49,8 @@ import {
 
 const STAGE_PADDING = 14;
 
-type DecodedImage = ImageBitmap | HTMLImageElement;
-
-function isBitmap(img: DecodedImage): img is ImageBitmap {
-  return typeof ImageBitmap !== "undefined" && img instanceof ImageBitmap;
-}
-
-function closeDecoded(img: DecodedImage | null): void {
-  if (!img) return;
-  if (isBitmap(img)) {
-    img.close();
-  }
-}
-
-function imageDimensions(img: DecodedImage): { width: number; height: number } {
-  if (isBitmap(img)) {
-    return { width: img.width, height: img.height };
-  }
-  return { width: img.naturalWidth || img.width, height: img.naturalHeight || img.height };
-}
-
-async function decodeBlob(blob: Blob): Promise<DecodedImage> {
-  if (typeof createImageBitmap === "function") {
-    return createImageBitmap(blob);
-  }
-  const url = URL.createObjectURL(blob);
-  try {
-    return await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("Görüntü çözümlenemedi."));
-      el.src = url;
-    });
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
 interface StageCanvasProps {
+  hidden?: boolean;
   theme: "dark" | "light";
   onToggleTheme: () => void;
   scene: SceneItem | null;
@@ -107,6 +77,7 @@ interface StageCanvasProps {
 }
 
 export function StageCanvas({
+  hidden = false,
   theme,
   onToggleTheme,
   scene,
@@ -177,6 +148,7 @@ export function StageCanvas({
     if (!ctx) return;
 
     const { width: stageW, height: stageH } = stageSizeRef.current;
+    if (stageW < 2 || stageH < 2) return;
     const dpr = window.devicePixelRatio || 1;
     const targetW = Math.max(1, Math.round(stageW * dpr));
     const targetH = Math.max(1, Math.round(stageH * dpr));
@@ -293,9 +265,10 @@ export function StageCanvas({
     const ro = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (!entry) return;
+      if (entry.contentRect.width < 2 || entry.contentRect.height < 2) return;
       stageSizeRef.current = {
-        width: Math.max(1, entry.contentRect.width),
-        height: Math.max(1, entry.contentRect.height),
+        width: entry.contentRect.width,
+        height: entry.contentRect.height,
       };
       syncZoomUi();
       schedulePaint();
@@ -466,10 +439,12 @@ export function StageCanvas({
     schedulePaint();
   }, [theme, schedulePaint]);
 
-  // Repaint on viewMode, direction, or opacity change with ZERO network calls and preserved camera/split.
+  // Repaint on viewMode, direction, opacity, or return from hidden compare mode with ZERO network calls.
   useEffect(() => {
-    schedulePaint();
-  }, [viewMode, direction, opacityPercent, schedulePaint]);
+    if (!hidden) {
+      schedulePaint();
+    }
+  }, [hidden, viewMode, direction, opacityPercent, schedulePaint]);
 
   // Release GPU/ImageBitmap memory on unmount.
   useEffect(() => {
@@ -701,7 +676,11 @@ export function StageCanvas({
       ];
 
   return (
-    <section className="stage-column" aria-label="Görüntü inceleme alanı">
+    <section
+      className={hidden ? "stage-column stage-column-hidden" : "stage-column"}
+      aria-label="Görüntü inceleme alanı"
+      aria-hidden={hidden || undefined}
+    >
       <div className="stage-bar">
         <div className="stage-bar-left">
           {!sidebarOpen && (
