@@ -28,6 +28,7 @@ import {
   closeDecoded,
   decodeBlob,
   imageDimensions,
+  settleAllDecoded,
   type DecodedImage,
 } from "../utils/imageDecode";
 import { isResultValidForSceneAndDirection, resolvePredictionReveal } from "../utils/studioState";
@@ -127,6 +128,7 @@ export function StageCanvas({
   const lastCenteredResultIdRef = useRef<string | null>(null);
   const frameColorRef = useRef<string>("");
   const rafRef = useRef<number | null>(null);
+  const swipeCleanupRef = useRef<(() => void) | null>(null);
 
   const [zoomPercent, setZoomPercent] = useState(100);
   const [canPan, setCanPan] = useState(false);
@@ -336,18 +338,21 @@ export function StageCanvas({
           fetchImageBlob(sceneImageUrl(scene.id, "t1"), controller.signal),
           fetchImageBlob(sceneImageUrl(scene.id, "t2"), controller.signal),
         ]);
-        const [img1, img2] = await Promise.all([decodeBlob(b1), decodeBlob(b2)]);
-        if (controller.signal.aborted) {
-          closeDecoded(img1);
-          closeDecoded(img2);
+        const decodedPair = await settleAllDecoded(
+          [decodeBlob(b1), decodeBlob(b2)],
+          (img) => img,
+          controller.signal,
+        );
+        if (!decodedPair) {
           return;
         }
+        const [img1, img2] = decodedPair;
         baseImagesRef.current = { sceneId: scene.id, t1: img1, t2: img2 };
         setImagesLoading(false);
         syncZoomUi();
         schedulePaint();
       } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") {
+        if (controller.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) {
           return;
         }
         setImagesLoading(false);
@@ -410,7 +415,7 @@ export function StageCanvas({
         setLayerLoading(false);
         schedulePaint();
       } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") {
+        if (controller.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) {
           return;
         }
         setLayerLoading(false);
@@ -446,9 +451,10 @@ export function StageCanvas({
     }
   }, [hidden, viewMode, direction, opacityPercent, schedulePaint]);
 
-  // Release GPU/ImageBitmap memory on unmount.
+  // Release active swipe drag state and GPU/ImageBitmap memory on unmount.
   useEffect(() => {
     return () => {
+      swipeCleanupRef.current?.();
       closeDecoded(baseImagesRef.current.t1);
       closeDecoded(baseImagesRef.current.t2);
       overlayCacheRef.current.forEach((img) => closeDecoded(img));
@@ -521,10 +527,15 @@ export function StageCanvas({
     if (!t1) return;
     e.stopPropagation();
     e.preventDefault();
+    swipeCleanupRef.current?.();
 
     const dividerEl = e.currentTarget;
     const pointerId = e.pointerId;
-    dividerEl.setPointerCapture(pointerId);
+    try {
+      dividerEl.setPointerCapture(pointerId);
+    } catch {
+      // Ignore if pointer capture is unavailable or already released.
+    }
 
     const { width: imgW, height: imgH } = imageDimensions(t1);
     const { width: stageW, height: stageH } = stageSizeRef.current;
@@ -534,6 +545,26 @@ export function StageCanvas({
     const startClientX = e.clientX;
     const startSplit = splitRef.current;
     document.body.classList.add("bcd-dragging-swipe");
+
+    const controller = new AbortController();
+    const listenerOptions = { signal: controller.signal };
+
+    const cleanup = (syncAria = true) => {
+      controller.abort();
+      swipeCleanupRef.current = null;
+      document.body.classList.remove("bcd-dragging-swipe");
+      try {
+        if (dividerEl.hasPointerCapture(pointerId)) {
+          dividerEl.releasePointerCapture(pointerId);
+        }
+      } catch {
+        // Ignore if pointer already released.
+      }
+      if (syncAria) {
+        setSplitAriaValue(Math.round(splitRef.current * 100));
+      }
+    };
+    swipeCleanupRef.current = () => cleanup(false);
 
     const onMove = (ev: PointerEvent) => {
       if (ev.pointerId !== pointerId) return;
@@ -546,28 +577,16 @@ export function StageCanvas({
       schedulePaint();
     };
 
-    const cleanup = () => {
-      document.body.classList.remove("bcd-dragging-swipe");
-      dividerEl.removeEventListener("pointermove", onMove);
-      dividerEl.removeEventListener("pointerup", cleanup);
-      dividerEl.removeEventListener("pointercancel", cleanup);
-      dividerEl.removeEventListener("lostpointercapture", cleanup);
-      window.removeEventListener("blur", cleanup);
-      if (dividerEl.hasPointerCapture(pointerId)) {
-        try {
-          dividerEl.releasePointerCapture(pointerId);
-        } catch {
-          // Ignore if pointer already released.
-        }
-      }
-      setSplitAriaValue(Math.round(splitRef.current * 100));
+    const onEnd = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      cleanup(true);
     };
 
-    dividerEl.addEventListener("pointermove", onMove);
-    dividerEl.addEventListener("pointerup", cleanup);
-    dividerEl.addEventListener("pointercancel", cleanup);
-    dividerEl.addEventListener("lostpointercapture", cleanup);
-    window.addEventListener("blur", cleanup);
+    dividerEl.addEventListener("pointermove", onMove, listenerOptions);
+    dividerEl.addEventListener("pointerup", onEnd, listenerOptions);
+    dividerEl.addEventListener("pointercancel", onEnd, listenerOptions);
+    dividerEl.addEventListener("lostpointercapture", onEnd, listenerOptions);
+    window.addEventListener("blur", () => cleanup(true), listenerOptions);
   };
 
   const handleSwipeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {

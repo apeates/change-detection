@@ -8,7 +8,7 @@ export function useCameraPan(camera: RefObject<CameraState>, padding: number, pa
   useEffect(() => () => stop.current?.(), []);
 
   return (event: ReactPointerEvent<HTMLDivElement>, image: Size, viewport: () => Size) => {
-    if (!event.isPrimary || event.button !== 0) return;
+    if (!event.isPrimary || (event.button !== 0 && event.pointerType === "mouse")) return;
     const { width, height } = viewport();
     if (!canPanCamera(width, height, image.width, image.height, camera.current.zoom, padding)) return;
 
@@ -16,7 +16,11 @@ export function useCameraPan(camera: RefObject<CameraState>, padding: number, pa
     stop.current?.();
     const target: HTMLDivElement = event.currentTarget;
     const pointerId = event.pointerId;
-    target.setPointerCapture(pointerId);
+    try {
+      target.setPointerCapture(pointerId);
+    } catch {
+      // Ignore if pointer capture is unavailable or already released.
+    }
     document.body.classList.add("bcd-dragging-pan");
     let x = event.clientX;
     let y = event.clientY;
@@ -27,7 +31,11 @@ export function useCameraPan(camera: RefObject<CameraState>, padding: number, pa
       controller.abort();
       stop.current = null;
       document.body.classList.remove("bcd-dragging-pan");
-      if (target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId);
+      try {
+        if (target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId);
+      } catch {
+        // Ignore if pointer already released.
+      }
     };
     stop.current = cleanup;
 

@@ -25,6 +25,7 @@ import {
   closeDecoded,
   decodeBlob,
   imageDimensions,
+  settleAllDecoded,
   type DecodedImage,
 } from "../utils/imageDecode";
 import {
@@ -257,7 +258,9 @@ export function MethodCompareView({
         syncZoomUi();
         schedulePaint();
       } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (controller.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+          return;
+        }
         setBaseLoading(false);
         setBaseError(
           err instanceof StudioApiError
@@ -309,15 +312,16 @@ export function MethodCompareView({
     setLayersLoading(true);
     (async () => {
       try {
-        const loaded = await Promise.all(
+        const loaded = await settleAllDecoded(
           toFetch.map(async (item) => {
             const blob = await fetchImageBlob(rawLayerUrl(item.layerPath), controller.signal);
             const decoded = await decodeBlob(blob);
             return { ...item, decoded };
           }),
+          (entry) => entry.decoded,
+          controller.signal,
         );
-        if (controller.signal.aborted) {
-          loaded.forEach((entry) => closeDecoded(entry.decoded));
+        if (!loaded) {
           return;
         }
         const merged = new Map(activeOverlaysRef.current);
@@ -329,7 +333,9 @@ export function MethodCompareView({
         setLayersLoading(false);
         schedulePaint();
       } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (controller.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+          return;
+        }
         setLayersLoading(false);
         if (err instanceof StudioApiError && err.status === 410) {
           onResultExpired(err.messageTr);
@@ -632,10 +638,10 @@ export function MethodCompareView({
               dönebilirsiniz.
             </p>
             <div className="compare-state-actions">
-              <button type="button" className="banner-action" onClick={onRetryCompare}>
+              <button type="button" className="banner-btn" onClick={onRetryCompare}>
                 Tekrar dene
               </button>
-              <button type="button" className="banner-action" onClick={onExitCompare}>
+              <button type="button" className="banner-btn" onClick={onExitCompare}>
                 Tek görünüme dön
               </button>
             </div>
@@ -644,7 +650,7 @@ export function MethodCompareView({
           <div className="compare-state-box" role="alert">
             <Warning size={20} weight="regular" aria-hidden="true" />
             <p className="compare-state-title">{baseError}</p>
-            <button type="button" className="banner-action" onClick={onExitCompare}>
+            <button type="button" className="banner-btn" onClick={onExitCompare}>
               Tek görünüme dön
             </button>
           </div>

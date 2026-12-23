@@ -44,6 +44,7 @@ import {
   resolveSceneAfterCatalogLoad,
   shouldAcceptCompareResponse,
   shouldAcceptPredictResponse,
+  shouldHandleDownloadError,
   toggleInputDirection,
   type LevirSubGroup,
   type TopCatalogMode,
@@ -125,6 +126,15 @@ export function App() {
     window.addEventListener("storage", onStorage);
     return () => {
       window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
+  // Abort any in-flight predict, download, or compare requests on unmount.
+  useEffect(() => {
+    return () => {
+      predictAbortRef.current?.abort();
+      downloadAbortRef.current?.abort();
+      compareAbortRef.current?.abort();
     };
   }, []);
 
@@ -340,6 +350,8 @@ export function App() {
 
   const handleResultExpired = useCallback(
     (message: string) => {
+      downloadAbortRef.current?.abort();
+      downloadAbortRef.current = null;
       compareTokenRef.current += 1;
       compareAbortRef.current?.abort();
       compareAbortRef.current = null;
@@ -515,7 +527,13 @@ export function App() {
         if (err instanceof DOMException && err.name === "AbortError") {
           return;
         }
-        if (result?.result_id !== targetResultId) {
+        if (
+          !shouldHandleDownloadError({
+            aborted: controller.signal.aborted,
+            targetResultId,
+            currentResultId: resultRef.current?.result_id ?? null,
+          })
+        ) {
           return;
         }
         if (err instanceof StudioApiError && err.status === 410) {
@@ -534,7 +552,7 @@ export function App() {
         }
       }
     },
-    [activeSceneResult, downloadingKind, result?.result_id, handleResultExpired],
+    [activeSceneResult, downloadingKind, handleResultExpired],
   );
 
   return (

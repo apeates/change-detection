@@ -19,6 +19,7 @@ import {
   resolveSceneAfterCatalogLoad,
   shouldAcceptCompareResponse,
   shouldAcceptPredictResponse,
+  shouldHandleDownloadError,
   toggleInputDirection,
   topModeForGroup,
 } from "./studioState";
@@ -381,5 +382,36 @@ describe("studio state rules (reveal, catalog groups, and metric priority)", () 
     );
     expect(noRefMetric?.label).toBe("İşaretlenen alan");
     expect(noRefMetric?.value).toBe("%50,00");
+  });
+
+  it("rejects stale or aborted download errors using the latest active result ID", () => {
+    expect(
+      shouldHandleDownloadError({
+        aborted: false,
+        targetResultId: "res_1",
+        currentResultId: "res_1",
+      }),
+    ).toBe(true);
+    expect(
+      shouldHandleDownloadError({
+        aborted: false,
+        targetResultId: "res_1",
+        currentResultId: "res_2",
+      }),
+    ).toBe(false);
+    expect(
+      shouldHandleDownloadError({
+        aborted: false,
+        targetResultId: "res_1",
+        currentResultId: null,
+      }),
+    ).toBe(false);
+    expect(
+      shouldHandleDownloadError({
+        aborted: true,
+        targetResultId: "res_1",
+        currentResultId: "res_1",
+      }),
+    ).toBe(false);
   });
 });

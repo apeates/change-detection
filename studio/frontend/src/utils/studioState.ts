@@ -213,6 +213,14 @@ export function shouldAcceptCompareResponse(params: {
   );
 }
 
+export function shouldHandleDownloadError(params: {
+  aborted: boolean;
+  targetResultId: string;
+  currentResultId: string | null;
+}): boolean {
+  return !params.aborted && params.currentResultId === params.targetResultId;
+}
+
 export interface CompareColumnMetric {
   label: string;
   value: string;
