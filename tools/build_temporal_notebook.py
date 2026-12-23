@@ -2,22 +2,28 @@
 
 from __future__ import annotations
 
+import argparse
 import ast
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
 from tempfile import NamedTemporaryFile
 
-from change_detection.paths import NOTEBOOKS_ROOT, REPO_ROOT
 
-
-ROOT = REPO_ROOT
-NOTEBOOKS = NOTEBOOKS_ROOT
+ROOT = Path(__file__).resolve().parent.parent
+NOTEBOOKS = ROOT / "notebooks"
+DEFAULT_OUTPUT_RELPATH = PurePosixPath("artifacts/notebooks/train_tinycd_stage25_colab.ipynb")
 DEFAULT_ENTRYPOINT = "change_detection/training/train_tinycd.py"
 DEFAULT_EXTRA_FILES = (
     "requirements-tinycd.txt",
     "requirements-train.txt",
     "requirements.txt",
+)
+PROTECTED_NOTEBOOK_RELPATHS = (
+    PurePosixPath("notebooks/train_tinycd_colab.ipynb"),
+    PurePosixPath("notebooks/train_tinycd_stage25_colab.ipynb"),
+    PurePosixPath("notebooks/evaluate_tinycd_final_colab.ipynb"),
+    PurePosixPath("notebooks/train_unet_colab.ipynb"),
 )
 
 
@@ -33,6 +39,24 @@ def validate_bundle_relpath(name: str) -> PurePosixPath:
     if rel.as_posix() != name:
         raise ValueError(f"Non-canonical bundle path: {name!r}")
     return rel
+
+
+def default_output_path(root: Path = ROOT) -> Path:
+    """Return the untracked default output path resolved under the given root."""
+    return Path(root) / Path(*DEFAULT_OUTPUT_RELPATH.parts)
+
+
+def _assert_safe_output_target(target: Path, *, root: Path, source_notebook: Path) -> None:
+    resolved_target = target.resolve()
+    protected: set[Path] = {source_notebook.resolve()}
+    for base in (Path(root), ROOT):
+        for rel in PROTECTED_NOTEBOOK_RELPATHS:
+            protected.add((base / Path(*rel.parts)).resolve())
+    if resolved_target in protected:
+        raise ValueError(
+            f"Refusing to overwrite tracked historical or source notebook: {target}. "
+            "Use the default untracked artifacts/notebooks/ output or pass a separate --output path."
+        )
 
 
 def _iter_local_package_imports(source: str, package_prefix: str = "change_detection") -> set[str]:
@@ -123,7 +147,15 @@ def build(
     root: Path = ROOT,
     source_notebook: Path | None = None,
 ) -> tuple[Path, str]:
-    base_notebook_path = source_notebook or (root / "notebooks" / "train_tinycd_colab.ipynb")
+    root_path = Path(root)
+    base_notebook_path = (
+        Path(source_notebook)
+        if source_notebook is not None
+        else (root_path / "notebooks" / "train_tinycd_colab.ipynb")
+    )
+    target = Path(output_path) if output_path is not None else default_output_path(root_path)
+    _assert_safe_output_target(target, root=root_path, source_notebook=base_notebook_path)
+
     notebook = json.loads(base_notebook_path.read_text(encoding="utf-8"))
     intro, settings, runner = notebook["cells"]
     intro["source"] = """# TinyCD · Aşama 2.5 · Görüntü sırası deneyi
@@ -146,7 +178,7 @@ Her iki doğrulama sırasında eşik p > 0,5. Pilot sonunda demo seçilmez.
     s = s[:s.index("if not re.fullmatch")] + s[s.index("if DATA_SOURCE not"):]
     settings["source"] = s
 
-    sources = collect_package_bundle(root=root)
+    sources = collect_package_bundle(root=root_path)
     payload = json.dumps(sources, sort_keys=True, ensure_ascii=False)
     digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
     unpack = f'''SOURCE_JSON = {payload!r}
@@ -205,7 +237,6 @@ def checkout_project(directory):
         cell["execution_count"] = None
         compile(cell["source"], "cell", "exec")
 
-    target = Path(output_path) if output_path is not None else (NOTEBOOKS / "train_tinycd_stage25_colab.ipynb")
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp_path: Path | None = None
     try:
@@ -229,5 +260,33 @@ def checkout_project(directory):
     return target, digest
 
 
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Optional output notebook path (default: <root>/artifacts/notebooks/train_tinycd_stage25_colab.ipynb).",
+    )
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=ROOT,
+        help="Repository root to bundle from (defaults to the repo containing this tool).",
+    )
+    parser.add_argument(
+        "--source-notebook",
+        type=Path,
+        default=None,
+        help="Optional base template notebook (default: <root>/notebooks/train_tinycd_colab.ipynb).",
+    )
+    args = parser.parse_args(argv)
+    try:
+        build(output_path=args.output, root=args.root, source_notebook=args.source_notebook)
+    except (OSError, ValueError) as exc:
+        parser.exit(1, f"{exc}\n")
+    return 0
+
+
 if __name__ == "__main__":
-    build()
+    raise SystemExit(main())

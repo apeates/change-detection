@@ -8,6 +8,7 @@ __pycache__/
 /artifacts/tinycd/
 /artifacts/custom_scenes/
 /artifacts/studio/
+/artifacts/notebooks/
 /studio/frontend/node_modules/
 /studio/frontend/dist/
 /data/levir-cd/train/
