@@ -819,6 +819,179 @@ class StudioAPIContractTests(unittest.TestCase):
             self.assertEqual(client.get("/api/scenes/test_12/images/t1?max_size=16").status_code, 400)
             self.assertEqual(client.get("/api/scenes/test_12/images/t1?max_size=512").status_code, 400)
 
+    def test_direction_contract_reverse_inputs_and_four_report_png_downloads(self):
+        from fastapi.testclient import TestClient
+        from studio.backend.app import create_app
+        from studio.backend.runtime import StudioRuntime
+
+        class _DirectionalTinyModel(torch.nn.Module):
+            """Asymmetric synthetic model: responds only where first[:,0] > second[:,0]."""
+
+            def __init__(self):
+                super().__init__()
+                self.calls = 0
+                self.seen_first_means: list[float] = []
+                self.seen_second_means: list[float] = []
+
+            def forward(self, first, second):
+                self.calls += 1
+                self.seen_first_means.append(float(first[:, 0].mean()))
+                self.seen_second_means.append(float(second[:, 0].mean()))
+                return (first[:, 0:1] > second[:, 0:1] + 0.3).to(torch.float32) * 0.9
+
+        class _DirectionalSiameseModel(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.calls = 0
+                self.seen_orders: list[tuple[float, float]] = []
+                self.architecture = "siamese_unet"
+
+            def forward(self, inputs):
+                self.calls += 1
+                first = inputs[:, 0:1]
+                second = inputs[:, 3:4]
+                self.seen_orders.append((float(first.mean()), float(second.mean())))
+                return torch.where((first - second).abs() > 0.2, torch.tensor(2.0), torch.tensor(-2.0))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cfg = self._build_temp_catalog(tmp_path)
+            tiny = _DirectionalTinyModel()
+            siam = _DirectionalSiameseModel()
+            rt = StudioRuntime(
+                catalog_config=cfg,
+                tinycd_loader=lambda: (tiny, {"epoch": 40, "sha256": td.CHECKPOINT_SHA256}),
+                siamese_loader=lambda _p: siam,
+                max_results=4,
+            )
+            client = TestClient(create_app(rt))
+
+            # Invalid direction rejected with clean API error format
+            r_bad_dir = client.post(
+                "/api/predict",
+                json={"scene_id": "atlanta_forest_cove_med_loss", "direction": "sideways"},
+            )
+            self.assertEqual(r_bad_dir.status_code, 400)
+            self.assertEqual(r_bad_dir.json()["error"]["code"], "invalid_direction")
+            self.assertEqual(tiny.calls, 0)
+
+            # 1) Default (omitted direction) -> forward T1 -> T2
+            r_fwd = client.post("/api/predict", json={"scene_id": "atlanta_forest_cove_med_loss"})
+            self.assertEqual(r_fwd.status_code, 200)
+            fwd = r_fwd.json()
+            self.assertEqual(fwd["direction"], "forward")
+            self.assertEqual(fwd["input_order"], "T1 -> T2")
+            self.assertEqual(fwd["model"]["default_direction"], "T1 -> T2")
+            self.assertIn("reference", fwd["available_views"])
+            self.assertIsNotNone(fwd["reference"]["metrics"]["lost_recall"])
+            self.assertGreater(fwd["summary"]["changed_pixels"], 0)
+            self.assertEqual(tiny.calls, 1)
+
+            # 2) Reverse direction -> genuinely feeds (T2, T1) into model, hides directional classes
+            r_rev = client.post(
+                "/api/predict",
+                json={"scene_id": "atlanta_forest_cove_med_loss", "direction": "reverse"},
+            )
+            self.assertEqual(r_rev.status_code, 200)
+            rev = r_rev.json()
+            self.assertNotEqual(rev["result_id"], fwd["result_id"])
+            self.assertEqual(rev["direction"], "reverse")
+            self.assertEqual(rev["input_order"], "T2 -> T1")
+            self.assertIn("İlk girdi (2023-07-01)", rev["before_title"])
+            self.assertIn("İkinci girdi (2020-07-01)", rev["after_title"])
+            self.assertNotIn("Önce", rev["before_title"])
+            # Asymmetric model proves inputs were genuinely swapped:
+            self.assertAlmostEqual(tiny.seen_first_means[0], tiny.seen_second_means[1], places=4)
+            self.assertAlmostEqual(tiny.seen_second_means[0], tiny.seen_first_means[1], places=4)
+            self.assertEqual(rev["summary"]["changed_pixels"], 0)
+            # Reverse hides chronological lost/new classes & directional reference layer, keeps binary ref & 255
+            self.assertNotIn("reference", rev["available_views"])
+            self.assertNotIn("reference", rev["layers"])
+            self.assertTrue(rev["reference"]["available"])
+            self.assertEqual(rev["reference"]["counts"]["excluded_pixels"], 64)
+            self.assertIsNone(rev["reference"]["counts"]["lost_pixels"])
+            self.assertIsNone(rev["reference"]["counts"]["new_pixels"])
+            self.assertIsNone(rev["reference"]["metrics"]["lost_recall"])
+            self.assertIsNone(rev["reference"]["metrics"]["new_recall"])
+            self.assertIsNone(rev["reference"]["class_pixels"])
+            self.assertEqual(
+                client.get(f"/api/results/{rev['result_id']}/layers/reference?format=rgba").status_code,
+                404,
+            )
+            self.assertEqual(tiny.calls, 2)
+
+            # 3) All 4 report PNG downloads for forward & reverse never re-run TinyCD
+            for payload, dir_slug in ((fwd, "t1-t2"), (rev, "t2-t1")):
+                rid = payload["result_id"]
+                self.assertEqual(
+                    set(payload["downloads"].keys()),
+                    {"comparison", "prediction", "error", "probability"},
+                )
+                for key, expected_suffix in (
+                    ("comparison", f"_{dir_slug}_karsilastirma.png"),
+                    ("prediction", f"_{dir_slug}_tahmin.png"),
+                    ("error", f"_{dir_slug}_hata_analizi.png"),
+                    ("probability", f"_{dir_slug}_olasilik.png"),
+                ):
+                    resp = client.get(payload["downloads"][key])
+                    self.assertEqual(resp.status_code, 200, (dir_slug, key))
+                    self.assertEqual(resp.headers["content-type"], "image/png")
+                    self.assertIn(expected_suffix, resp.headers["content-disposition"])
+                    with Image.open(BytesIO(resp.content)) as im:
+                        self.assertEqual(im.mode, "RGB")
+                        if key == "comparison":
+                            self.assertGreater(im.size[0], 64 * 3)
+                        else:
+                            self.assertEqual(im.size[0], 64)
+                            self.assertGreater(im.size[1], 64)
+            self.assertEqual(tiny.calls, 2)
+
+            # Compare in reverse uses swapped (T2, T1) inputs, strips directional fields, and caches
+            r_cmp = client.post(f"/api/results/{rev['result_id']}/compare")
+            self.assertEqual(r_cmp.status_code, 200)
+            cmp_body = r_cmp.json()
+            self.assertEqual(cmp_body["direction"], "reverse")
+            self.assertEqual(cmp_body["input_order"], "T2 -> T1")
+            self.assertEqual(siam.calls, 1)
+            for m in cmp_body["methods"]:
+                if m["metrics"] is not None:
+                    self.assertIsNone(m["metrics"]["lost_recall"])
+                    self.assertIsNone(m["metrics"]["new_recall"])
+            # Second compare hit is cached (0 additional Siamese or TinyCD calls)
+            self.assertEqual(client.post(f"/api/results/{rev['result_id']}/compare").status_code, 200)
+            self.assertEqual(tiny.calls, 2)
+            self.assertEqual(siam.calls, 1)
+
+            # 4) Label-free scene omits error download and rejects error report with 404 JSON
+            r_noref = client.post("/api/predict", json={"scene_id": "irvine_great_park_construction"})
+            noref = r_noref.json()
+            self.assertNotIn("error", noref["downloads"])
+            r_err_404 = client.get(f"/api/results/{noref['result_id']}/layers/error?format=report")
+            self.assertEqual(r_err_404.status_code, 404)
+            self.assertIn("application/json", r_err_404.headers["content-type"])
+
+            # 5) Rectangular (112x80) report PNGs preserve W and append non-overlapping footer below H
+            rect_a = np.full((80, 112, 3), 25, dtype=np.uint8)
+            rect_a[10:30, 10:30, 0] = 240
+            rect_b = np.full((80, 112, 3), 30, dtype=np.uint8)
+            r_up = client.post(
+                "/api/predict/upload",
+                files={"t1": ("a.png", _encode_image(rect_a)), "t2": ("b.png", _encode_image(rect_b))},
+            )
+            self.assertEqual(r_up.status_code, 200)
+            up = r_up.json()
+            for key in ("prediction", "probability"):
+                r_rep = client.get(up["downloads"][key])
+                self.assertEqual(r_rep.status_code, 200, key)
+                with Image.open(BytesIO(r_rep.content)) as im:
+                    self.assertEqual(im.mode, "RGB")
+                    self.assertEqual(im.size[0], 112)
+                    self.assertGreater(im.size[1], 80)
+                    if key == "prediction":
+                        # Sample predicted pixel inside (15, 15) should show blue tint over neutral base
+                        px = im.getpixel((15, 15))
+                        self.assertGreater(px[2], px[0])
+
 
 @unittest.skipUnless(
     _fastapi_available() and _real_models_and_featured_ready(),

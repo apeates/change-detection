@@ -32,6 +32,7 @@ class StoredResult:
     before: np.ndarray
     after: np.ndarray
     raw_result: dict
+    direction: str = "forward"
     comparison_methods: list[dict] | None = None
     layer_cache: dict[tuple[str, str, int], bytes] = field(default_factory=dict)
     comparison_png_cache: bytes | None = None
@@ -94,6 +95,7 @@ class BoundedResultStore:
         before: np.ndarray,
         after: np.ndarray,
         raw_result: dict,
+        direction: str = "forward",
     ) -> StoredResult:
         now = self._clock()
         result_id = secrets.token_urlsafe(18)
@@ -107,6 +109,7 @@ class BoundedResultStore:
             before=before,
             after=after,
             raw_result=raw_result,
+            direction=direction,
         )
         with self._lock:
             self._purge_expired_locked(now)

@@ -45,13 +45,21 @@ SAFE_FILENAME_RE = re.compile(r"[^a-zA-Z0-9_-]+")
 DEFAULT_ALPHA = 0.55
 MIN_ALPHA = 0.20
 MAX_ALPHA = 0.90
+REPORT_PROBABILITY_ALPHA = 0.75
 MIN_THUMB_SIZE = 48
 MAX_THUMB_SIZE = 256
-ALLOWED_LAYER_FORMATS = ("blended", "rgba")
+ALLOWED_DIRECTIONS = ("forward", "reverse")
+ALLOWED_LAYER_FORMATS = ("blended", "rgba", "report")
+REPORT_LAYER_SLUGS = {
+    "prediction": "tahmin",
+    "error": "hata_analizi",
+    "probability": "olasilik",
+}
 
 
 class PredictSceneRequest(BaseModel):
     scene_id: str = Field(..., min_length=1, max_length=120)
+    direction: str = Field(default="forward", max_length=24)
 
 
 def _error_response(status_code: int, code: str, message_tr: str) -> JSONResponse:
@@ -90,15 +98,44 @@ def _sanitize_counts(counts: dict | None) -> dict | None:
     return out
 
 
-def _reference_payload(raw: dict) -> dict:
+def _direction_slug(direction: str) -> str:
+    return "t2-t1" if direction == "reverse" else "t1-t2"
+
+
+def _input_order_label(direction: str) -> str:
+    return "T2 -> T1" if direction == "reverse" else "T1 -> T2"
+
+
+def _download_filename(record: StoredResult, kind_slug: str) -> str:
+    stem = SAFE_FILENAME_RE.sub("_", str(record.scene_id or "yuklenen_cift")).strip("_") or "sahne"
+    return f"{stem}_{_direction_slug(record.direction)}_{kind_slug}.png"
+
+
+def _strip_directional_fields(counts: dict | None, metrics: dict | None) -> tuple[dict | None, dict | None]:
+    """Hide chronological lost/new class recall & counts when input order is reversed."""
+    clean_counts = dict(counts) if counts is not None else None
+    if clean_counts is not None:
+        for key in ("lost_hits", "lost_pixels", "new_hits", "new_pixels"):
+            if key in clean_counts:
+                clean_counts[key] = None
+    clean_metrics = dict(metrics) if metrics is not None else None
+    if clean_metrics is not None:
+        for key in ("lost_recall", "new_recall"):
+            if key in clean_metrics:
+                clean_metrics[key] = None
+    return clean_counts, clean_metrics
+
+
+def _reference_payload(raw: dict, *, direction: str = "forward") -> dict:
     ref_mask = raw.get("reference")
     label_mask = raw.get("label_mask")
     full_coverage = bool(raw.get("full_coverage", True))
     status = str(raw.get("reference_status", "none"))
     is_manual = bool(raw.get("is_manual_external_ref", False))
+    is_reverse = direction == "reverse"
 
     class_pixels = None
-    if label_mask is not None:
+    if label_mask is not None and not is_reverse:
         class_pixels = {
             "0": int((label_mask == 0).sum()),
             "1": int((label_mask == 1).sum()),
@@ -115,7 +152,20 @@ def _reference_payload(raw: dict) -> dict:
         )
         counts = _sanitize_counts(raw_counts)
         metrics = _sanitize_metrics(raw_metrics)
+        if is_reverse:
+            counts, metrics = _strip_directional_fields(counts, metrics)
         scoring_state = td.classify_reference_scoring_state(raw_counts)
+
+    if is_reverse:
+        direction_note_tr = (
+            "Ters sıra (T2 -> T1) · İkili değişim değerlendirmesi; kronolojik yapım/yıkım sınıfları gösterilmez."
+        )
+    elif is_manual:
+        direction_note_tr = (
+            "TinyCD yalnızca ikili değişim tespiti yapar; yapım/yıkım ayrımı manuel referans etiketinden gelir."
+        )
+    else:
+        direction_note_tr = "TinyCD yalnızca ikili değişim tespiti yapar."
 
     return {
         "status": status,
@@ -125,11 +175,7 @@ def _reference_payload(raw: dict) -> dict:
         "reviewed": bool(raw.get("reference_reviewed", False)),
         "is_manual_external": is_manual,
         "is_official_benchmark": False,
-        "direction_note_tr": (
-            "TinyCD yalnızca ikili değişim tespiti yapar; yapım/yıkım ayrımı manuel referans etiketinden gelir."
-            if is_manual
-            else "TinyCD yalnızca ikili değişim tespiti yapar."
-        ),
+        "direction_note_tr": direction_note_tr,
         "scope_note_tr": str(raw.get("reference_scope_note_tr") or ""),
         "warning_tr": raw.get("reference_warning_tr"),
         "error_tr": raw.get("reference_error"),
@@ -144,9 +190,10 @@ def _result_payload(record: StoredResult) -> dict:
     raw = record.raw_result
     rid = record.result_id
     height, width = raw["prediction"].shape
-    ref_info = _reference_payload(raw)
+    is_reverse = record.direction == "reverse"
+    ref_info = _reference_payload(raw, direction=record.direction)
     has_ref = ref_info["available"]
-    has_manual_label = raw.get("label_mask") is not None
+    has_manual_label = (raw.get("label_mask") is not None) and (not is_reverse)
 
     layers = {
         "prediction": f"/api/results/{rid}/layers/prediction",
@@ -161,10 +208,20 @@ def _result_payload(record: StoredResult) -> dict:
         available_views.append("reference")
     available_views.append("compare")
 
+    downloads: dict[str, str] = {
+        "comparison": f"/api/results/{rid}/comparison.png",
+        "prediction": f"/api/results/{rid}/layers/prediction?format=report",
+        "probability": f"/api/results/{rid}/layers/probability?format=report",
+    }
+    if has_ref:
+        downloads["error"] = f"/api/results/{rid}/layers/error?format=report"
+
     return {
         "result_id": rid,
         "source_kind": record.source_kind,
         "scene_id": record.scene_id,
+        "direction": record.direction,
+        "input_order": _input_order_label(record.direction),
         "title": raw.get("display_title") or raw.get("scene"),
         "before_title": raw.get("before_title", "Önce (T1)"),
         "after_title": raw.get("after_title", "Sonra (T2)"),
@@ -182,13 +239,15 @@ def _result_payload(record: StoredResult) -> dict:
             "epoch": int(td.EPOCH),
             "threshold": float(td.THRESHOLD),
             "decision": "p > 0.5",
-            "direction": "T1 -> T2",
+            "default_direction": "T1 -> T2",
+            "direction": _input_order_label(record.direction),
         },
         "elapsed_seconds": round(float(raw["elapsed"]), 4),
         "summary": td.summarize_prediction_mask(raw["prediction"]),
         "reference": ref_info,
         "available_views": available_views,
         "layers": layers,
+        "downloads": downloads,
         "compare_url": f"/api/results/{rid}/compare",
         "comparison_download_url": f"/api/results/{rid}/comparison.png",
     }
@@ -233,6 +292,8 @@ def _render_layer_png(
         raise ValueError(f"Desteklenmeyen katman biçimi: {fmt!r}")
     if fmt == "rgba":
         cache_key = ("rgba", layer, 100)
+    elif fmt == "report":
+        cache_key = ("report", layer, 100)
     else:
         alpha_val = DEFAULT_ALPHA if alpha is None else float(alpha)
         cache_key = ("blended", layer, int(round(alpha_val * 100)))
@@ -245,14 +306,44 @@ def _render_layer_png(
     ref = raw.get("reference")
     valid_mask = raw.get("valid_mask")
     full_cov = bool(raw.get("full_coverage", True))
+    is_reverse = record.direction == "reverse"
+    title = raw.get("display_title") or raw.get("scene") or "Bina Değişimi"
 
-    if fmt == "rgba":
+    if fmt == "report":
+        if layer == "prediction":
+            img = tdi.prediction_report_image(
+                after, raw["prediction"], title=title, alpha=DEFAULT_ALPHA
+            )
+        elif layer == "error":
+            if ref is None:
+                raise LookupError("error_layer_unavailable")
+            img = tdi.comparison_image(
+                after,
+                raw["prediction"],
+                ref,
+                scene=raw.get("scene") or "sahne",
+                alpha=DEFAULT_ALPHA,
+                valid_mask=valid_mask,
+                show_fp=full_cov,
+                title=title,
+            )
+        elif layer == "probability":
+            img = tdi.probability_heatmap(
+                after,
+                raw["probabilities"],
+                threshold=td.THRESHOLD,
+                alpha=REPORT_PROBABILITY_ALPHA,
+                title=title,
+            )
+        else:
+            raise ValueError(f"Desteklenmeyen rapor katmanı: {layer!r}")
+    elif fmt == "rgba":
         if layer == "prediction":
             img = tdi.prediction_rgba_overlay(raw["prediction"])
         elif layer == "probability":
             img = tdi.probability_rgba_overlay(raw["probabilities"])
         elif layer == "reference":
-            if raw.get("label_mask") is None:
+            if is_reverse or raw.get("label_mask") is None:
                 raise LookupError("reference_layer_unavailable")
             img = tdi.reference_mask_rgba_overlay(raw["label_mask"])
         elif layer == "error":
@@ -292,7 +383,7 @@ def _render_layer_png(
                 after, raw["probabilities"], threshold=td.THRESHOLD, alpha=min(0.95, max(alpha_val, 0.45))
             )
         elif layer == "reference":
-            if raw.get("label_mask") is None:
+            if is_reverse or raw.get("label_mask") is None:
                 raise LookupError("reference_layer_unavailable")
             img = tdi.reference_mask_overlay(after, raw["label_mask"], alpha=alpha_val)
         elif layer == "error":
@@ -454,6 +545,12 @@ def create_app(runtime: StudioRuntime | None = None) -> FastAPI:
 
     @app.post("/api/predict")
     async def post_predict(body: PredictSceneRequest):
+        if body.direction not in ALLOWED_DIRECTIONS:
+            return _error_response(
+                400,
+                "invalid_direction",
+                "Geçersiz görüntü sırası. Desteklenen değerler: forward, reverse.",
+            )
         resolved = resolve_scene_internal(body.scene_id, config=rt.catalog_config)
         if resolved is None:
             return _error_response(404, "scene_not_found", "İstenen sahne bulunamadı.")
@@ -466,17 +563,33 @@ def create_app(runtime: StudioRuntime | None = None) -> FastAPI:
                 "Sahnenin yerel görüntü çifti hazır değil; önce hazırlama komutu çalıştırılmalıdır.",
             )
 
+        direction = body.direction
+
         def _predict_preset() -> StoredResult:
-            before = td.load_demo_image(t1_path)
-            after = td.load_demo_image(t2_path)
+            t1_img = td.load_demo_image(t1_path)
+            t2_img = td.load_demo_image(t2_path)
+            if direction == "reverse":
+                first_img, second_img = t2_img, t1_img
+                pub = resolved.get("public") or {}
+                t1_date = pub.get("t1_date")
+                t2_date = pub.get("t2_date")
+                before_title = f"İlk girdi ({t2_date})" if t2_date else "İlk girdi (T2)"
+                after_title = f"İkinci girdi ({t1_date})" if t1_date else "İkinci girdi (T1)"
+                display_title = f"{resolved['display_title']} · Ters sıra"
+            else:
+                first_img, second_img = t1_img, t2_img
+                before_title = resolved["before_title"]
+                after_title = resolved["after_title"]
+                display_title = resolved["display_title"]
+
             model, _ = rt.get_tinycd()
             raw = rt.run_serialized(
                 td.build_scene_result,
                 model,
                 resolved["split"],
                 resolved["sample"],
-                before,
-                after,
+                first_img,
+                second_img,
                 has_reference=resolved["has_reference"],
                 reference_path=resolved["reference_path"],
                 reference_expected_sha256=resolved["reference_expected_sha256"],
@@ -486,18 +599,19 @@ def create_app(runtime: StudioRuntime | None = None) -> FastAPI:
                 reference_status=resolved["reference_status"],
                 reference_warning_tr=resolved["reference_warning_tr"],
                 reference_scope_note_tr=resolved["reference_scope_note_tr"],
-                display_title=resolved["display_title"],
-                before_title=resolved["before_title"],
-                after_title=resolved["after_title"],
+                display_title=display_title,
+                before_title=before_title,
+                after_title=after_title,
                 data_root=rt.catalog_config.resolved_levir_root,
             )
             return rt.store.put(
                 source_kind="preset",
                 scene_id=resolved["id"],
                 scene_public=resolved["public"],
-                before=before,
-                after=after,
+                before=first_img,
+                after=second_img,
                 raw_result=raw,
+                direction=direction,
             )
 
         try:
@@ -601,7 +715,7 @@ def create_app(runtime: StudioRuntime | None = None) -> FastAPI:
             return _error_response(
                 400,
                 "invalid_layer_format",
-                "Geçersiz katman biçimi. Desteklenen değerler: blended, rgba.",
+                "Geçersiz katman biçimi. Desteklenen değerler: blended, rgba, report.",
             )
         clean_alpha: float | None = None
         if format == "blended":
@@ -627,10 +741,14 @@ def create_app(runtime: StudioRuntime | None = None) -> FastAPI:
                 "invalid_layer",
                 "Desteklenmeyen katman adı.",
             )
+        headers = {"Cache-Control": "no-store"}
+        if format == "report":
+            slug = REPORT_LAYER_SLUGS.get(layer, layer)
+            headers["Content-Disposition"] = f'attachment; filename="{_download_filename(record, slug)}"'
         return Response(
             content=png,
             media_type="image/png",
-            headers={"Cache-Control": "no-store"},
+            headers=headers,
         )
 
     @app.post("/api/results/{result_id}/compare")
@@ -673,6 +791,10 @@ def create_app(runtime: StudioRuntime | None = None) -> FastAPI:
                     layers["prediction"] = f"/api/results/{rid}/layers/siamese_prediction"
                     if has_ref:
                         layers["error"] = f"/api/results/{rid}/layers/siamese_error"
+            counts = _sanitize_counts(m["counts"])
+            metrics = _sanitize_metrics(m["metrics"])
+            if record.direction == "reverse":
+                counts, metrics = _strip_directional_fields(counts, metrics)
             out_methods.append(
                 {
                     "id": mid,
@@ -682,14 +804,16 @@ def create_app(runtime: StudioRuntime | None = None) -> FastAPI:
                     "unavailable_reason": m["unavailable_reason"],
                     "summary": m["summary"],
                     "scoring_state": m["scoring_state"],
-                    "counts": _sanitize_counts(m["counts"]),
-                    "metrics": _sanitize_metrics(m["metrics"]),
+                    "counts": counts,
+                    "metrics": metrics,
                     "layers": layers,
                 }
             )
         return {
             "result_id": rid,
-            "reference": _reference_payload(record.raw_result),
+            "direction": record.direction,
+            "input_order": _input_order_label(record.direction),
+            "reference": _reference_payload(record.raw_result, direction=record.direction),
             "methods": out_methods,
             "official_benchmark_note_tr": (
                 "LEVIR-CD resmi test F1'i (128 çift): Piksel Farkı %10,22, "
@@ -703,12 +827,11 @@ def create_app(runtime: StudioRuntime | None = None) -> FastAPI:
         if err is not None:
             return err
         png = await asyncio.to_thread(_render_comparison_png, record)
-        stem = SAFE_FILENAME_RE.sub("_", str(record.scene_id or "yuklenen_cift")).strip("_") or "karsilastirma"
         return Response(
             content=png,
             media_type="image/png",
             headers={
-                "Content-Disposition": f'attachment; filename="{stem}_karsilastirma.png"',
+                "Content-Disposition": f'attachment; filename="{_download_filename(record, "karsilastirma")}"',
                 "Cache-Control": "no-store",
             },
         )
