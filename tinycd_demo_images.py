@@ -233,6 +233,36 @@ def _layout_comparison_footer(width, title_text, legend_items):
     }
 
 
+def prediction_report_image(after, prediction, *, title, alpha=0.55):
+    """Render full-resolution W x H prediction overlay with a non-overlapping legend footer below."""
+    overlay = prediction_overlay(after, prediction, alpha=alpha)
+    width, height = overlay.size
+    legend_items = (("Değişim tahmini (TinyCD, p > 0,5)", PREDICTION_COLOR),)
+    heading_label = f"{title} · Değişim tahmini"
+    layout = _layout_comparison_footer(width, heading_label, legend_items)
+
+    canvas = Image.new("RGB", (width, height + layout["footer_height"]), (15, 23, 42))
+    canvas.paste(overlay, (0, 0))
+    draw = ImageDraw.Draw(canvas)
+    tx, ty = layout["title_pos"]
+    draw.text((tx, height + ty), layout["title_text"], font=layout["title_font"], fill="white")
+
+    swatch = layout["swatch"]
+    swatch_gap = layout["swatch_gap"]
+    for row_idx, row in enumerate(layout["rows"]):
+        ry = height + layout["legend_start_y"] + row_idx * layout["row_height"]
+        for x, lbl_text, color, _tw, th, _iw in row:
+            draw.rounded_rectangle((x, ry, x + swatch, ry + swatch), radius=3, fill=color)
+            text_y = ry + max(0, (swatch - th) // 2) - 1
+            draw.text(
+                (x + swatch + swatch_gap, text_y),
+                lbl_text,
+                font=layout["legend_font"],
+                fill=(226, 232, 240),
+            )
+    return canvas
+
+
 def comparison_image(
     after,
     prediction,
@@ -287,7 +317,7 @@ def probability_rgba_overlay(probabilities):
     return Image.fromarray(rgba, mode="RGBA")
 
 
-def probability_heatmap(after, probabilities, threshold=0.5, alpha=0.75):
+def probability_heatmap(after, probabilities, threshold=0.5, alpha=0.75, *, title=None):
     if after.shape[:2] != probabilities.shape:
         raise ValueError("Görüntü ve olasılık haritası boyutları eşleşmiyor.")
     heat_rgb, weight, cmap = _probability_heat_and_weight(probabilities)
@@ -298,15 +328,24 @@ def probability_heatmap(after, probabilities, threshold=0.5, alpha=0.75):
 
     width, height = overlay.size
     bar_height = 104
+    margin = min(24, max(6, width // 16))
+    avail_w = max(16, width - 2 * margin)
+
     canvas = Image.new("RGB", (width, height + bar_height), (15, 23, 42))
     canvas.paste(overlay, (0, 0))
     draw = ImageDraw.Draw(canvas)
-    heading = ImageFont.truetype(str(FONT), 24)
-    label_font = ImageFont.truetype(str(FONT), 19)
     threshold_text = f"{threshold:.2f}".replace(".", ",")
-    draw.text((24, height + 12), f"Değişim Olasılığı (p) · Eşik {threshold_text}", font=heading, fill="white")
+    raw_heading = (
+        f"{title} · Olasılık (p) · Eşik {threshold_text}"
+        if title
+        else f"Değişim Olasılığı (p) · Eşik {threshold_text}"
+    )
+    heading_text, heading_font, _hw, _hh = _fit_text(
+        draw, raw_heading, avail_w, 24 if width >= 520 else 16, min_size=9
+    )
+    draw.text((margin, height + 12), heading_text, font=heading_font, fill="white")
 
-    bar_x0, bar_x1 = 24, width - 24
+    bar_x0, bar_x1 = margin, max(margin + 12, width - margin)
     bar_y0, bar_y1 = height + 50, height + 72
     gradient = np.linspace(0.0, 1.0, bar_x1 - bar_x0, dtype=np.float32)
     grad_rgb = (cmap(gradient)[:, :3] * 255.0).astype(np.uint8)[None, :, :]
@@ -315,10 +354,19 @@ def probability_heatmap(after, probabilities, threshold=0.5, alpha=0.75):
 
     marker_x = int(round(bar_x0 + np.clip(threshold, 0.0, 1.0) * (bar_x1 - bar_x0)))
     draw.line((marker_x, bar_y0 - 4, marker_x, bar_y1 + 4), fill=(56, 189, 248), width=3)
+
+    label_size = 19 if width >= 460 else (13 if width >= 200 else 9)
+    label_font = ImageFont.truetype(str(FONT), label_size)
     draw.text((bar_x0, bar_y1 + 6), "0,00", font=label_font, fill=(203, 213, 225))
-    draw.text((max(bar_x0 + 60, min(bar_x1 - 110, marker_x - 24)), bar_y1 + 6),
-              f"eşik {threshold_text}", font=label_font, fill=(56, 189, 248))
-    draw.text((bar_x1 - 46, bar_y1 + 6), "1,00", font=label_font, fill=(203, 213, 225))
+    one_w, _ = _measure_text(draw, "1,00", label_font)
+    draw.text((max(bar_x0, bar_x1 - one_w), bar_y1 + 6), "1,00", font=label_font, fill=(203, 213, 225))
+    if width >= 220:
+        mid_label = f"eşik {threshold_text}"
+        mid_w, _ = _measure_text(draw, mid_label, label_font)
+        zero_w, _ = _measure_text(draw, "0,00", label_font)
+        mid_x = max(bar_x0 + zero_w + 8, min(bar_x1 - one_w - mid_w - 8, marker_x - mid_w // 2))
+        if mid_x + mid_w <= bar_x1 - one_w - 4:
+            draw.text((mid_x, bar_y1 + 6), mid_label, font=label_font, fill=(56, 189, 248))
     return canvas
 
 
