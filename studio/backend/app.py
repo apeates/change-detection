@@ -79,11 +79,14 @@ async def _read_upload_bounded(upload: UploadFile, *, field_name: str) -> bytes:
     return b"".join(chunks)
 
 
+BENCHMARK_UNAVAILABLE_NOTE_TR = "Resmi LEVIR-CD test özeti şu anda kullanılamıyor."
+
+
 def _official_benchmark_note_tr(results_root: Path | None) -> str:
     try:
         return td.format_official_benchmark_note_tr(results_root)
-    except (OSError, ValueError, KeyError):
-        return td.format_official_benchmark_note_tr()
+    except (OSError, ValueError, KeyError, TypeError):
+        return BENCHMARK_UNAVAILABLE_NOTE_TR
 
 
 def create_app(runtime: StudioRuntime | None = None) -> FastAPI:
@@ -189,7 +192,7 @@ def create_app(runtime: StudioRuntime | None = None) -> FastAPI:
     async def get_benchmark():
         try:
             return await asyncio.to_thread(td.load_archived_benchmark, rt.results_root)
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError, TypeError):
             return _error_response(
                 503,
                 "benchmark_archive_unavailable",

@@ -1069,6 +1069,162 @@ class StudioAPIContractTests(unittest.TestCase):
             self.assertEqual(resp_big.status_code, 413)
             self.assertGreaterEqual(close_count, 2)
 
+    def test_compare_survives_missing_or_corrupt_benchmark_archive(self):
+        from fastapi.testclient import TestClient
+        from studio.backend.app import BENCHMARK_UNAVAILABLE_NOTE_TR, create_app
+        from studio.backend.runtime import StudioRuntime
+
+        def _make_client(cfg, results_root):
+            tiny = _CountingTinyModel()
+            siam = _CountingSiameseModel()
+            rt = StudioRuntime(
+                catalog_config=cfg,
+                results_root=results_root,
+                tinycd_loader=lambda: (tiny, {"epoch": 40, "sha256": td.CHECKPOINT_SHA256}),
+                siamese_loader=lambda _p: siam,
+                siamese_checkpoint_path=Path("/nonexistent/fake_siamese.pt"),
+            )
+            return TestClient(create_app(rt)), tiny
+
+        def _assert_compare_ok(client, tiny, *, expect_note, expect_no_digits=False):
+            pred = client.post(
+                "/api/predict",
+                json={"scene_id": "atlanta_forest_cove_med_loss", "direction": "reverse"},
+            )
+            self.assertEqual(pred.status_code, 200)
+            rid = pred.json()["result_id"]
+            self.assertEqual(tiny.calls, 1)
+
+            cmp1 = client.post(f"/api/results/{rid}/compare")
+            self.assertEqual(cmp1.status_code, 200)
+            body = cmp1.json()
+            self.assertEqual(body["result_id"], rid)
+            self.assertEqual(body["direction"], "reverse")
+            self.assertEqual(body["input_order"], "T2 -> T1")
+            self.assertEqual(
+                [m["id"] for m in body["methods"]],
+                ["pixel_diff", "siamese_unet", "tinycd"],
+            )
+            for m in body["methods"]:
+                self.assertEqual(m["status"], "ready")
+                self.assertIn("prediction", m["layers"])
+                self.assertIn("error", m["layers"])
+                self.assertIsNotNone(m["metrics"]["F1"])
+                layer_r = client.get(f"{m['layers']['prediction']}?format=rgba")
+                self.assertEqual(layer_r.status_code, 200)
+                self.assertEqual(layer_r.headers["content-type"], "image/png")
+
+            note = body["official_benchmark_note_tr"]
+            self.assertIsInstance(note, str)
+            self.assertEqual(note, expect_note)
+            if expect_no_digits:
+                self.assertFalse(any(ch.isdigit() for ch in note), f"Unexpected digits in {note!r}")
+                for leaked in ("90,42", "77,64", "10,22"):
+                    self.assertNotIn(leaked, note)
+
+            # Second compare request must not re-run TinyCD
+            cmp2 = client.post(f"/api/results/{rid}/compare")
+            self.assertEqual(cmp2.status_code, 200)
+            self.assertEqual(tiny.calls, 1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cfg = self._build_temp_catalog(tmp_path)
+
+            # 1) Valid default archive -> /benchmark 200 & /compare includes archived note
+            c_ok, tiny_ok = _make_client(cfg, None)
+            r_bench_ok = c_ok.get("/api/benchmark")
+            self.assertEqual(r_bench_ok.status_code, 200)
+            expected_real_note = td.format_official_benchmark_note_tr()
+            self.assertIn("%90,42", expected_real_note)
+            _assert_compare_ok(c_ok, tiny_ok, expect_note=expected_real_note)
+
+            # 2) Default archive missing (results_root=None, mocked default root empty)
+            empty_default = tmp_path / "empty_default_results"
+            empty_default.mkdir()
+            c_def_miss, tiny_def_miss = _make_client(cfg, None)
+            with mock.patch.object(td, "TINYCD_RESULTS_ROOT", empty_default):
+                r_b = c_def_miss.get("/api/benchmark")
+                self.assertEqual(r_b.status_code, 503)
+                self.assertEqual(r_b.json()["error"]["code"], "benchmark_archive_unavailable")
+                _assert_compare_ok(
+                    c_def_miss,
+                    tiny_def_miss,
+                    expect_note=BENCHMARK_UNAVAILABLE_NOTE_TR,
+                    expect_no_digits=True,
+                )
+
+            # 3) Custom results_root missing while real default archive IS valid -> NO silent fallback/leak
+            missing_custom = tmp_path / "missing_custom_results"
+            c_custom_miss, tiny_custom_miss = _make_client(cfg, missing_custom)
+            r_b_custom = c_custom_miss.get("/api/benchmark")
+            self.assertEqual(r_b_custom.status_code, 503)
+            self.assertEqual(r_b_custom.json()["error"]["code"], "benchmark_archive_unavailable")
+            orig_loader = td.load_archived_benchmark
+            seen_roots = []
+
+            def _spy_loader(results_root=None):
+                seen_roots.append(results_root)
+                return orig_loader(results_root)
+
+            with mock.patch.object(td, "load_archived_benchmark", side_effect=_spy_loader):
+                _assert_compare_ok(
+                    c_custom_miss,
+                    tiny_custom_miss,
+                    expect_note=BENCHMARK_UNAVAILABLE_NOTE_TR,
+                    expect_no_digits=True,
+                )
+            # Each of the 2 /compare calls attempts ONLY missing_custom once (never retries default None)
+            self.assertEqual(seen_roots, [missing_custom, missing_custom])
+
+            # 4) Corrupt JSON in custom results_root
+            corrupt_root = tmp_path / "corrupt_json_results"
+            (corrupt_root / "temporal_swap").mkdir(parents=True)
+            (corrupt_root / "temporal_swap" / "summary.json").write_text("{broken json", encoding="utf-8")
+            (corrupt_root / "summary.json").write_text("{}", encoding="utf-8")
+            c_corrupt, tiny_corrupt = _make_client(cfg, corrupt_root)
+            self.assertEqual(c_corrupt.get("/api/benchmark").status_code, 503)
+            _assert_compare_ok(
+                c_corrupt,
+                tiny_corrupt,
+                expect_note=BENCHMARK_UNAVAILABLE_NOTE_TR,
+                expect_no_digits=True,
+            )
+
+            # 5) Missing required key in summary.json
+            missing_key_root = tmp_path / "missing_key_results"
+            (missing_key_root / "temporal_swap").mkdir(parents=True)
+            (missing_key_root / "temporal_swap" / "summary.json").write_text(
+                json.dumps({"checkpoint": {"file": "a.pt", "sha256": "abc", "epoch": 40}}),
+                encoding="utf-8",
+            )
+            (missing_key_root / "summary.json").write_text(
+                json.dumps({"checkpoint": {"file": "b.pt", "sha256": "def", "epoch": 40}}),
+                encoding="utf-8",
+            )
+            c_mkey, tiny_mkey = _make_client(cfg, missing_key_root)
+            self.assertEqual(c_mkey.get("/api/benchmark").status_code, 503)
+            _assert_compare_ok(
+                c_mkey,
+                tiny_mkey,
+                expect_note=BENCHMARK_UNAVAILABLE_NOTE_TR,
+                expect_no_digits=True,
+            )
+
+            # 6) Wrong field types (JSON array root / null official)
+            bad_type_root = tmp_path / "bad_type_results"
+            (bad_type_root / "temporal_swap").mkdir(parents=True)
+            (bad_type_root / "temporal_swap" / "summary.json").write_text("[]", encoding="utf-8")
+            (bad_type_root / "summary.json").write_text(json.dumps({"official": None}), encoding="utf-8")
+            c_btype, tiny_btype = _make_client(cfg, bad_type_root)
+            self.assertEqual(c_btype.get("/api/benchmark").status_code, 503)
+            _assert_compare_ok(
+                c_btype,
+                tiny_btype,
+                expect_note=BENCHMARK_UNAVAILABLE_NOTE_TR,
+                expect_no_digits=True,
+            )
+
 
 @unittest.skipUnless(
     _fastapi_available() and _real_models_and_featured_ready(),

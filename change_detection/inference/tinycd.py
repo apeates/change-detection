@@ -463,60 +463,156 @@ def compute_method_comparison(
     return methods
 
 
+def _require_mapping(value, label):
+    if not isinstance(value, dict):
+        raise ValueError(f"Archived benchmark field {label!r} must be a JSON object.")
+    return value
+
+
+def _require_int_field(mapping, key, label):
+    if key not in mapping:
+        raise KeyError(f"Missing archived benchmark field {label}.{key}")
+    val = mapping[key]
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        raise ValueError(f"Archived benchmark field {label}.{key} must be numeric.")
+    return int(val)
+
+
+def _require_str_field(mapping, key, label):
+    if key not in mapping:
+        raise KeyError(f"Missing archived benchmark field {label}.{key}")
+    val = mapping[key]
+    if not isinstance(val, str) or not val:
+        raise ValueError(f"Archived benchmark field {label}.{key} must be a non-empty string.")
+    return val
+
+
+def _validate_metrics_dict(value, label, *, required_keys=("F1",)):
+    mapping = _require_mapping(value, label)
+    validated = {}
+    for key, raw in mapping.items():
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            raise ValueError(f"Archived benchmark metric {label}.{key} must be numeric.")
+        num = float(raw)
+        if not np.isfinite(num):
+            raise ValueError(f"Archived benchmark metric {label}.{key} must be finite.")
+        validated[key] = num
+    for req in required_keys:
+        if req not in validated:
+            raise KeyError(f"Missing archived benchmark metric {label}.{req}")
+    return validated
+
+
+def _validate_counts_dict(value, label):
+    mapping = _require_mapping(value, label)
+    validated = {}
+    for key, raw in mapping.items():
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            raise ValueError(f"Archived benchmark count {label}.{key} must be numeric.")
+        validated[key] = int(raw)
+    return validated
+
+
 def load_archived_benchmark(results_root=None):
-    """Read archived official LEVIR-CD test records without accessing LEVIR test imagery."""
+    """Read official LEVIR-CD test benchmark metadata without accessing LEVIR test imagery.
+
+    Active (TinyCD Temporal Swap) and legacy (TinyCD Standard) official/sensitivity metrics
+    are read dynamically from ``results/tinycd/temporal_swap/summary.json`` and
+    ``results/tinycd/summary.json``. Classical Pixel Diff (threshold 30) and Siamese U-Net
+    128-pair test metrics are historical published constants recorded in code because no
+    standalone machine-readable test JSON is tracked under ``results/`` for those two runs.
+    """
     root = Path(results_root) if results_root is not None else TINYCD_RESULTS_ROOT
-    swap_summary = json.loads((root / "temporal_swap" / "summary.json").read_text(encoding="utf-8"))
-    legacy_summary = json.loads((root / "summary.json").read_text(encoding="utf-8"))
-    swap_off = swap_summary["official"]
-    swap_sens = swap_summary["sensitivity"]
-    leg_off = legacy_summary["official"]
-    leg_sens = legacy_summary["sensitivity"]
+    swap_summary = _require_mapping(
+        json.loads((root / "temporal_swap" / "summary.json").read_text(encoding="utf-8")),
+        "temporal_swap.summary",
+    )
+    legacy_summary = _require_mapping(
+        json.loads((root / "summary.json").read_text(encoding="utf-8")),
+        "legacy.summary",
+    )
+    swap_ckpt = _require_mapping(swap_summary["checkpoint"], "temporal_swap.checkpoint")
+    leg_ckpt = _require_mapping(legacy_summary["checkpoint"], "legacy.checkpoint")
+    swap_off = _require_mapping(swap_summary["official"], "temporal_swap.official")
+    swap_sens = _require_mapping(swap_summary["sensitivity"], "temporal_swap.sensitivity")
+    leg_off = _require_mapping(legacy_summary["official"], "legacy.official")
+    leg_sens = _require_mapping(legacy_summary["sensitivity"], "legacy.sensitivity")
+    swap_protocol = _require_mapping(swap_summary["protocol"], "temporal_swap.protocol")
+
+    swap_off_metrics = _validate_metrics_dict(
+        swap_off["metrics"],
+        "temporal_swap.official.metrics",
+        required_keys=("F1", "IoU", "Precision", "Recall"),
+    )
+    swap_sens_metrics = _validate_metrics_dict(
+        swap_sens["metrics"], "temporal_swap.sensitivity.metrics", required_keys=("F1",)
+    )
+    leg_off_metrics = _validate_metrics_dict(
+        leg_off["metrics"], "legacy.official.metrics", required_keys=("F1",)
+    )
+    leg_sens_metrics = _validate_metrics_dict(
+        leg_sens["metrics"], "legacy.sensitivity.metrics", required_keys=("F1",)
+    )
+    swap_off_counts = _validate_counts_dict(swap_off["counts"], "temporal_swap.official.counts")
+    swap_sens_counts = _validate_counts_dict(swap_sens["counts"], "temporal_swap.sensitivity.counts")
+    leg_off_counts = _validate_counts_dict(leg_off["counts"], "legacy.official.counts")
+    leg_sens_counts = _validate_counts_dict(leg_sens["counts"], "legacy.sensitivity.counts")
+    excluded_raw = swap_sens.get("excluded", [])
+    if not isinstance(excluded_raw, list):
+        raise ValueError("Archived benchmark field 'temporal_swap.sensitivity.excluded' must be a list.")
+
+    swap_pairs = _require_int_field(swap_off, "pairs", "temporal_swap.official")
+    swap_patches = _require_int_field(swap_off, "patches", "temporal_swap.official")
+    swap_sens_pairs = _require_int_field(swap_sens, "pairs", "temporal_swap.sensitivity")
+    leg_pairs = _require_int_field(leg_off, "pairs", "legacy.official")
+    leg_sens_pairs = _require_int_field(leg_sens, "pairs", "legacy.sensitivity")
+
     return {
         "dataset": "LEVIR-CD",
         "split": "test",
-        "official_pairs": int(swap_off["pairs"]),
-        "official_patches": int(swap_off["patches"]),
-        "sensitivity_pairs": int(swap_sens["pairs"]),
-        "sensitivity_excluded": list(swap_sens.get("excluded", [])),
-        "protocol": dict(swap_summary["protocol"]),
+        "official_pairs": swap_pairs,
+        "official_patches": swap_patches,
+        "sensitivity_pairs": swap_sens_pairs,
+        "sensitivity_excluded": list(excluded_raw),
+        "protocol": dict(swap_protocol),
         "active_model": {
             "role": "default_temporal_swap",
             "name": "TinyCD (Temporal Swap, epoch 40)",
-            "checkpoint_file": swap_summary["checkpoint"]["file"],
-            "checkpoint_sha256": swap_summary["checkpoint"]["sha256"],
-            "epoch": int(swap_summary["checkpoint"]["epoch"]),
+            "checkpoint_file": _require_str_field(swap_ckpt, "file", "temporal_swap.checkpoint"),
+            "checkpoint_sha256": _require_str_field(swap_ckpt, "sha256", "temporal_swap.checkpoint"),
+            "epoch": _require_int_field(swap_ckpt, "epoch", "temporal_swap.checkpoint"),
             "official": {
-                "pairs": int(swap_off["pairs"]),
-                "counts": dict(swap_off["counts"]),
-                "metrics": dict(swap_off["metrics"]),
+                "pairs": swap_pairs,
+                "counts": swap_off_counts,
+                "metrics": swap_off_metrics,
             },
             "sensitivity": {
-                "pairs": int(swap_sens["pairs"]),
-                "counts": dict(swap_sens["counts"]),
-                "metrics": dict(swap_sens["metrics"]),
+                "pairs": swap_sens_pairs,
+                "counts": swap_sens_counts,
+                "metrics": swap_sens_metrics,
             },
             "source_archive": "results/tinycd/temporal_swap/summary.json",
         },
         "legacy_model": {
             "role": "legacy_standard_audit_only",
             "name": "TinyCD (Standart eğitim, epoch 40)",
-            "checkpoint_file": legacy_summary["checkpoint"]["file"],
-            "checkpoint_sha256": legacy_summary["checkpoint"]["sha256"],
-            "epoch": int(legacy_summary["checkpoint"]["epoch"]),
+            "checkpoint_file": _require_str_field(leg_ckpt, "file", "legacy.checkpoint"),
+            "checkpoint_sha256": _require_str_field(leg_ckpt, "sha256", "legacy.checkpoint"),
+            "epoch": _require_int_field(leg_ckpt, "epoch", "legacy.checkpoint"),
             "official": {
-                "pairs": int(leg_off["pairs"]),
-                "counts": dict(leg_off["counts"]),
-                "metrics": dict(leg_off["metrics"]),
+                "pairs": leg_pairs,
+                "counts": leg_off_counts,
+                "metrics": leg_off_metrics,
             },
             "sensitivity": {
-                "pairs": int(leg_sens["pairs"]),
-                "counts": dict(leg_sens["counts"]),
-                "metrics": dict(leg_sens["metrics"]),
+                "pairs": leg_sens_pairs,
+                "counts": leg_sens_counts,
+                "metrics": leg_sens_metrics,
             },
             "source_archive": "results/tinycd/summary.json",
         },
         "methods": [
+            # Historical 128-pair LEVIR-CD test constants (code-defined; no tracked test JSON).
             {
                 "id": "pixel_diff",
                 "name": "Piksel Farkı (eşik 30)",
@@ -536,19 +632,20 @@ def load_archived_benchmark(results_root=None):
                     "IoU": 0.6345,
                 },
             },
+            # Dynamically read from tracked results/tinycd/ archives.
             {
                 "id": "tinycd_temporal_swap",
                 "name": "TinyCD Temporal Swap (40 epoch, p > 0,5)",
                 "role": "active_default",
-                "pairs": int(swap_off["pairs"]),
-                "metrics": dict(swap_off["metrics"]),
+                "pairs": swap_pairs,
+                "metrics": dict(swap_off_metrics),
             },
             {
                 "id": "tinycd_legacy_standard",
                 "name": "TinyCD Standart (40 epoch, p > 0,5, tarihsel)",
                 "role": "legacy_reference",
-                "pairs": int(leg_off["pairs"]),
-                "metrics": dict(leg_off["metrics"]),
+                "pairs": leg_pairs,
+                "metrics": dict(leg_off_metrics),
             },
         ],
     }
@@ -558,11 +655,15 @@ def _fmt_pct_tr(value: float) -> str:
     return f"%{float(value) * 100:.2f}".replace(".", ",")
 
 
-def format_official_benchmark_note_tr(results_root=None) -> str:
-    """Derive the canonical Turkish official test F1 summary from archived benchmark JSONs."""
-    benchmark = load_archived_benchmark(results_root)
-    by_id = {entry["id"]: entry for entry in benchmark["methods"]}
-    pairs = int(benchmark["official_pairs"])
+def format_official_benchmark_note_tr(results_root=None, *, benchmark=None) -> str:
+    """Format the Turkish 128-pair official test F1 summary.
+
+    Combines the archived TinyCD Temporal Swap JSON metric with the code-defined
+    historical Pixel Diff and Siamese U-Net 128-pair LEVIR-CD test values.
+    """
+    data = benchmark if benchmark is not None else load_archived_benchmark(results_root)
+    by_id = {entry["id"]: entry for entry in data["methods"]}
+    pairs = int(data["official_pairs"])
     px_f1 = _fmt_pct_tr(by_id["pixel_diff"]["metrics"]["F1"])
     siam_f1 = _fmt_pct_tr(by_id["siamese_unet"]["metrics"]["F1"])
     tiny_f1 = _fmt_pct_tr(by_id["tinycd_temporal_swap"]["metrics"]["F1"])

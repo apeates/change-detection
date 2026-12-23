@@ -47,9 +47,9 @@ def _build_benchmark_captions():
             f"Precision {_fmt_pct_tr(metrics['Precision'])} · "
             f"Recall {_fmt_pct_tr(metrics['Recall'])} · karar eşiği p > 0,5"
         )
-        comparison_summary = format_official_benchmark_note_tr()
+        comparison_summary = format_official_benchmark_note_tr(benchmark=bench)
         return test_result, comparison_summary
-    except (OSError, ValueError, KeyError):
+    except (OSError, ValueError, KeyError, TypeError):
         return (
             "LEVIR-CD resmi test F1'i · TinyCD %90,42 · IoU %82,51 · "
             "Precision %91,86 · Recall %89,03 · karar eşiği p > 0,5",
