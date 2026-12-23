@@ -11,7 +11,7 @@ from unittest import mock
 import numpy as np
 from PIL import Image
 
-import stage25b_labeling as s25l
+from change_detection.scenes import labeling as s25l
 from change_detection.scenes import stage25b_loss_eval as s25b
 from change_detection.scenes import tinycd_loss_masks as tlm
 
