@@ -24,7 +24,7 @@ Terminali sunum boyunca açık tut. Kapatmak için terminalde **Ctrl+C** kullan.
      -c requirements.txt -r requirements-demo.txt
    ```
 
-3. **Sabitlenmiş TinyCD model kaynakları:** `tinycd_demo.py` dosyası upstream commit `1696827ffb7473c448591aaaa4434d4d4934a1ba` altındaki üç dosyanın SHA-256 değerini her açılışta doğrular:
+3. **Sabitlenmiş TinyCD model kaynakları:** `change_detection/inference/tinycd.py` (kök CLI uyumluluk katmanı `tinycd_demo.py`) upstream commit `1696827ffb7473c448591aaaa4434d4d4934a1ba` altındaki üç dosyanın SHA-256 değerini her açılışta doğrular:
    - `artifacts/tinycd/tinycd-1696827ffb7473c448591aaaa4434d4d4934a1ba/models/__init__.py` (boş dosya)
    - `artifacts/tinycd/tinycd-1696827ffb7473c448591aaaa4434d4d4934a1ba/models/change_classifier.py`
    - `artifacts/tinycd/tinycd-1696827ffb7473c448591aaaa4434d4d4934a1ba/models/layers.py`
