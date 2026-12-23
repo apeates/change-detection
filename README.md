@@ -160,9 +160,9 @@ Kod tabanı `change_detection/`, `studio/`, `apps/streamlit/` ve `tools/` altın
 | `python tinycd_direction_audit.py ...` | `python -m change_detection.research.tinycd_direction_audit ...` | Paket modülü |
 | `python levir_bit_crosscheck.py ...` | `python -m change_detection.research.levir_bit_crosscheck ...` | Paket modülü |
 | `python oscd_pilot.py ...` | `python -m change_detection.research.oscd_pilot ...` | Paket modülü |
-| `python build_temporal_notebook.py` | `python tools/build_temporal_notebook.py` | `tools/` altına taşındı |
+| `python build_temporal_notebook.py` | `.venv/bin/python -m tools.build_temporal_notebook` (veya `tools/build_temporal_notebook.py`) | `tools/` altına taşındı; varsayılan çıktı `artifacts/notebooks/train_tinycd_stage25_colab.ipynb` |
 
-**Colab yeniden üretilebilirlik notu:** `notebooks/` altındaki tarihsel Colab defterleri yeniden düzenleme öncesi commit SHA'larıyla deney yeniden üretimi için dondurulmuştur. Yeni paket ağacından güncel defter paketi üretmek için `tools/build_temporal_notebook.py` kullanılır.
+**Colab uyumluluk notu:** `notebooks/` altındaki dört tarihsel defter değiştirilmeden korunur. `train_tinycd_stage25_colab.ipynb` (gömülü paket) ve `evaluate_tinycd_final_colab.ipynb` (sabit SHA) güncel `main` değişiminden bağımsızdır; `train_tinycd_colab.ipynb` ve `train_unet_colab.ipynb` ise varsayılan `PROJECT_REF = "main"` nedeniyle eski düz kök yapısını bekler ve Colab kopyasında uygun commit SHA'sına ayarlanmalıdır. Dört defterin ayrıntılı uyumluluk tablosu ve `PROJECT_REF` örneği için [docs/architecture.md](docs/architecture.md#4-colab-defterleri-ve-yeniden-üretilebilirlik-sınırı) bölümüne bak. Yeni paket ağacından taze Stage 2.5 defteri üretmek için `.venv/bin/python -m tools.build_temporal_notebook` kullanılır.
 
 ## Testleri Çalıştırma
 
@@ -189,7 +189,7 @@ cd studio/frontend && npm run typecheck && npm test && npm run build
 │   └── frontend/              # React + TypeScript arayüzü ve Vitest testleri
 ├── apps/
 │   └── streamlit/             # Yedek Streamlit demosu (streamlit_tinycd.py)
-├── tools/                     # Colab paket oluşturucu (build_temporal_notebook.py)
+├── tools/                     # Colab paket oluşturucu (`python -m tools.build_temporal_notebook` -> `artifacts/notebooks/`)
 ├── tests/                     # Çevrimdışı Python birim ve sözleşme testleri
 ├── docs/                      # Mimari, API, model, demo ve aşama belgeleri
 ├── notebooks/                 # Dondurulmuş tarihsel Colab eğitim/değerlendirme defterleri
