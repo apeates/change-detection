@@ -19,6 +19,7 @@ import {
 } from "./designSystem";
 import type {
   BenchmarkResponse,
+  InputDirection,
   LayerKey,
   PredictResponse,
   SceneGroupId,
@@ -29,8 +30,11 @@ import type {
 import {
   DEFAULT_CATALOG_GROUP,
   DEFAULT_LEVIR_SUBGROUP,
+  isResultValidForSceneAndDirection,
   resolveGroupForTopMode,
   resolveSceneAfterCatalogLoad,
+  shouldAcceptPredictResponse,
+  toggleInputDirection,
   type LevirSubGroup,
   type TopCatalogMode,
 } from "./utils/studioState";
@@ -63,6 +67,7 @@ export function App() {
   const [catalogError, setCatalogError] = useState<string | null>(null);
 
   const [selectedScene, setSelectedScene] = useState<SceneItem | null>(null);
+  const [direction, setDirection] = useState<InputDirection>("forward");
   const [viewMode, setViewMode] = useState<ViewMode>("swipe");
   const [activeLayer, setActiveLayer] = useState<LayerKey>("original");
   const [opacityPercent, setOpacityPercent] = useState<number>(60);
@@ -75,7 +80,9 @@ export function App() {
   const predictAbortRef = useRef<AbortController | null>(null);
   const predictTokenRef = useRef<number>(0);
   const selectedSceneRef = useRef<SceneItem | null>(null);
+  const directionRef = useRef<InputDirection>(direction);
   selectedSceneRef.current = selectedScene;
+  directionRef.current = direction;
 
   // Sync Graphite/Paper theme to document and localStorage; listen across tabs.
   useEffect(() => {
@@ -136,7 +143,7 @@ export function App() {
     return () => controller.abort();
   }, []);
 
-  const resetSceneAnalysisState = useCallback(() => {
+  const clearPredictionState = useCallback((resetViewMode: boolean) => {
     predictTokenRef.current += 1;
     predictAbortRef.current?.abort();
     predictAbortRef.current = null;
@@ -144,7 +151,9 @@ export function App() {
     setResult(null);
     setResultExpired(false);
     setActiveLayer("original");
-    setViewMode("swipe");
+    if (resetViewMode) {
+      setViewMode("swipe");
+    }
     setBannerError((prev) => (prev?.isWarning ? prev : null));
   }, []);
 
@@ -194,14 +203,21 @@ export function App() {
   const handleSelectScene = useCallback(
     (scene: SceneItem) => {
       if (scene.id === selectedScene?.id) return;
-      resetSceneAnalysisState();
+      clearPredictionState(true);
+      setDirection("forward");
       setSelectedScene(scene);
       if (window.innerWidth < 960) {
         setSidebarOpen(false);
       }
     },
-    [selectedScene?.id, resetSceneAnalysisState],
+    [selectedScene?.id, clearPredictionState],
   );
+
+  const handleToggleDirection = useCallback(() => {
+    if (!selectedSceneRef.current) return;
+    clearPredictionState(false);
+    setDirection((prev) => toggleInputDirection(prev));
+  }, [clearPredictionState]);
 
   const handleRunPrediction = useCallback(async () => {
     if (!selectedScene || predicting) return;
@@ -217,14 +233,25 @@ export function App() {
     predictAbortRef.current = controller;
     const token = ++predictTokenRef.current;
     const targetSceneId = selectedScene.id;
+    const targetDirection = directionRef.current;
 
     setPredicting(true);
     setResultExpired(false);
     setBannerError(null);
 
     try {
-      const response = await predictScene(targetSceneId, controller.signal);
-      if (controller.signal.aborted || token !== predictTokenRef.current) {
+      const response = await predictScene(targetSceneId, targetDirection, controller.signal);
+      if (
+        controller.signal.aborted ||
+        !shouldAcceptPredictResponse({
+          token,
+          currentToken: predictTokenRef.current,
+          targetSceneId,
+          currentSceneId: selectedSceneRef.current?.id ?? null,
+          targetDirection,
+          currentDirection: directionRef.current,
+        })
+      ) {
         return;
       }
       setResult(response);
@@ -259,8 +286,13 @@ export function App() {
     setBannerError({ message });
   }, []);
 
-  const activeSceneResult =
-    result && selectedScene && result.scene_id === selectedScene.id ? result : null;
+  const activeSceneResult = isResultValidForSceneAndDirection(
+    result,
+    selectedScene?.id ?? null,
+    direction,
+  )
+    ? result
+    : null;
 
   return (
     <div className="studio-shell">
@@ -293,6 +325,8 @@ export function App() {
           theme={theme}
           onToggleTheme={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
           scene={selectedScene}
+          direction={direction}
+          onToggleDirection={handleToggleDirection}
           result={activeSceneResult}
           viewMode={viewMode}
           onChangeViewMode={setViewMode}
@@ -318,6 +352,7 @@ export function App() {
         >
           <InspectorPanel
             scene={selectedScene}
+            direction={direction}
             result={activeSceneResult}
             activeLayer={activeLayer}
             onSelectLayer={setActiveLayer}

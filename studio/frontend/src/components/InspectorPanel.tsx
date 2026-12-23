@@ -2,21 +2,24 @@ import { CaretDown, Info, Stack, Warning, X } from "@phosphor-icons/react";
 import { SEMANTIC_COLORS } from "../designSystem";
 import type {
   BenchmarkResponse,
+  DownloadKind,
+  InputDirection,
   LayerKey,
   PredictResponse,
   SceneItem,
 } from "../types/studio";
 import {
-  formatDateRange,
   formatInteger,
+  formatOrderedDateSummary,
   formatPercent,
   formatSeconds,
   isBenchmarkModelAligned,
 } from "../utils/formatters";
-import { resolvePrimaryMetricKind } from "../utils/studioState";
+import { isResultValidForSceneAndDirection, resolvePrimaryMetricKind } from "../utils/studioState";
 
 interface InspectorPanelProps {
   scene: SceneItem | null;
+  direction: InputDirection;
   result: PredictResponse | null;
   activeLayer: LayerKey;
   onSelectLayer: (layer: LayerKey) => void;
@@ -24,11 +27,16 @@ interface InspectorPanelProps {
   onChangeOpacity: (percent: number) => void;
   benchmark: BenchmarkResponse | null;
   benchmarkError: string | null;
+  onDownloadPng?: (kind: DownloadKind) => void;
+  downloadingKind?: DownloadKind | null;
+  downloadMenuOpen?: boolean;
+  onToggleDownloadMenu?: (open: boolean) => void;
   onClose: () => void;
 }
 
 export function InspectorPanel({
   scene,
+  direction,
   result,
   activeLayer,
   onSelectLayer,
@@ -36,9 +44,16 @@ export function InspectorPanel({
   onChangeOpacity,
   benchmark,
   benchmarkError,
+  onDownloadPng,
+  downloadingKind = null,
+  downloadMenuOpen = false,
+  onToggleDownloadMenu,
   onClose,
 }: InspectorPanelProps) {
-  const activeResult = result && scene && result.scene_id === scene.id ? result : null;
+  const isReverse = direction === "reverse";
+  const activeResult = isResultValidForSceneAndDirection(result, scene?.id ?? null, direction)
+    ? result
+    : null;
   const ref = activeResult?.reference ?? null;
   const counts = ref?.counts ?? null;
   const metrics = ref?.metrics ?? null;
@@ -46,7 +61,7 @@ export function InspectorPanel({
 
   const hasErrorLayer = Boolean(activeResult?.available_views.includes("error") && activeResult.layers.error);
   const hasRefLayer = Boolean(
-    activeResult?.available_views.includes("reference") && activeResult.layers.reference,
+    !isReverse && activeResult?.available_views.includes("reference") && activeResult.layers.reference,
   );
   const hasProbLayer = Boolean(
     activeResult?.available_views.includes("probability") && activeResult.layers.probability,
@@ -55,11 +70,13 @@ export function InspectorPanel({
   const errorDisabledReason = ref?.error_tr
     ? "Doğrulanamadı"
     : "Referans yok";
-  const refDisabledReason = ref?.error_tr
-    ? "Doğrulanamadı"
-    : activeResult?.reference.available
-      ? "İkili etiket"
-      : "Referans yok";
+  const refDisabledReason = isReverse
+    ? "Ters sırada kapalı"
+    : ref?.error_tr
+      ? "Doğrulanamadı"
+      : activeResult?.reference.available
+        ? "İkili etiket"
+        : "Referans yok";
 
   const layerOptions: Array<{
     key: LayerKey;
@@ -97,10 +114,18 @@ export function InspectorPanel({
     },
   ];
 
-  const dateRange = scene ? formatDateRange(scene.t1_date, scene.t2_date) : null;
+  const orderedDateText = scene
+    ? formatOrderedDateSummary(scene.t1_date, scene.t2_date, direction)
+    : null;
   const modelAligned = isBenchmarkModelAligned(benchmark, activeResult);
   const primaryMetric = resolvePrimaryMetricKind(scene, ref);
   const splitBadgeText = scene?.category_tr ?? null;
+  const actualOrderText = isReverse ? "T2 → T1" : "T1 → T2";
+  // Keep optional download props referenced until Commit 2 wires the dropdown UI.
+  void onDownloadPng;
+  void downloadingKind;
+  void downloadMenuOpen;
+  void onToggleDownloadMenu;
 
   return (
     <aside className="inspector-gutter" aria-label="Katmanlar ve sonuçlar">
@@ -128,10 +153,13 @@ export function InspectorPanel({
                       <span className="kv-key">Sahne</span>
                       <span className="kv-val">{scene.display_name_tr}</span>
                     </div>
-                    {dateRange && (
+                    {orderedDateText && (
                       <div className="kv-row">
-                        <span className="kv-key">Tarihler</span>
-                        <span className="kv-val tabular-nums">{dateRange}</span>
+                        <span className="kv-key">Girdi sırası</span>
+                        <span className="kv-val tabular-nums">
+                          {orderedDateText}
+                          {isReverse ? " (Ters sıra)" : ""}
+                        </span>
                       </div>
                     )}
                     {scene.provider && (
@@ -159,9 +187,19 @@ export function InspectorPanel({
               </div>
 
               <div className="notice-box">
-                İki tarihi karşılaştırın. Hazır olduğunuzda{" "}
-                <strong>Değişimi göster</strong> ile <span lang="en">TinyCD</span> tahminini
-                başlatın.
+                {isReverse ? (
+                  <>
+                    <strong>Ters sıra ({actualOrderText})</strong> etkin. Bu sıra için henüz
+                    tahmin çalıştırılmadı; <strong>Değişimi göster</strong> ile{" "}
+                    <span lang="en">TinyCD</span> tahminini başlatın.
+                  </>
+                ) : (
+                  <>
+                    İki tarihi karşılaştırın. Hazır olduğunuzda{" "}
+                    <strong>Değişimi göster</strong> ile <span lang="en">TinyCD</span> tahminini
+                    başlatın.
+                  </>
+                )}
               </div>
             </div>
           ) : (
@@ -219,7 +257,7 @@ export function InspectorPanel({
 
               <div className="inspector-section">
                 <h3 className="section-heading">
-                  <span lang="en">TinyCD</span> · Tek sahne özeti
+                  <span lang="en">TinyCD</span> · {isReverse ? "Ters sıra · İkili değişim" : "Tek sahne özeti"}
                 </h3>
 
                 {primaryMetric === "scene_f1" ? (
@@ -375,7 +413,7 @@ export function InspectorPanel({
                   <p className="subtle-footnote">{ref.scope_note_tr}</p>
                 )}
 
-                {ref && (activeLayer === "reference" || ref.is_manual_external) && (
+                {ref && (isReverse || activeLayer === "reference" || ref.is_manual_external) && (
                   <p className="subtle-footnote">
                     <Info size={13} style={{ verticalAlign: "-2px", marginRight: 5 }} />
                     {ref.direction_note_tr}
@@ -404,13 +442,13 @@ export function InspectorPanel({
                             <span className="kv-val mono">{formatPercent(metrics?.Recall)}</span>
                           </div>
                         )}
-                        {counts && counts.lost_pixels !== null && (
+                        {!isReverse && counts && counts.lost_pixels !== null && (
                           <div className="kv-row">
                             <span className="kv-key">Kayıp yapı recall</span>
                             <span className="kv-val mono">{formatPercent(metrics?.lost_recall)}</span>
                           </div>
                         )}
-                        {counts && counts.new_pixels !== null && (
+                        {!isReverse && counts && counts.new_pixels !== null && (
                           <div className="kv-row">
                             <span className="kv-key">Yeni yapı recall</span>
                             <span className="kv-val mono">{formatPercent(metrics?.new_recall)}</span>
@@ -454,7 +492,7 @@ export function InspectorPanel({
                     </div>
                     <div className="kv-row">
                       <span className="kv-key">Karar kuralı</span>
-                      <span className="kv-val mono">p &gt; 0,5 · T1 → T2</span>
+                      <span className="kv-val mono">p &gt; 0,5 · {actualOrderText}</span>
                     </div>
                     <div className="kv-row">
                       <span className="kv-key">Çıkarım süresi</span>

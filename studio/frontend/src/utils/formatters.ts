@@ -1,4 +1,4 @@
-import type { BenchmarkResponse, PredictResponse, SceneItem } from "../types/studio";
+import type { BenchmarkResponse, InputDirection, PredictResponse, SceneItem } from "../types/studio";
 
 export function formatPercent(ratio: number | null | undefined, digits = 2): string {
   if (ratio === null || ratio === undefined || !Number.isFinite(ratio)) {
@@ -32,6 +32,19 @@ export function formatDateRange(t1Date: string | null, t2Date: string | null): s
     return `${formatIsoDateTr(t1Date)} -> ${formatIsoDateTr(t2Date)}`;
   }
   return null;
+}
+
+export function formatOrderedDateSummary(
+  t1Date: string | null,
+  t2Date: string | null,
+  direction: InputDirection,
+): string {
+  if (t1Date && t2Date) {
+    return direction === "reverse"
+      ? `${formatIsoDateTr(t2Date)} → ${formatIsoDateTr(t1Date)}`
+      : `${formatIsoDateTr(t1Date)} → ${formatIsoDateTr(t2Date)}`;
+  }
+  return direction === "reverse" ? "T2 → T1" : "Önce / Sonra";
 }
 
 export function formatIsoDateTr(iso: string): string {

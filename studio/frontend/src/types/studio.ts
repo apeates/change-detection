@@ -6,7 +6,11 @@ export type SceneGroupId =
   | "levir_test";
 
 export type ViewMode = "before" | "swipe" | "after";
+export type InputDirection = "forward" | "reverse";
 export type LayerKey = "original" | "prediction" | "error" | "reference" | "probability";
+export type CompareLayerMode = "prediction" | "error";
+export type DownloadKind = "comparison" | "prediction" | "error" | "probability";
+export type CompareMethodId = "pixel_diff" | "siamese_unet" | "tinycd";
 
 export interface SceneReferenceMeta {
   expected: boolean;
@@ -136,6 +140,8 @@ export interface PredictResponse {
   result_id: string;
   source_kind: "preset" | "upload";
   scene_id: string | null;
+  direction: InputDirection;
+  input_order: string;
   title: string;
   before_title: string;
   after_title: string;
@@ -153,6 +159,7 @@ export interface PredictResponse {
     epoch: number;
     threshold: number;
     decision: string;
+    default_direction?: string;
     direction: string;
   };
   elapsed_seconds: number;
@@ -160,8 +167,31 @@ export interface PredictResponse {
   reference: ResultReferenceInfo;
   available_views: string[];
   layers: Partial<Record<"prediction" | "probability" | "error" | "reference", string>>;
+  downloads?: Partial<Record<DownloadKind, string>>;
   compare_url: string;
   comparison_download_url: string;
+}
+
+export interface CompareMethodItem {
+  id: CompareMethodId | string;
+  name: string;
+  decision_rule: string;
+  status: "ready" | "missing" | "invalid" | string;
+  unavailable_reason: string | null;
+  summary: PredictionSummary | null;
+  scoring_state: "has_change" | "no_change" | "partial_or_unknown" | "all_excluded" | null;
+  counts: ReferenceCounts | null;
+  metrics: ReferenceMetrics | null;
+  layers: Partial<Record<"prediction" | "error", string>>;
+}
+
+export interface CompareResponse {
+  result_id: string;
+  direction?: InputDirection;
+  input_order?: string;
+  reference: ResultReferenceInfo;
+  methods: CompareMethodItem[];
+  official_benchmark_note_tr: string;
 }
 
 export interface BenchmarkMethod {

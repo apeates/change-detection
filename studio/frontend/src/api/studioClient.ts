@@ -1,6 +1,8 @@
 import type {
   BenchmarkResponse,
+  CompareResponse,
   HealthResponse,
+  InputDirection,
   PredictResponse,
   SceneGroupId,
   ScenesResponse,
@@ -116,13 +118,84 @@ export function fetchBenchmark(signal?: AbortSignal): Promise<BenchmarkResponse>
   return fetchJson<BenchmarkResponse>("/api/benchmark", { signal });
 }
 
-export function predictScene(sceneId: string, signal?: AbortSignal): Promise<PredictResponse> {
+export function predictScene(
+  sceneId: string,
+  direction: InputDirection = "forward",
+  signal?: AbortSignal,
+): Promise<PredictResponse> {
   return fetchJson<PredictResponse>("/api/predict", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ scene_id: sceneId }),
+    body: JSON.stringify({ scene_id: sceneId, direction }),
     signal,
   });
+}
+
+export function compareResult(
+  resultId: string,
+  signal?: AbortSignal,
+): Promise<CompareResponse> {
+  return fetchJson<CompareResponse>(`/api/results/${encodeURIComponent(resultId)}/compare`, {
+    method: "POST",
+    signal,
+  });
+}
+
+export function parseFilenameFromDisposition(
+  headerValue: string | null,
+  fallback: string,
+): string {
+  if (!headerValue) return fallback;
+  const match = headerValue.match(/filename="([^"]+)"/i);
+  const raw = match?.[1]?.trim();
+  if (!raw) return fallback;
+  const safe = raw.replace(/[^a-zA-Z0-9._-]+/g, "_");
+  return safe.endsWith(".png") ? safe : fallback;
+}
+
+export async function downloadPngFromUrl(
+  url: string,
+  fallbackFilename: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  let response: Response;
+  try {
+    response = await fetch(url, { signal });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw err;
+    }
+    throw new StudioApiError(0, "network_error", "Görsel indirilirken yerel bağlantı kesildi.");
+  }
+  if (!response.ok) {
+    throw await parseApiError(response);
+  }
+  const contentType = (response.headers.get("content-type") ?? "").toLowerCase();
+  if (!contentType.includes("image/png")) {
+    throw new StudioApiError(
+      500,
+      "unexpected_content_type",
+      "Sunucudan beklenen PNG dosyası yerine farklı bir yanıt alındı.",
+    );
+  }
+  const blob = await response.blob();
+  const filename = parseFilenameFromDisposition(
+    response.headers.get("content-disposition"),
+    fallbackFilename,
+  );
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = filename;
+    link.rel = "noopener";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  }
+  return filename;
 }
 
 export async function fetchImageBlob(url: string, signal?: AbortSignal): Promise<Blob> {

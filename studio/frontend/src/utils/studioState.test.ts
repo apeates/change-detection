@@ -1,15 +1,21 @@
 import { describe, expect, it } from "vitest";
-import type { SceneItem } from "../types/studio";
-import { formatPercent } from "./formatters";
+import { parseFilenameFromDisposition } from "../api/studioClient";
+import type { CompareMethodItem, SceneItem } from "../types/studio";
+import { formatOrderedDateSummary, formatPercent } from "./formatters";
 import {
   DEFAULT_CATALOG_GROUP,
   DEFAULT_LEVIR_SUBGROUP,
   getSceneCardSubtitle,
   isLevirGroup,
+  isResultValidForSceneAndDirection,
+  orderCompareMethods,
+  resolveCompareLayerMode,
   resolveGroupForTopMode,
   resolvePredictionReveal,
   resolvePrimaryMetricKind,
   resolveSceneAfterCatalogLoad,
+  shouldAcceptPredictResponse,
+  toggleInputDirection,
   topModeForGroup,
 } from "./studioState";
 
@@ -147,5 +153,70 @@ describe("studio state rules (reveal, catalog groups, and metric priority)", () 
     expect(
       getSceneCardSubtitle({ group: "external_all", scenario_tr: "Yapım ve kayıp birlikte" }),
     ).toBe("Yapım ve kayıp birlikte");
+  });
+
+  it("enforces scene + direction + request token matching and date order formatting", () => {
+    expect(toggleInputDirection("forward")).toBe("reverse");
+    expect(toggleInputDirection("reverse")).toBe("forward");
+
+    expect(
+      isResultValidForSceneAndDirection({ scene_id: "denver", direction: "forward" }, "denver", "forward"),
+    ).toBe(true);
+    expect(
+      isResultValidForSceneAndDirection({ scene_id: "denver", direction: "forward" }, "denver", "reverse"),
+    ).toBe(false);
+    expect(
+      isResultValidForSceneAndDirection({ scene_id: "denver", direction: "reverse" }, "val_56", "reverse"),
+    ).toBe(false);
+
+    // Rapid double toggle: stale response with old token or mismatched direction is rejected.
+    expect(
+      shouldAcceptPredictResponse({
+        token: 1,
+        currentToken: 2,
+        targetSceneId: "denver",
+        currentSceneId: "denver",
+        targetDirection: "reverse",
+        currentDirection: "forward",
+      }),
+    ).toBe(false);
+    expect(
+      shouldAcceptPredictResponse({
+        token: 3,
+        currentToken: 3,
+        targetSceneId: "denver",
+        currentSceneId: "denver",
+        targetDirection: "reverse",
+        currentDirection: "reverse",
+      }),
+    ).toBe(true);
+
+    expect(formatOrderedDateSummary("2019-08-03", "2021-08-13", "forward")).toBe(
+      "03.08.2019 → 13.08.2021",
+    );
+    expect(formatOrderedDateSummary("2019-08-03", "2021-08-13", "reverse")).toBe(
+      "13.08.2021 → 03.08.2019",
+    );
+    expect(formatOrderedDateSummary(null, null, "forward")).toBe("Önce / Sonra");
+    expect(formatOrderedDateSummary(null, null, "reverse")).toBe("T2 → T1");
+  });
+
+  it("orders comparison methods strictly by ID, handles missing Siamese, and parses PNG filenames", () => {
+    const scrambled = [
+      { id: "tinycd", name: "TinyCD", status: "ready" },
+      { id: "pixel_diff", name: "Piksel Farkı", status: "ready" },
+      { id: "siamese_unet", name: "Siamese U-Net", status: "missing", unavailable_reason: "Ağırlık yok" },
+    ] as CompareMethodItem[];
+    expect(orderCompareMethods(scrambled).map((m) => m.id)).toEqual([
+      "pixel_diff",
+      "siamese_unet",
+      "tinycd",
+    ]);
+    expect(resolveCompareLayerMode("error", true)).toBe("error");
+    expect(resolveCompareLayerMode("error", false)).toBe("prediction");
+    expect(
+      parseFilenameFromDisposition('attachment; filename="denver_t2-t1_olasilik.png"', "fallback.png"),
+    ).toBe("denver_t2-t1_olasilik.png");
+    expect(parseFilenameFromDisposition(null, "fallback.png")).toBe("fallback.png");
   });
 });

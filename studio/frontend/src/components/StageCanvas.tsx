@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowCounterClockwise,
   ArrowsHorizontal,
+  ArrowsLeftRight,
+  Columns,
   Minus,
   Moon,
   Play,
@@ -14,13 +16,14 @@ import {
 import { fetchImageBlob, rawLayerUrl, sceneImageUrl, StudioApiError } from "../api/studioClient";
 import { INFERNO_GRADIENT_STOPS, SEMANTIC_COLORS } from "../designSystem";
 import type {
+  InputDirection,
   LayerKey,
   PredictResponse,
   SceneItem,
   ViewMode,
 } from "../types/studio";
-import { formatDateRange } from "../utils/formatters";
-import { resolvePredictionReveal } from "../utils/studioState";
+import { formatOrderedDateSummary } from "../utils/formatters";
+import { isResultValidForSceneAndDirection, resolvePredictionReveal } from "../utils/studioState";
 import {
   canPanCamera,
   clamp,
@@ -81,6 +84,8 @@ interface StageCanvasProps {
   theme: "dark" | "light";
   onToggleTheme: () => void;
   scene: SceneItem | null;
+  direction: InputDirection;
+  onToggleDirection: () => void;
   result: PredictResponse | null;
   viewMode: ViewMode;
   onChangeViewMode: (mode: ViewMode) => void;
@@ -91,6 +96,8 @@ interface StageCanvasProps {
   onOpenSidebar: () => void;
   inspectorOpen: boolean;
   onToggleInspector: () => void;
+  onOpenCompare?: () => void;
+  compareLoading?: boolean;
   healthReady: boolean;
   onRunPrediction: () => void;
   bannerError: { message: string; isExpired?: boolean; isWarning?: boolean } | null;
@@ -103,6 +110,8 @@ export function StageCanvas({
   theme,
   onToggleTheme,
   scene,
+  direction,
+  onToggleDirection,
   result,
   viewMode,
   onChangeViewMode,
@@ -113,6 +122,8 @@ export function StageCanvas({
   onOpenSidebar,
   inspectorOpen,
   onToggleInspector,
+  onOpenCompare,
+  compareLoading = false,
   healthReady,
   onRunPrediction,
   bannerError,
@@ -127,6 +138,7 @@ export function StageCanvas({
   const cameraRef = useRef<CameraState>(createInitialCamera());
   const splitRef = useRef<number>(DEFAULT_SPLIT);
   const viewModeRef = useRef<ViewMode>(viewMode);
+  const directionRef = useRef<InputDirection>(direction);
   const opacityRef = useRef<number>(opacityPercent);
   const activeLayerRef = useRef<LayerKey>(activeLayer);
 
@@ -153,6 +165,7 @@ export function StageCanvas({
   const [splitAriaValue, setSplitAriaValue] = useState(50);
 
   viewModeRef.current = viewMode;
+  directionRef.current = direction;
   opacityRef.current = opacityPercent;
   activeLayerRef.current = activeLayer;
 
@@ -180,8 +193,10 @@ export function StageCanvas({
       if (dividerRef.current) dividerRef.current.hidden = true;
       return;
     }
+    const firstImg = directionRef.current === "reverse" ? t2 : t1;
+    const secondImg = directionRef.current === "reverse" ? t1 : t2;
 
-    const { width: imgW, height: imgH } = imageDimensions(t1);
+    const { width: imgW, height: imgH } = imageDimensions(firstImg);
     const cam = clampCamera(cameraRef.current, stageW, stageH, imgW, imgH, STAGE_PADDING);
     cameraRef.current = cam;
     const drawRect = computeDrawRect(stageW, stageH, imgW, imgH, cam, STAGE_PADDING);
@@ -192,9 +207,9 @@ export function StageCanvas({
     ctx.imageSmoothingEnabled = cam.zoom < 3;
 
     if (mode === "before") {
-      ctx.drawImage(t1, drawRect.x, drawRect.y, drawRect.width, drawRect.height);
+      ctx.drawImage(firstImg, drawRect.x, drawRect.y, drawRect.width, drawRect.height);
     } else if (mode === "after") {
-      ctx.drawImage(t2, drawRect.x, drawRect.y, drawRect.width, drawRect.height);
+      ctx.drawImage(secondImg, drawRect.x, drawRect.y, drawRect.width, drawRect.height);
       if (overlayImg && alpha > 0) {
         ctx.save();
         ctx.globalAlpha = alpha;
@@ -202,21 +217,21 @@ export function StageCanvas({
         ctx.restore();
       }
     } else {
-      // Swipe mode: T1 clean on left, T2 (+ optional RGBA overlay) on right.
+      // Swipe mode: first input clean on left, second input (+ optional RGBA overlay) on right.
       const dividerX = computeDividerPixelX(splitRef.current, stageW, drawRect);
 
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, dividerX, stageH);
       ctx.clip();
-      ctx.drawImage(t1, drawRect.x, drawRect.y, drawRect.width, drawRect.height);
+      ctx.drawImage(firstImg, drawRect.x, drawRect.y, drawRect.width, drawRect.height);
       ctx.restore();
 
       ctx.save();
       ctx.beginPath();
       ctx.rect(dividerX, 0, Math.max(0, stageW - dividerX), stageH);
       ctx.clip();
-      ctx.drawImage(t2, drawRect.x, drawRect.y, drawRect.width, drawRect.height);
+      ctx.drawImage(secondImg, drawRect.x, drawRect.y, drawRect.width, drawRect.height);
       if (overlayImg && alpha > 0) {
         ctx.globalAlpha = alpha;
         ctx.drawImage(overlayImg, drawRect.x, drawRect.y, drawRect.width, drawRect.height);
@@ -378,7 +393,11 @@ export function StageCanvas({
 
   // Load raw W x H RGBA overlay ONLY when result_id or activeLayer changes (never on opacity drag!).
   useEffect(() => {
-    if (!result || activeLayer === "original" || result.scene_id !== scene?.id) {
+    if (
+      !result ||
+      activeLayer === "original" ||
+      !isResultValidForSceneAndDirection(result, scene?.id ?? null, direction)
+    ) {
       activeOverlayRef.current = { key: null, image: null };
       setLayerLoading(false);
       schedulePaint();
@@ -437,7 +456,7 @@ export function StageCanvas({
     return () => {
       controller.abort();
     };
-  }, [result, activeLayer, scene?.id, schedulePaint, onResultExpired, onLayerError]);
+  }, [result, activeLayer, scene?.id, direction, schedulePaint, onResultExpired, onLayerError]);
 
   // Cache --stage-frame color on theme change (avoids forced style recalc inside ResizeObserver frames).
   useEffect(() => {
@@ -447,10 +466,10 @@ export function StageCanvas({
     schedulePaint();
   }, [theme, schedulePaint]);
 
-  // Repaint on viewMode or opacity change with ZERO network calls.
+  // Repaint on viewMode, direction, or opacity change with ZERO network calls and preserved camera/split.
   useEffect(() => {
     schedulePaint();
-  }, [viewMode, opacityPercent, schedulePaint]);
+  }, [viewMode, direction, opacityPercent, schedulePaint]);
 
   // Release GPU/ImageBitmap memory on unmount.
   useEffect(() => {
@@ -653,8 +672,12 @@ export function StageCanvas({
     window.addEventListener("blur", cleanup);
   };
 
-  const dateRange = scene ? formatDateRange(scene.t1_date, scene.t2_date) : null;
-  const hasOverlay = Boolean(result && result.scene_id === scene?.id && activeLayer !== "original");
+  const isReverse = direction === "reverse";
+  const orderedDateText = scene
+    ? formatOrderedDateSummary(scene.t1_date, scene.t2_date, direction)
+    : "Önce / Sonra";
+  const hasValidResult = isResultValidForSceneAndDirection(result, scene?.id ?? null, direction);
+  const hasOverlay = Boolean(hasValidResult && activeLayer !== "original");
   const showFpInLegend = result?.reference.full_coverage ?? true;
   const hasExcludedPixels = (result?.reference.counts?.excluded_pixels ?? 0) > 0;
   const infernoCss = `linear-gradient(90deg, ${INFERNO_GRADIENT_STOPS.join(", ")})`;
@@ -662,6 +685,20 @@ export function StageCanvas({
   const dimWidth = result?.image.width ?? scene?.width;
   const dimHeight = result?.image.height ?? scene?.height;
   const nextThemeLabel = theme === "dark" ? "Açık temaya geç (Paper)" : "Koyu temaya geç (Graphite)";
+  const swipeOrderNote = isReverse
+    ? "Kıyasta sol T2 temiz, sağ T1 katmanlı"
+    : "Kıyasta sol T1 temiz, sağ T2 katmanlı";
+  const modeButtons: ReadonlyArray<readonly [ViewMode, string]> = isReverse
+    ? [
+        ["before", "İlk girdi"],
+        ["swipe", "Kıyas"],
+        ["after", "İkinci girdi"],
+      ]
+    : [
+        ["before", "Önce"],
+        ["swipe", "Kıyas"],
+        ["after", "Sonra"],
+      ];
 
   return (
     <section className="stage-column" aria-label="Görüntü inceleme alanı">
@@ -683,30 +720,62 @@ export function StageCanvas({
             <span className="stage-scene-title">
               {scene ? scene.display_name_tr : "Sahne seçilmedi"}
             </span>
-            <span className="stage-scene-dates tabular-nums">
-              {dateRange ?? "Önce / Sonra"}
-            </span>
+            <span className="stage-scene-dates tabular-nums">{orderedDateText}</span>
+            {isReverse && <span className="reverse-order-pill">Ters sıra</span>}
           </div>
         </div>
 
-        <div className="segmented-control" role="group" aria-label="Görüntüleme modu">
-          {(
-            [
-              ["before", "Önce"],
-              ["swipe", "Kıyas"],
-              ["after", "Sonra"],
-            ] as const
-          ).map(([modeId, label]) => (
+        <div className="stage-mode-cluster">
+          <div className="segmented-control" role="group" aria-label="Görüntüleme modu">
+            {modeButtons.map(([modeId, label]) => (
+              <button
+                key={modeId}
+                type="button"
+                className="segmented-btn"
+                aria-pressed={viewMode === modeId}
+                onClick={() => onChangeViewMode(modeId)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className="icon-btn direction-swap-btn"
+            aria-label="Görüntü sırasını değiştir"
+            aria-pressed={isReverse}
+            title={
+              isReverse
+                ? "Görüntü sırasını değiştir (etkin: T2 → T1, ters sıra)"
+                : "Görüntü sırasını değiştir (etkin: T1 → T2)"
+            }
+            disabled={!scene}
+            onClick={onToggleDirection}
+          >
+            <ArrowsLeftRight
+              size={17}
+              weight={isReverse ? "duotone" : "regular"}
+              aria-hidden="true"
+            />
+          </button>
+
+          {onOpenCompare && (
             <button
-              key={modeId}
               type="button"
-              className="segmented-btn"
-              aria-pressed={viewMode === modeId}
-              onClick={() => onChangeViewMode(modeId)}
+              className="stage-compare-btn"
+              disabled={!hasValidResult || predicting || compareLoading}
+              title={
+                hasValidResult
+                  ? "Piksel Farkı, Siamese U-Net ve TinyCD sonuçlarını yan yana incele"
+                  : "Yöntem kıyası için önce Değişimi göster ile tahmin çalıştırın"
+              }
+              onClick={onOpenCompare}
             >
-              {label}
+              <Columns size={16} weight="regular" aria-hidden="true" />
+              <span>{compareLoading ? "Yükleniyor..." : "Yöntem kıyası"}</span>
             </button>
-          ))}
+          )}
         </div>
 
         <div className="stage-bar-right">
@@ -872,10 +941,16 @@ export function StageCanvas({
           {!hasOverlay && (
             <span className="legend-note">
               {viewMode === "swipe"
-                ? "Sol: Önce (T1) · Sağ: Sonra (T2) · Ayırıcıyı sürükleyin veya ok tuşlarını kullanın"
+                ? isReverse
+                  ? "Sol: İlk girdi (T2) · Sağ: İkinci girdi (T1) · Ayırıcıyı sürükleyin veya ok tuşlarını kullanın"
+                  : "Sol: Önce (T1) · Sağ: Sonra (T2) · Ayırıcıyı sürükleyin veya ok tuşlarını kullanın"
                 : viewMode === "before"
-                  ? "Önce (T1) görüntüsü"
-                  : "Sonra (T2) görüntüsü"}
+                  ? isReverse
+                    ? "İlk girdi (T2) görüntüsü"
+                    : "Önce (T1) görüntüsü"
+                  : isReverse
+                    ? "İkinci girdi (T1) görüntüsü"
+                    : "Sonra (T2) görüntüsü"}
             </span>
           )}
 
@@ -885,9 +960,7 @@ export function StageCanvas({
                 <i className="legend-swatch" style={{ background: SEMANTIC_COLORS.prediction }} />
                 Değişim tahmini (p &gt; 0,5)
               </span>
-              {viewMode === "swipe" && (
-                <span className="legend-note">Kıyasta sol T1 temiz, sağ T2 katmanlı</span>
-              )}
+              {viewMode === "swipe" && <span className="legend-note">{swipeOrderNote}</span>}
             </>
           )}
 
@@ -913,9 +986,7 @@ export function StageCanvas({
                   Hariç (255)
                 </span>
               )}
-              {viewMode === "swipe" && (
-                <span className="legend-note">Sol T1 temiz, sağ T2 katmanlı</span>
-              )}
+              {viewMode === "swipe" && <span className="legend-note">{swipeOrderNote}</span>}
             </>
           )}
 
@@ -935,9 +1006,7 @@ export function StageCanvas({
                   Hariç (255)
                 </span>
               )}
-              {viewMode === "swipe" && (
-                <span className="legend-note">Sol T1 temiz, sağ T2 katmanlı</span>
-              )}
+              {viewMode === "swipe" && <span className="legend-note">{swipeOrderNote}</span>}
             </>
           )}
 
@@ -949,9 +1018,7 @@ export function StageCanvas({
               </div>
               <span className="mono">1,00</span>
               <span className="legend-note">Eşik 0,50</span>
-              {viewMode === "swipe" && (
-                <span className="legend-note">· Sol T1 temiz, sağ T2 katmanlı</span>
-              )}
+              {viewMode === "swipe" && <span className="legend-note">· {swipeOrderNote}</span>}
             </div>
           )}
         </div>
