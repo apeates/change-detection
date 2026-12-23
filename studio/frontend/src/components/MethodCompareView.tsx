@@ -1,3 +1,4 @@
+import { useCameraPan } from "../utils/useCameraPan";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowCounterClockwise,
@@ -37,7 +38,6 @@ import {
   clampCamera,
   computeDrawRect,
   createInitialCamera,
-  panCameraByPixels,
   zoomCameraAtPoint,
   type CameraState,
 } from "../utils/swipeCamera";
@@ -470,71 +470,12 @@ export function MethodCompareView({
     schedulePaint();
   };
 
-  const handleColumnPointerDown = (
-    methodId: string,
-    e: React.PointerEvent<HTMLDivElement>,
-  ) => {
-    if (e.button !== 0 && e.pointerType === "mouse") return;
-    const baseImg = baseImageRef.current;
-    if (!baseImg) return;
+  const beginPan = useCameraPan(cameraRef, COMPARE_PADDING, schedulePaint);
+  const handleColumnPointerDown = (methodId: string, e: React.PointerEvent<HTMLDivElement>) => {
+    const image = baseImageRef.current;
     const size = viewportSizesRef.current.get(methodId);
-    if (!size || size.width < 2 || size.height < 2) return;
-
-    const { width: imgW, height: imgH } = imageDimensions(baseImg);
-    if (!canPanCamera(size.width, size.height, imgW, imgH, cameraRef.current.zoom, COMPARE_PADDING)) {
-      return;
-    }
-
-    e.preventDefault();
-    const vpEl = e.currentTarget;
-    const pointerId = e.pointerId;
-    vpEl.setPointerCapture(pointerId);
-    document.body.classList.add("bcd-dragging-pan");
-
-    let lastX = e.clientX;
-    let lastY = e.clientY;
-
-    const onMove = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return;
-      const dx = ev.clientX - lastX;
-      const dy = ev.clientY - lastY;
-      lastX = ev.clientX;
-      lastY = ev.clientY;
-      const curSize = viewportSizesRef.current.get(methodId) ?? size;
-      cameraRef.current = panCameraByPixels(
-        cameraRef.current,
-        dx,
-        dy,
-        curSize.width,
-        curSize.height,
-        imgW,
-        imgH,
-        COMPARE_PADDING,
-      );
-      schedulePaint();
-    };
-
-    const cleanup = () => {
-      document.body.classList.remove("bcd-dragging-pan");
-      vpEl.removeEventListener("pointermove", onMove);
-      vpEl.removeEventListener("pointerup", cleanup);
-      vpEl.removeEventListener("pointercancel", cleanup);
-      vpEl.removeEventListener("lostpointercapture", cleanup);
-      window.removeEventListener("blur", cleanup);
-      if (vpEl.hasPointerCapture(pointerId)) {
-        try {
-          vpEl.releasePointerCapture(pointerId);
-        } catch {
-          // Ignore if already released.
-        }
-      }
-    };
-
-    vpEl.addEventListener("pointermove", onMove);
-    vpEl.addEventListener("pointerup", cleanup);
-    vpEl.addEventListener("pointercancel", cleanup);
-    vpEl.addEventListener("lostpointercapture", cleanup);
-    window.addEventListener("blur", cleanup);
+    if (!image || !size || size.width < 2 || size.height < 2) return;
+    beginPan(e, imageDimensions(image), () => viewportSizesRef.current.get(methodId) ?? size);
   };
 
   const isReverse = direction === "reverse";

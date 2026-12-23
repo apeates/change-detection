@@ -1,3 +1,4 @@
+import { useCameraPan } from "../utils/useCameraPan";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowCounterClockwise,
@@ -42,7 +43,6 @@ import {
   DEFAULT_SPLIT,
   MAX_SPLIT,
   MIN_SPLIT,
-  panCameraByPixels,
   zoomCameraAtPoint,
   type CameraState,
 } from "../utils/swipeCamera";
@@ -584,67 +584,11 @@ export function StageCanvas({
     schedulePaint();
   };
 
-  // Canvas pan ONLY when zoomed in (canPan) and never colliding with swipe handle.
+  const beginPan = useCameraPan(cameraRef, STAGE_PADDING, schedulePaint);
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 && e.pointerType === "mouse") return;
     if (dividerRef.current?.contains(e.target as Node)) return;
-    const t1 = baseImagesRef.current.t1;
-    if (!t1) return;
-    const { width: imgW, height: imgH } = imageDimensions(t1);
-    const { width: stageW, height: stageH } = stageSizeRef.current;
-    if (!canPanCamera(stageW, stageH, imgW, imgH, cameraRef.current.zoom, STAGE_PADDING)) {
-      return;
-    }
-
-    e.preventDefault();
-    const vpEl = e.currentTarget;
-    const pointerId = e.pointerId;
-    vpEl.setPointerCapture(pointerId);
-    document.body.classList.add("bcd-dragging-pan");
-
-    let lastX = e.clientX;
-    let lastY = e.clientY;
-
-    const onMove = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return;
-      const dx = ev.clientX - lastX;
-      const dy = ev.clientY - lastY;
-      lastX = ev.clientX;
-      lastY = ev.clientY;
-      cameraRef.current = panCameraByPixels(
-        cameraRef.current,
-        dx,
-        dy,
-        stageSizeRef.current.width,
-        stageSizeRef.current.height,
-        imgW,
-        imgH,
-        STAGE_PADDING,
-      );
-      schedulePaint();
-    };
-
-    const cleanup = () => {
-      document.body.classList.remove("bcd-dragging-pan");
-      vpEl.removeEventListener("pointermove", onMove);
-      vpEl.removeEventListener("pointerup", cleanup);
-      vpEl.removeEventListener("pointercancel", cleanup);
-      vpEl.removeEventListener("lostpointercapture", cleanup);
-      window.removeEventListener("blur", cleanup);
-      if (vpEl.hasPointerCapture(pointerId)) {
-        try {
-          vpEl.releasePointerCapture(pointerId);
-        } catch {
-          // Ignore if already released.
-        }
-      }
-    };
-
-    vpEl.addEventListener("pointermove", onMove);
-    vpEl.addEventListener("pointerup", cleanup);
-    vpEl.addEventListener("pointercancel", cleanup);
-    vpEl.addEventListener("lostpointercapture", cleanup);
-    window.addEventListener("blur", cleanup);
+    const image = baseImagesRef.current.t1;
+    if (image) beginPan(e, imageDimensions(image), () => stageSizeRef.current);
   };
 
   const isReverse = direction === "reverse";
