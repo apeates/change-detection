@@ -12,8 +12,8 @@ import numpy as np
 from PIL import Image
 
 import stage25b_labeling as s25l
-import stage25b_loss_eval as s25b
-import tinycd_loss_masks as tlm
+from change_detection.scenes import stage25b_loss_eval as s25b
+from change_detection.scenes import tinycd_loss_masks as tlm
 
 
 def _make_fake_scene_dir(root: Path, sid: str = "demo_scene") -> tuple[Path, dict]:
@@ -521,7 +521,7 @@ class Stage25BLabelingTests(unittest.TestCase):
             self.assertFalse((badtype_dir / "label.png").exists())
 
             # 5) prepare_loss_eval_scenes refuses to wipe corrupt existing metadata.json
-            import prepare_custom_scenes as pcs
+            from change_detection.scenes import prepare_custom_scenes as pcs
 
             prep_root = tmp_path / "prep_corrupt"
             prep_dir = prep_root / "safe_scene"

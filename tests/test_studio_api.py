@@ -18,7 +18,7 @@ from PIL import Image
 import torch
 
 from change_detection.data import levir_data
-import stage25b_loss_eval as s25b
+from change_detection.scenes import stage25b_loss_eval as s25b
 from change_detection.inference import tinycd as td
 
 

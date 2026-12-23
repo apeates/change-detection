@@ -207,7 +207,7 @@ class TestTemporal(unittest.TestCase):
 
 class TestExternalMasks(unittest.TestCase):
     def test_added_is_change_and_ignore_is_excluded(self):
-        from tinycd_loss_masks import metrics, counts
+        from change_detection.scenes.tinycd_loss_masks import metrics, counts
         scores = metrics(counts(np.array([0, 1, 1, 2, 255]), np.array([0, 0, 255, 255, 255])))
         self.assertEqual(scores["loss_recall"], 0.5)
         self.assertEqual(scores["F1"], 0.8)
@@ -216,7 +216,7 @@ class TestExternalMasks(unittest.TestCase):
         self.assertIsNone(metrics(counts(np.zeros(2), np.zeros(2)))["F1"])
 
     def test_freeze_rejects_unreviewed_and_changed_files(self):
-        from tinycd_loss_masks import snapshot
+        from change_detection.scenes.tinycd_loss_masks import snapshot
         from PIL import Image
         import json
         with TemporaryDirectory() as tmp:

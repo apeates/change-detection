@@ -3,46 +3,67 @@
 import os
 from pathlib import Path
 import random
+import sys
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
 
 import streamlit as st
 
+from change_detection.constants import SENSITIVITY_EXCLUSIONS
 from change_detection.data.levir_data import DEFAULT_DATA_ROOT, OFFICIAL_COUNTS
-import stage25b_loss_eval as s25b
 from change_detection.inference import tinycd as tinycd_demo
 from change_detection.inference.tinycd import (
     DEMO_SCENES, MIN_REGION_PIXELS, PIXEL_BASELINE_THRESHOLD, TEST_DEMO_SCENES,
     THRESHOLD, build_scene_result, classify_reference_scoring_state,
+    format_official_benchmark_note_tr, load_archived_benchmark,
     load_demo_image, load_model, score_prediction, tile_count_for_shape,
 )
+from change_detection.paths import (
+    CUSTOM_SCENES_CONFIG,
+    STAGE25B_MANIFEST as DEFAULT_STAGE25B_MANIFEST,
+    default_custom_scenes_root,
+    default_stage25b_labels_root,
+)
+from change_detection.scenes import external_catalog as s25b
 from change_detection.visualization.tinycd_demo_images import (
     comparison_image, error_legend_caption, error_overlay, png_bytes,
     prediction_overlay, probability_heatmap, reference_mask_overlay,
 )
 
 
-TEST_RESULT = (
-    "LEVIR-CD resmi test F1'i · TinyCD %90,42 · IoU %82,51 · "
-    "Precision %91,86 · Recall %89,03 · karar eşiği p > 0,5"
-)
-COMPARISON_TEST_SUMMARY = (
-    "LEVIR-CD resmi test F1'i (128 çift) · Piksel Farkı %10,22 · "
-    "Siamese U-Net %77,64 · TinyCD %90,42"
-)
-SENSITIVITY_OVERLAPS = frozenset(("test_9.png", "test_19.png"))
-CUSTOM_MANIFEST = Path(__file__).resolve().parent / "custom_scenes.json"
-CUSTOM_SCENES_ROOT = Path(
-    os.environ.get(
-        "CUSTOM_SCENES_ROOT",
-        Path(__file__).resolve().parent / "artifacts" / "custom_scenes",
-    )
-)
-STAGE25B_MANIFEST = Path(__file__).resolve().parent / "stage25b_loss_eval.json"
-STAGE25B_LABELS_ROOT = Path(
-    os.environ.get(
-        "STAGE25B_LABELS_ROOT",
-        Path(__file__).resolve().parent / "runs" / "stage25" / "labels",
-    )
-)
+def _fmt_pct_tr(value):
+    return f"%{float(value) * 100:.2f}".replace(".", ",")
+
+
+def _build_benchmark_captions():
+    try:
+        bench = load_archived_benchmark()
+        metrics = bench["active_model"]["official"]["metrics"]
+        test_result = (
+            f"LEVIR-CD resmi test F1'i · TinyCD {_fmt_pct_tr(metrics['F1'])} · "
+            f"IoU {_fmt_pct_tr(metrics['IoU'])} · "
+            f"Precision {_fmt_pct_tr(metrics['Precision'])} · "
+            f"Recall {_fmt_pct_tr(metrics['Recall'])} · karar eşiği p > 0,5"
+        )
+        comparison_summary = format_official_benchmark_note_tr()
+        return test_result, comparison_summary
+    except (OSError, ValueError, KeyError):
+        return (
+            "LEVIR-CD resmi test F1'i · TinyCD %90,42 · IoU %82,51 · "
+            "Precision %91,86 · Recall %89,03 · karar eşiği p > 0,5",
+            "LEVIR-CD resmi test F1'i (128 çift): Piksel Farkı %10,22, "
+            "Siamese U-Net %77,64, TinyCD (Temporal Swap) %90,42.",
+        )
+
+
+TEST_RESULT, COMPARISON_TEST_SUMMARY = _build_benchmark_captions()
+SENSITIVITY_OVERLAPS = SENSITIVITY_EXCLUSIONS
+CUSTOM_MANIFEST = CUSTOM_SCENES_CONFIG
+CUSTOM_SCENES_ROOT = default_custom_scenes_root()
+STAGE25B_MANIFEST = DEFAULT_STAGE25B_MANIFEST
+STAGE25B_LABELS_ROOT = default_stage25b_labels_root()
 ALL_CATEGORIES_LABEL = "Tüm kategoriler"
 PREPARE_CUSTOM_CMD = (
     "MPLBACKEND=Agg MPLCONFIGDIR=artifacts/tinycd/mpl "
@@ -218,6 +239,7 @@ def make_scene_result(
         data_root=DEFAULT_DATA_ROOT,
         min_region_pixels=MIN_REGION_PIXELS,
         baseline_threshold=PIXEL_BASELINE_THRESHOLD,
+        include_mask_png=True,
     )
 
 

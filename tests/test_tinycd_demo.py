@@ -34,7 +34,7 @@ from change_detection.visualization.tinycd_demo_images import (
 )
 
 
-APP_PATH = str(Path(__file__).resolve().parent.parent / "streamlit_tinycd.py")
+APP_PATH = str(Path(__file__).resolve().parent.parent / "apps" / "streamlit" / "streamlit_tinycd.py")
 CUSTOM_MANIFEST = Path(__file__).resolve().parent.parent / "custom_scenes.json"
 CUSTOM_SCENES_ROOT = Path(__file__).resolve().parent.parent / "artifacts" / "custom_scenes"
 
@@ -524,7 +524,7 @@ class TinyCDDemoTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             ok_path = Path(tmp) / "ok.png"
             Image.fromarray(labels, mode="L").save(ok_path)
-            import prepare_custom_scenes as pcs
+            from change_detection.scenes import prepare_custom_scenes as pcs
             ok_sha = pcs.sha256_file(ok_path)
             np.testing.assert_array_equal(
                 load_multiclass_reference(ok_path, expected_shape=(4, 4), expected_sha256=ok_sha),
@@ -551,7 +551,7 @@ class TinyCDDemoTests(unittest.TestCase):
             self.assertIsNone(all_255_metrics[key], key)
 
     def test_unknown_coverage_never_defaults_to_full_frame_and_comparison_footer_fits(self):
-        import stage25b_loss_eval as s25b
+        from change_detection.scenes import stage25b_loss_eval as s25b
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -609,7 +609,7 @@ class TinyCDDemoTests(unittest.TestCase):
 
     def test_trusted_annotation_package_verification_matrix(self):
         import hashlib
-        import stage25b_loss_eval as s25b
+        from change_detection.scenes import stage25b_loss_eval as s25b
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -1032,7 +1032,7 @@ class TinyCDDemoTests(unittest.TestCase):
         "Local checkpoints or prepared external scenes not found",
     )
     def test_shared_python_pipeline_val_and_external_scenes_without_ui(self):
-        import stage25b_loss_eval as s25b
+        from change_detection.scenes import stage25b_loss_eval as s25b
         from change_detection.visualization.tinycd_demo_images import triptych_comparison_image
 
         bench = tinycd_demo.load_archived_benchmark()
@@ -1563,8 +1563,8 @@ class TinyCDDemoTests(unittest.TestCase):
     def test_streamlit_apptest_corrupt_all255_and_unknown_reference_states(self):
         import streamlit as st
         from streamlit.testing.v1 import AppTest
-        import prepare_custom_scenes as pcs
-        import stage25b_loss_eval as s25b
+        from change_detection.scenes import prepare_custom_scenes as pcs
+        from change_detection.scenes import stage25b_loss_eval as s25b
 
         with tempfile.TemporaryDirectory() as folder:
             tmp = Path(folder)

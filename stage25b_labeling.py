@@ -22,9 +22,9 @@ from PIL import Image, ImageDraw
 from rasterio.crs import CRS
 from rasterio.warp import transform as rio_transform
 
-import prepare_custom_scenes as pcs
-import stage25b_loss_eval as s25b
-import tinycd_loss_masks as tlm
+from change_detection.scenes import prepare_custom_scenes as pcs
+from change_detection.scenes import stage25b_loss_eval as s25b
+from change_detection.scenes import tinycd_loss_masks as tlm
 
 
 REPO_ROOT = Path(__file__).resolve().parent

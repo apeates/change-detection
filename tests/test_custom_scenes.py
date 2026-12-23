@@ -10,7 +10,7 @@ import urllib.request
 import numpy as np
 from PIL import Image
 
-import prepare_custom_scenes as pcs
+from change_detection.scenes import prepare_custom_scenes as pcs
 
 
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")

@@ -13,8 +13,8 @@ from PIL import Image
 from rasterio.crs import CRS
 from rasterio.warp import transform_bounds
 
-import prepare_custom_scenes as pcs
-import stage25b_loss_eval as s25b
+from change_detection.scenes import prepare_custom_scenes as pcs
+from change_detection.scenes import stage25b_loss_eval as s25b
 
 
 def _sample_scene(

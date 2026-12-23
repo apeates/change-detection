@@ -20,6 +20,7 @@ fi
 
 export MPLBACKEND=Agg
 export MPLCONFIGDIR="$ROOT/artifacts/tinycd/mpl"
+mkdir -p "$MPLCONFIGDIR"
 export PYTHONPATH="$STUDIO_DEPS${PYTHONPATH:+:$PYTHONPATH}"
 
 # Check FastAPI/Uvicorn/multipart availability and verify local port is free before launch.

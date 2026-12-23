@@ -10,7 +10,9 @@ if [ ! -x "$python" ]; then
     exit 1
 fi
 if [ -d "$packages" ]; then
-    export PYTHONPATH="$packages${PYTHONPATH:+:$PYTHONPATH}"
+    export PYTHONPATH="$root:$packages${PYTHONPATH:+:$PYTHONPATH}"
+else
+    export PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}"
 fi
 if ! "$python" -B -c 'import streamlit' 2>/dev/null; then
     printf 'Streamlit yüklenemedi. Kurulum için %s dosyasına bak.\n' "$root/docs/tinycd_demo.md" >&2
@@ -22,7 +24,7 @@ export MPLCONFIGDIR="$root/artifacts/tinycd/mpl"
 mkdir -p "$MPLCONFIGDIR"
 cd "$root"
 
-exec "$python" -B -m streamlit run streamlit_tinycd.py \
+exec "$python" -B -m streamlit run apps/streamlit/streamlit_tinycd.py \
     --global.developmentMode false \
     --server.address 127.0.0.1 \
     --server.headless true \
