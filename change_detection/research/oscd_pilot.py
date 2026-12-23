@@ -17,11 +17,11 @@ import torch
 
 from change_detection.constants import SIAMESE_SHA256
 from change_detection.data.levir_tiles import TILE_SIZE
+from change_detection.evaluation.benchmark_levir import otsu_threshold
+from change_detection.evaluation.evaluate_bit import checkpoint_hash
+from change_detection.evaluation.evaluate_unet import predict_logits
 from change_detection.evaluation.metrics import change_counts, metrics_from_counts
-from benchmark_levir import otsu_threshold
-from evaluate_bit import checkpoint_hash
-from evaluate_unet import predict_logits
-from train_unet import load_model
+from change_detection.models.unet_inference import load_unet_model as load_model
 
 RGB = ("B04", "B03", "B02")
 NODATA = 255

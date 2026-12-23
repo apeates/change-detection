@@ -12,9 +12,10 @@ import numpy as np
 
 from change_detection.data.levir_data import DEFAULT_DATA_ROOT, DatasetError, list_samples, load_pair
 from change_detection.evaluation.metrics import change_counts, metrics_from_counts, predict_change
+from change_detection.paths import OUTPUTS_ROOT
 
 
-DEFAULT_OUTPUT_ROOT = Path(__file__).resolve().parent / "outputs"
+DEFAULT_OUTPUT_ROOT = OUTPUTS_ROOT
 CSV_FIELDS = ("sample", "tp", "fp", "fn", "Precision", "Recall", "F1", "IoU")
 ERROR_COLORS = {
     "Correct change": (0, 191, 125),

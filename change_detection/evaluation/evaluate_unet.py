@@ -16,10 +16,10 @@ import torch
 
 from change_detection.data.levir_data import DEFAULT_DATA_ROOT, list_samples, load_pair
 from change_detection.data.levir_tiles import TILE_SIZE, iter_tiles
+from change_detection.evaluation.evaluate_baseline import CSV_FIELDS, ERROR_COLORS, select_examples
 from change_detection.evaluation.metrics import COUNT_FIELDS, change_counts, metrics_from_counts, resampled_f1
 from change_detection.models.early_fusion_unet import EarlyFusionUNet
-from evaluate_baseline import CSV_FIELDS, ERROR_COLORS, select_examples
-from train_unet import batch_tiles, load_model
+from change_detection.models.unet_inference import batch_tiles, load_unet_model as load_model
 
 
 SWEEP_THRESHOLDS = (0.15, 0.25, 0.35, 0.50, 0.65, 0.75, 0.85)

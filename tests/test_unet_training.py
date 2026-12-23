@@ -14,7 +14,7 @@ from PIL import Image
 @unittest.skipUnless(importlib.util.find_spec("torch"), "Install requirements-train.txt to test U-Net")
 class UNetTrainingTests(unittest.TestCase):
     def test_learning_rate_schedule_endpoints(self):
-        from train_unet import epoch_learning_rate
+        from change_detection.training.train_unet import epoch_learning_rate
 
         self.assertEqual(epoch_learning_rate(9), 0.001)
         values = [epoch_learning_rate(epoch, 10) for epoch in range(1, 11)]
@@ -44,7 +44,7 @@ class UNetTrainingTests(unittest.TestCase):
         import torch
 
         from change_detection.models.early_fusion_unet import SiameseUNet
-        from train_unet import load_model, save_checkpoint
+        from change_detection.training.train_unet import load_model, save_checkpoint
 
         torch.manual_seed(42)
         model = SiameseUNet().eval()
@@ -67,7 +67,7 @@ class UNetTrainingTests(unittest.TestCase):
 
         from change_detection.models.early_fusion_unet import EarlyFusionUNet
         from change_detection.data.levir_tiles import PairTile
-        from train_unet import load_model, save_checkpoint, train_epoch
+        from change_detection.training.train_unet import load_model, save_checkpoint, train_epoch
 
         torch.manual_seed(42)
         model = EarlyFusionUNet()
@@ -92,7 +92,7 @@ class UNetTrainingTests(unittest.TestCase):
     def test_validation_pools_pixels_and_counts_false_alarms(self):
         import torch
 
-        from train_unet import validate_epoch
+        from change_detection.training.train_unet import validate_epoch
 
         class RedDifference(torch.nn.Module):
             def forward(self, inputs):
@@ -113,7 +113,7 @@ class UNetTrainingTests(unittest.TestCase):
     def test_resume_keeps_history_and_uses_best_validation_epoch(self):
         import torch
 
-        from train_unet import main
+        from change_detection.training.train_unet import main
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -163,12 +163,12 @@ class UNetTrainingTests(unittest.TestCase):
             torch.testing.assert_close(resumed["model_state"], expected["model_state"])
 
             linear_run = root / "linear"
-            from train_unet import train_epoch
+            from change_detection.training.train_unet import train_epoch
 
-            with patch("train_unet.save_history", side_effect=RuntimeError("Interrupted")):
+            with patch("change_detection.training.train_unet.save_history", side_effect=RuntimeError("Interrupted")):
                 with self.assertRaises(SystemExit), patch("sys.stderr", io.StringIO()):
                     run_trainer(linear_run, "--epochs", "2", "--lr-schedule", "linear", "--augment")
-            with patch("train_unet.train_epoch", wraps=train_epoch) as resumed_train:
+            with patch("change_detection.training.train_unet.train_epoch", wraps=train_epoch) as resumed_train:
                 run_trainer(linear_run, "--epochs", "2", "--lr-schedule", "linear", "--augment", "--resume")
                 self.assertEqual(resumed_train.call_count, 1)
             full_augmented = root / "full_augmented"
@@ -181,7 +181,7 @@ class UNetTrainingTests(unittest.TestCase):
             self.assertEqual(linear["history"], expected["history"])
             torch.testing.assert_close(linear["model_state"], expected["model_state"], rtol=0, atol=0)
             (linear_run / "history.csv").unlink()
-            with patch("train_unet.train_epoch") as already_complete:
+            with patch("change_detection.training.train_unet.train_epoch") as already_complete:
                 run_trainer(linear_run, "--epochs", "2", "--lr-schedule", "linear", "--augment", "--resume")
                 already_complete.assert_not_called()
             self.assertTrue((linear_run / "history.csv").is_file())

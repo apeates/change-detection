@@ -13,7 +13,7 @@ class EvaluateUNetTests(unittest.TestCase):
     def test_prediction_stitches_tiles_and_uses_probability_threshold(self):
         import torch
 
-        from evaluate_unet import predict_mask
+        from change_detection.evaluation.evaluate_unet import predict_mask
 
         class RedProbability(torch.nn.Module):
             def forward(self, inputs):
@@ -36,7 +36,7 @@ class EvaluateUNetTests(unittest.TestCase):
     def test_sweep_reuses_inference_and_pools_counts_including_blank_masks(self):
         import torch
 
-        from evaluate_unet import SWEEP_THRESHOLDS, compare_validation, evaluate
+        from change_detection.evaluation.evaluate_unet import SWEEP_THRESHOLDS, compare_validation, evaluate
 
         class RedProbability(torch.nn.Module):
             def __init__(self, channel):

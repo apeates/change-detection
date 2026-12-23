@@ -9,9 +9,9 @@ from pathlib import Path
 import torch
 
 from change_detection.data.levir_data import DEFAULT_DATA_ROOT, official_samples, split_fingerprint
+from change_detection.evaluation.evaluate_unet import SWEEP_THRESHOLDS, evaluate
 from change_detection.models.bit import BIT
-from evaluate_unet import SWEEP_THRESHOLDS, evaluate
-from train_unet import best_row, load_model
+from change_detection.training.train_unet import best_row, load_model
 
 
 BIT_EPOCHS = 30

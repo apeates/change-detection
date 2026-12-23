@@ -11,7 +11,7 @@ import numpy as np
 @unittest.skipUnless(importlib.util.find_spec("torch"), "Install requirements-train.txt to test U-Net")
 class FinalEvaluationTests(unittest.TestCase):
     def test_sensitivity_reuses_the_full_test_predictions(self):
-        from evaluate_test import EARLY_FUSION, SIAMESE, evaluate_test
+        from change_detection.evaluation.evaluate_test import EARLY_FUSION, SIAMESE, evaluate_test
 
         samples = {
             "test_1.png": ([0, 1], [0, 2], [0, 1]),
@@ -41,10 +41,10 @@ class FinalEvaluationTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
-            with patch("evaluate_test.TEST_SAMPLES", frozenset(samples)), \
-                 patch("evaluate_test.list_samples", return_value=list(samples)), \
-                 patch("evaluate_test.load_pair", side_effect=load_sample), \
-                 patch("evaluate_test.predict_mask", side_effect=predict) as inference:
+            with patch("change_detection.evaluation.evaluate_test.TEST_SAMPLES", frozenset(samples)), \
+                 patch("change_detection.evaluation.evaluate_test.list_samples", return_value=list(samples)), \
+                 patch("change_detection.evaluation.evaluate_test.load_pair", side_effect=load_sample), \
+                 patch("change_detection.evaluation.evaluate_test.predict_mask", side_effect=predict) as inference:
                 summary = evaluate_test(output / "test", {EARLY_FUSION: 0, SIAMESE: 1},
                                         selection, 2, "cpu", output)
 
@@ -69,7 +69,7 @@ class FinalEvaluationTests(unittest.TestCase):
         import torch
 
         from change_detection.models.early_fusion_unet import UNET_MODELS
-        from evaluate_test import EARLY_FUSION, FROZEN_MODELS, SIAMESE, load_frozen_models
+        from change_detection.evaluation.evaluate_test import EARLY_FUSION, FROZEN_MODELS, SIAMESE, load_frozen_models
 
         with tempfile.TemporaryDirectory() as directory:
             runs = Path(directory)

@@ -17,12 +17,14 @@ from change_detection.constants import SENSITIVITY_EXCLUSIONS
 from change_detection.data.levir_data import DEFAULT_DATA_ROOT
 from change_detection.data.levir_tiles import TILE_SIZE
 from change_detection.data.mixed_data import LEVIR, LEVIR_COUNTS, S2LOOKING, TILES_PER_PAIR, audit_splits, mixed_batches, open_splits
+from change_detection.evaluation.evaluate_test import SIAMESE, load_frozen_model
+from change_detection.evaluation.evaluate_unet import evaluate
 from change_detection.evaluation.metrics import COUNT_FIELDS, metrics_from_counts, resampled_f1
 from change_detection.models.early_fusion_unet import SiameseUNet
-from evaluate_test import SIAMESE, load_frozen_model
-from evaluate_unet import evaluate
-from train_unet import (START_LR, copy_checkpoint, epoch_learning_rate, load_model, save_checkpoint, save_history,
-                        train_epoch, validate_epoch)
+from change_detection.training.train_unet import (
+    START_LR, copy_checkpoint, epoch_learning_rate, load_model, save_checkpoint, save_history,
+    train_epoch, validate_epoch,
+)
 
 
 RUN_NAME = "siamese_v1_mixed_e30"

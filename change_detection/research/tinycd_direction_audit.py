@@ -11,11 +11,12 @@ import torch
 from change_detection.data.levir_data import DEFAULT_DATA_ROOT, load_pair, official_samples, split_fingerprint
 from change_detection.evaluation.metrics import change_counts, metrics_from_counts
 from change_detection.inference import tinycd as demo
+from change_detection.paths import RUNS_ROOT
 
 
 LEGACY_CHECKPOINT_PATH = demo.ARTIFACTS / demo.LEGACY_CHECKPOINT_NAME
 LEGACY_CHECKPOINT_SHA256 = demo.LEGACY_CHECKPOINT_SHA256
-DEFAULT_REPORT_PATH = Path("runs/stage25/validation_baseline.json")
+DEFAULT_REPORT_PATH = RUNS_ROOT / "stage25" / "validation_baseline.json"
 
 EXPECTED = {
     "forward": (2499389, 214399, 316879),

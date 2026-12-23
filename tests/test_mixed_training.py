@@ -25,7 +25,7 @@ class MixedTrainingTests(unittest.TestCase):
         self.assertEqual(len(set(s2 for _, s2 in complete[:6])), 6)
 
     def test_selection_enforces_levir_limit_and_breaks_ties(self):
-        from train_mixed_unet import select_epoch
+        from change_detection.training.train_mixed_unet import select_epoch
 
         def score(epoch, levir, s2looking):
             return {"epoch": epoch, "levir_val_f1": levir, "s2looking_val_f1": s2looking}
@@ -89,7 +89,7 @@ class MixedTrainingTests(unittest.TestCase):
         self.assertEqual(exclusions["train_val.png"][0]["shared_with"], ["S2Looking/val/val_ok.png/T1"])
 
     def test_paired_comparison_excludes_the_same_images_and_rejects_different_labels(self):
-        from train_mixed_unet import compare_predictions
+        from change_detection.training.train_mixed_unet import compare_predictions
 
         reference = {"a": [2, 1, 2], "b": [0, 3, 1]}
         mixed = {"a": [3, 0, 1], "b": [1, 0, 0]}

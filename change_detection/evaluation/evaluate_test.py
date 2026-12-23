@@ -13,12 +13,12 @@ import torch
 
 from change_detection.constants import SENSITIVITY_EXCLUSIONS
 from change_detection.data.levir_data import DEFAULT_DATA_ROOT, DatasetError, list_samples, load_pair
+from change_detection.evaluation.evaluate_baseline import CSV_FIELDS, ERROR_COLORS, select_examples
+from change_detection.evaluation.evaluate_bit import read_bit_selection
+from change_detection.evaluation.evaluate_unet import predict_mask
 from change_detection.evaluation.metrics import COUNT_FIELDS, change_counts, metrics_from_counts, predict_change, resampled_f1
 from change_detection.models.bit import BIT
-from evaluate_baseline import CSV_FIELDS, ERROR_COLORS, select_examples
-from evaluate_bit import read_bit_selection
-from evaluate_unet import predict_mask
-from train_unet import load_model
+from change_detection.models.unet_inference import load_unet_model as load_model
 
 
 PIXEL_METHOD = "pixel_difference"

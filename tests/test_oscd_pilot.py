@@ -11,7 +11,7 @@ import numpy as np
 class OSCDPilotTests(unittest.TestCase):
     def test_padded_prediction_returns_original_grid(self):
         import torch
-        from oscd_pilot import score_siamese
+        from change_detection.research.oscd_pilot import score_siamese
 
         class FirstChannel(torch.nn.Module):
             def forward(self, image):
@@ -27,7 +27,7 @@ class OSCDPilotTests(unittest.TestCase):
     def test_reprojected_label_preserves_nodata_and_class_zero(self):
         import rasterio
         from rasterio.transform import from_origin
-        from oscd_pilot import NODATA, read_aligned, write_tif
+        from change_detection.research.oscd_pilot import NODATA, read_aligned, write_tif
 
         grid = dict(crs=rasterio.crs.CRS.from_epsg(32640),
                     transform=from_origin(225000, 2700000, 10, 10), width=3, height=2)

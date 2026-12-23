@@ -5,9 +5,10 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 from change_detection.data.levir_data import DEFAULT_DATA_ROOT, DatasetError, load_pair
+from change_detection.paths import OUTPUTS_ROOT, REPO_ROOT
 
 
-PROJECT_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = REPO_ROOT
 
 
 def main():
@@ -34,7 +35,7 @@ def main():
         ax.set_axis_off()
 
     fig.suptitle(f"LEVIR-CD | {args.sample}")
-    output = PROJECT_ROOT / "outputs" / f"{Path(args.sample).stem}_panel.png"
+    output = OUTPUTS_ROOT / f"{Path(args.sample).stem}_panel.png"
     output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output, dpi=150)
     print(f"Saved: {output.relative_to(PROJECT_ROOT)}")

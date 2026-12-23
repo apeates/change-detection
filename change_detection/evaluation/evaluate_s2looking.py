@@ -13,9 +13,9 @@ import torch
 from PIL import Image
 
 from change_detection.data.s2looking_data import ARCHIVE_ID, IMAGE_SHAPE, S2LookingSplit, S2LookingTest, TEST_PAIR_COUNT
+from change_detection.evaluation.evaluate_test import SIAMESE, load_frozen_model
+from change_detection.evaluation.evaluate_unet import evaluate
 from change_detection.evaluation.metrics import COUNT_FIELDS, resampled_f1
-from evaluate_test import SIAMESE, load_frozen_model
-from evaluate_unet import evaluate
 
 
 def evaluate_transfer(archive, runs_root, output, batch_size, device, revision=None):

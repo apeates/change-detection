@@ -18,7 +18,7 @@ class BITTests(unittest.TestCase):
     def test_bit_resume_matches_uninterrupted_training(self):
         import torch
 
-        import train_unet
+        from change_detection.training import train_unet
         from change_detection.models.bit import BIT
         from change_detection.data.levir_tiles import iter_tiles
 
@@ -49,10 +49,10 @@ class BITTests(unittest.TestCase):
                     raise KeyboardInterrupt
                 return original(*args, **kwargs)
 
-            with patch("train_unet.iter_tiles", partial(iter_tiles, tile_size=32)), \
-                    patch("train_unet.save_smoke_preview", return_value=0):
+            with patch("change_detection.training.train_unet.iter_tiles", partial(iter_tiles, tile_size=32)), \
+                    patch("change_detection.training.train_unet.save_smoke_preview", return_value=0):
                 run(root / "continuous")
-                with patch("train_unet.train_epoch", side_effect=interrupt_second_epoch), self.assertRaises(KeyboardInterrupt):
+                with patch("change_detection.training.train_unet.train_epoch", side_effect=interrupt_second_epoch), self.assertRaises(KeyboardInterrupt):
                     run(root / "resumed")
                 self.assertIn("Resuming from epoch 1", run(root / "resumed", "--resume"))
 
@@ -70,7 +70,7 @@ class BITTests(unittest.TestCase):
             self.assertTrue(torch.isfinite(output).all())
 
     def test_test_selection_rejects_changed_checkpoint_or_threshold(self):
-        from evaluate_bit import BIT_UPDATES, checkpoint_hash, read_bit_selection
+        from change_detection.evaluation.evaluate_bit import BIT_UPDATES, checkpoint_hash, read_bit_selection
 
         with tempfile.TemporaryDirectory() as directory:
             run = Path(directory)
@@ -96,7 +96,7 @@ class BITTests(unittest.TestCase):
                 read_bit_selection(run)
 
     def test_classical_thresholds_and_shift_preserve_valid_pixels(self):
-        from benchmark_levir import cva_threshold, otsu_threshold, shift_right
+        from change_detection.evaluation.benchmark_levir import cva_threshold, otsu_threshold, shift_right
 
         self.assertEqual(otsu_threshold(np.array([5, 0, 0, 5])), 0)
         self.assertEqual(otsu_threshold(np.array([0, 4, 0, 0])), 1)
@@ -105,8 +105,8 @@ class BITTests(unittest.TestCase):
         np.testing.assert_array_equal(shift_right(image, 2)[:, 2:], image[:, :2])
 
     def test_controlled_reports_cover_five_methods_and_resource_deltas(self):
-        from benchmark_levir import CVA, OTSU, SHIFTS, write_reports
-        from evaluate_test import EARLY_FUSION, PIXEL_METHOD, SIAMESE
+        from change_detection.evaluation.benchmark_levir import CVA, OTSU, SHIFTS, write_reports
+        from change_detection.evaluation.evaluate_test import EARLY_FUSION, PIXEL_METHOD, SIAMESE
 
         thresholds = {OTSU: 23, CVA: 61}
         selection = {method: {"threshold": threshold} for method, threshold in

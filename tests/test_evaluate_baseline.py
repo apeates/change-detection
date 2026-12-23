@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 
 from change_detection.evaluation.metrics import metrics_from_counts
-from evaluate_baseline import evaluate_split, select_examples
+from change_detection.evaluation.evaluate_baseline import evaluate_split, select_examples
 
 
 class BaselineEvaluationTests(unittest.TestCase):

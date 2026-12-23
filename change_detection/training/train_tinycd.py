@@ -30,6 +30,7 @@ from change_detection.data.tinycd_data import (
     file_hash, hash_json, inventory, make_loader, prepare_cache, rng_for,
 )
 from change_detection.evaluation.metrics import metrics_from_counts
+from change_detection.paths import REPO_ROOT
 
 
 PILOT_EPOCHS = 10
@@ -49,9 +50,22 @@ IMAGENET_URL = "https://download.pytorch.org/models/efficientnet_b4_rwightman-23
 FOOTPRINT_URL = ("https://raw.githubusercontent.com/justchenhao/STANet/master/"
                  "LEVIR_CD_spatial_info/LEVIR_CD_name_coords.geojson")
 FOOTPRINT_HASH = "1f0d80046d85658be5091f2be0ffe746491889ee07524e8c4c9585b4aded0d64"
-IMPLEMENTATION_FILES = ("train_tinycd.py", "tinycd_data.py", "levir_data.py",
-                        "levir_tiles.py", "baseline_diff.py", "requirements-tinycd.txt",
-                        "requirements-train.txt", "requirements.txt")
+IMPLEMENTATION_FILES = (
+    "change_detection/__init__.py",
+    "change_detection/paths.py",
+    "change_detection/constants.py",
+    "change_detection/data/__init__.py",
+    "change_detection/data/levir_data.py",
+    "change_detection/data/levir_tiles.py",
+    "change_detection/data/tinycd_data.py",
+    "change_detection/evaluation/__init__.py",
+    "change_detection/evaluation/metrics.py",
+    "change_detection/training/__init__.py",
+    "change_detection/training/train_tinycd.py",
+    "requirements-tinycd.txt",
+    "requirements-train.txt",
+    "requirements.txt",
+)
 
 
 def utc_now():
@@ -491,7 +505,7 @@ def data_context(args, code_id, work_dir):
 def run(args):
     cv2.setNumThreads(1)
     cv2.ocl.setUseOpenCL(False)
-    root = Path(__file__).resolve().parent
+    root = REPO_ROOT
     implementation = {name: file_hash(root / name) for name in IMPLEMENTATION_FILES}
     work_dir = args.cache_dir / "artifacts"
     if args.mode == "audit":

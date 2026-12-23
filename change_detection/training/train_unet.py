@@ -21,9 +21,9 @@ from change_detection.data.levir_tiles import TILE_SIZE, iter_tiles, orient_tile
 from change_detection.evaluation.metrics import change_counts, change_metrics, metrics_from_counts
 from change_detection.models.bit import BIT
 from change_detection.models.early_fusion_unet import UNET_MODELS, EarlyFusionUNet
+from change_detection.paths import RUNS_ROOT
 
 
-RUNS_ROOT = Path(__file__).resolve().parent / "runs"
 MODELS = {**UNET_MODELS, BIT.architecture: BIT}
 START_LR = 1e-3
 END_LR = 1e-4

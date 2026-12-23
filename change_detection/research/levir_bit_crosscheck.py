@@ -17,10 +17,10 @@ import torch
 
 from change_detection.data.levir_data import DEFAULT_DATA_ROOT, load_pair, official_samples, split_fingerprint
 from change_detection.data.levir_tiles import TILE_SIZE
+from change_detection.evaluation.evaluate_bit import checkpoint_hash
+from change_detection.evaluation.evaluate_test import write_table
+from change_detection.evaluation.evaluate_unet import predict_mask
 from change_detection.evaluation.metrics import change_counts, metrics_from_counts
-from evaluate_bit import checkpoint_hash
-from evaluate_test import write_table
-from evaluate_unet import predict_mask
 
 UPSTREAM_REVISION = "adcd7aea6f234586ffffdd4e9959404f96271711"
 PUBLISHED_SHA256 = "c159ba76143447f58c9f367ce8126a0014f2e4ba218cdb97cca173952c38cb3b"

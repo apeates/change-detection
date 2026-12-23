@@ -8,12 +8,12 @@ import numpy as np
 import torch
 
 from change_detection.inference import tinycd as demo
-import tinycd_direction_audit as audit
-from tinycd_direction_audit import predict_directions
+from change_detection.research import tinycd_direction_audit as audit
+from change_detection.research.tinycd_direction_audit import predict_directions
 
 try:
     from change_detection.data import tinycd_data as data
-    import train_tinycd as train
+    from change_detection.training import train_tinycd as train
 except ModuleNotFoundError as error:
     if error.name != "cv2":
         raise
@@ -30,7 +30,7 @@ def row(epoch, f, r):
 class TestDirections(unittest.TestCase):
     def test_or_symmetry(self):
         a, b = np.array([True, False, False]), np.array([False, True, False])
-        with patch("tinycd_direction_audit.demo.predict_scene", side_effect=lambda m, x, y: x):
+        with patch("change_detection.research.tinycd_direction_audit.demo.predict_scene", side_effect=lambda m, x, y: x):
             ab = predict_directions(None, a, b)
             ba = predict_directions(None, b, a)
         np.testing.assert_array_equal(ab["union"], [True, True, False])
